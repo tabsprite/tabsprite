@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { factsFrom } from '../model-info';
 import { requestOutputLimit, resolveProfile } from '../profiles';
 
 describe('model profiles', () => {
@@ -44,5 +45,16 @@ describe('model profiles', () => {
     expect(resolveProfile({ ...base, detectedContext: 262_144 }).contextWindow).toBe(262_144);
     // The loaded window still lowers it when the server loaded less than the model supports.
     expect(resolveProfile({ ...base, detectedContext: 8192 }).contextWindow).toBe(8192);
+  });
+
+  it('runs a local OpenAI-compatible server at the window its model list reports, not at the 16k default', () => {
+    const local = {
+      kind: 'openai-compatible' as const,
+      modelName: 'a-local-model',
+      baseUrl: 'http://localhost:8000/v1',
+    };
+    expect(resolveProfile(local).contextWindow).toBe(16_384);
+    const fromApi = { ...factsFrom({ id: 'a-local-model', max_model_len: 131_072 }), at: '2026-12-15T00:00:00.000Z' };
+    expect(resolveProfile({ ...local, fromApi }).contextWindow).toBe(131_072);
   });
 });

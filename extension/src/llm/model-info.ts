@@ -38,6 +38,8 @@ export function factsFrom(record: Json): ApiFacts {
     record.context_window,
     record.context_length,
     record.max_context_length,
+    // vLLM's model list, and the servers that follow it, such as oMLX.
+    record.max_model_len,
   );
   if (contextWindow) facts.contextWindow = contextWindow;
   const maxOutput = positive(

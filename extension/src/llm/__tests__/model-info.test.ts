@@ -119,6 +119,16 @@ describe('factsFrom', () => {
     expect(factsFrom({ type: 'llm' })).toEqual({ vision: false });
   });
 
+  it('reads the window vLLM and oMLX report as max_model_len, and not as an output limit', () => {
+    expect(factsFrom({ id: 'qwen3.5-35b', object: 'model', owned_by: 'vllm', max_model_len: 262_144 })).toEqual({
+      contextWindow: 262_144,
+    });
+    // oMLX sends null when it does not know the window.
+    expect(factsFrom({ id: 'm', object: 'model', owned_by: 'omlx', model_type: 'llm', max_model_len: null })).toEqual(
+      {},
+    );
+  });
+
   it('says nothing for a plain OpenAI-style entry', () => {
     expect(factsFrom({ id: 'gpt-5.5', object: 'model', created: 1, owned_by: 'system' })).toEqual({});
   });

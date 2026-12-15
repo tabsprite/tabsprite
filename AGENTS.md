@@ -36,10 +36,10 @@ This constraint shapes most decisions here.
 - Upstream files get small hooks only, a few lines each. The one larger exception is sharing the offscreen document (below).
 - Don't reformat, rename, move or refactor upstream files, and don't fix unrelated upstream problems along the way.
 - Don't change the agent loop, the browser control layer, the permission logic or the prompt cards. If a task seems to need that, stop and ask.
-- Bring upstream changes in with `git subtree`, from the repository root, in a commit of their own. Never copy files over by hand, and don't add `--squash`: the import keeps upstream's history.
+- Bring upstream changes in with `git subtree`, from the repository root, in a commit of their own. Never copy files over by hand, and always add `--squash`: upstream's own commits stay out of this repository's history.
 
   ```bash
-  git subtree pull --prefix=extension https://github.com/nanobrowser/nanobrowser.git master
+  git subtree pull --prefix=extension --squash https://github.com/nanobrowser/nanobrowser.git master
   ```
 
 - Merge a pull request that contains a subtree pull with a merge commit, not a squash or a rebase.

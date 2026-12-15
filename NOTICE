@@ -8,9 +8,10 @@ The extension/ folder is a modified copy of Nanobrowser
 Version 2.0. See extension/LICENSE. It was imported at commit
 09ffdf47e53b1f2b35ccc815fbc83c56f266965f.
 
-TabSprite has changed files in extension/ since then. This command lists them
+TabSprite has changed files in extension/ since then. These commands list them
 (replace the commit with the last upstream commit merged):
 
+    git fetch https://github.com/nanobrowser/nanobrowser.git master
     git diff --stat 09ffdf47e53b1f2b35ccc815fbc83c56f266965f HEAD:extension
 
 TabSprite is an independent project. It is not affiliated with or endorsed by

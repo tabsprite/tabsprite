@@ -1,0 +1,73 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TelegramError, call, getUpdates, isToken, redact, sendMessage } from '../bot-api';
+import { TOKEN } from './fakes';
+
+const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('the Bot API client', () => {
+  it('posts JSON to the method of the bot', async () => {
+    const fetch = vi.fn(async () => answer({ ok: true, result: [] }));
+    vi.stubGlobal('fetch', fetch);
+    await getUpdates(TOKEN, 7, 25);
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe(`https://api.telegram.org/bot${TOKEN}/getUpdates`);
+    expect(JSON.parse(init.body as string)).toEqual({ offset: 7, timeout: 25, allowed_updates: ['message'] });
+    expect(init.credentials).toBe('omit');
+  });
+
+  it('leaves the offset out when there is none', async () => {
+    const fetch = vi.fn(async () => answer({ ok: true, result: [] }));
+    vi.stubGlobal('fetch', fetch);
+    await getUpdates(TOKEN, 0, 0);
+    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).not.toHaveProperty('offset');
+  });
+
+  it('never shows the token in an error', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new Error(`cannot load https://api.telegram.org/bot${TOKEN}/getMe`);
+      }),
+    );
+    const failed = (await call(TOKEN, 'getMe').catch(e => e)) as TelegramError;
+    expect(failed).toBeInstanceOf(TelegramError);
+    expect(failed.code).toBe(0);
+    expect(String(failed.stack)).not.toContain(TOKEN);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => answer({ ok: false, error_code: 400, description: `bad ${TOKEN}` }, 400)),
+    );
+    expect(String(await call(TOKEN, 'getMe').catch(e => e))).not.toContain(TOKEN);
+    expect(redact(`x ${TOKEN} y`)).toBe('x <token> y');
+  });
+
+  it('sends plain text, waits as long as a 429 says, and gives up on a refusal', async () => {
+    const answers = [
+      answer({ ok: false, error_code: 429, description: 'slow', parameters: { retry_after: 3 } }, 429),
+      answer({ ok: true, result: {} }),
+      answer({ ok: false, error_code: 403, description: 'blocked' }, 403),
+    ];
+    const fetch = vi.fn(async () => answers.shift()!);
+    vi.stubGlobal('fetch', fetch);
+    const wait = vi.fn(async () => undefined);
+    await sendMessage(TOKEN, 42, '<b>hi</b>', wait);
+    expect(wait.mock.calls).toEqual([[3000]]);
+    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({
+      chat_id: 42,
+      text: '<b>hi</b>',
+      link_preview_options: { is_disabled: true },
+    });
+    await expect(sendMessage(TOKEN, 42, 'hi', wait)).rejects.toMatchObject({ code: 403 });
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('knows the form of a token', () => {
+    expect(isToken(TOKEN)).toBe(true);
+    for (const wrong of ['', 'hello', '123456', `${TOKEN}/../x`, `123:${'A'.repeat(10)}`])
+      expect(isToken(wrong)).toBe(false);
+  });
+});

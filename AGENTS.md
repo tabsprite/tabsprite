@@ -46,7 +46,7 @@ This constraint shapes most decisions here.
 
 ## Architecture
 
-The Telegram module acts as one more side panel. It registers a virtual `PanelConnection` with `RunManager`, turns Telegram messages into `PanelCommand`s, and turns the `PanelEvent`s its `sink` receives into Telegram messages.
+The Telegram module acts as one more side panel. It passes a virtual `PanelConnection` to `RunManager.handle()`, turns Telegram messages into `PanelCommand`s, and turns the `PanelEvent`s its `sink` receives into Telegram messages.
 
 ```
 Telegram <-> src/telegram <-> RunManager.handle() / Journal <-> agent <-> browser control layer
@@ -60,9 +60,19 @@ Telegram <-> src/telegram <-> RunManager.handle() / Journal <-> agent <-> browse
 | Protocol types | `src/ui/protocol.ts` | `PanelCommand`, `PanelEvent`, `OpenPrompt` |
 | Settings page | `SECTIONS` in `src/options/App.tsx` | The Telegram section |
 | Storage | `createStorage()` in `src/store/storage.ts` | The `na.telegram` key in `chrome.storage.local` |
-| Offscreen document | `src/extension/downloads.ts`, `entrypoints/offscreen/main.ts` | Long polling |
+| Offscreen document | `src/extension/offscreen.ts` (ours), `src/extension/downloads.ts`, `entrypoints/offscreen/main.ts` | Long polling |
 
-Planned files in `src/telegram/`: `bot-api.ts` (API client), `poller.ts` (receiving), `bridge.ts` (owner check, deduplication, commands), `render.ts` (events to messages), `pairing.ts`, `store.ts`. `worker/` is a Cloudflare Worker that hands over the bot token during QR pairing and does nothing else.
+Files in `src/telegram/`:
+
+- `index.ts` - Wiring in the worker: listeners, the settings page's requests, sending
+- `bridge.ts` - Owner check, pairing, commands, tasks and their results
+- `poller.ts` - Receiving, the worker's side: alarm, offset, deduplication
+- `long-poll.ts` - Receiving, the offscreen document's side
+- `bot-api.ts` - API client
+- `render.ts` - Events to messages
+- `store.ts` - The stored state and the settings page's request types. Only the worker writes it
+
+The virtual connection is not in `RunManager.connections`: those are the open panels, which get selections and handed-back messages. `pairing.ts` (QR pairing) is planned. `worker/` is a Cloudflare Worker that hands over the bot token during QR pairing and does nothing else.
 
 **Import rule:** `src/telegram/` uses the public methods of `RunManager` and the protocol types. It never imports `src/agent/` or `src/browser-control/`. `src/options/` still must not import `src/extension/`.
 
@@ -70,7 +80,7 @@ Planned files in `src/telegram/`: `bot-api.ts` (API client), `poller.ts` (receiv
 
 - The worker can be killed at any moment. Keep nothing important only in memory.
 - Long polling runs in the offscreen document; tasks run in the worker. When idle, a `chrome.alarms` alarm polls every 30 seconds instead.
-- Chrome allows one offscreen document per extension, and upstream's `downloads.ts` closes it when its downloads finish. Opening and closing must go through one shared manager that knows who is using it.
+- Chrome allows one offscreen document per extension, and upstream's `downloads.ts` closes it when its downloads finish. Opening and closing go only through `src/extension/offscreen.ts`, which knows who is using it.
 - Save the `getUpdates` offset only after the bridge has handled the update. Updates can therefore arrive twice: deduplicate them.
 - Telegram errors: on 429 wait for `retry_after`; on 409 (the bot is polled elsewhere) and 401 (bad token) stop polling and tell the user.
 

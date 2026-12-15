@@ -114,6 +114,7 @@ export default [
     },
     { files: ['src/llm/**/*.{ts,tsx}'], banned: ['browser-control', 'agent', 'extension', 'store', 'ui'] },
     { files: ['src/agent/**/*.{ts,tsx}'], banned: ['extension', 'background', 'side-panel', 'options'] },
+    { files: ['src/telegram/**/*.ts'], banned: ['agent', 'browser-control', 'background', 'side-panel', 'options'] },
   ].map(({ files, banned }) => ({
     files,
     ignores: ['src/browser-control/**'],

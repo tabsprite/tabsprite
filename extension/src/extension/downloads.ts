@@ -1,36 +1,21 @@
 // Saving a file the agent made: the offscreen document makes a blob URL, the worker downloads it with chrome.downloads,
 // follows the download to its end, then has the URL revoked (at the latest after 10 minutes) and closes the offscreen
 // document when it holds none.
-const OFFSCREEN = 'offscreen.html';
+import { acquireOffscreen, releaseOffscreen } from './offscreen';
+
 const held = new Set<string>();
 /** The name asked for each blob URL being saved. */
 const naming = new Map<string, string>();
 
-async function ensureOffscreen(): Promise<void> {
-  const url = chrome.runtime.getURL(OFFSCREEN);
-  const contexts = await chrome.runtime.getContexts({
-    contextTypes: [chrome.runtime.ContextType.OFFSCREEN_DOCUMENT],
-    documentUrls: [url],
-  });
-  if (contexts.length) return;
-  await chrome.offscreen.createDocument({
-    url: OFFSCREEN,
-    reasons: [chrome.offscreen.Reason.BLOBS],
-    justification: 'Make blob URLs for files the agent saves',
-  });
-}
-
 async function revoke(url: string): Promise<void> {
   if (!held.delete(url)) return;
-  const answer = (await chrome.runtime.sendMessage({ target: 'offscreen', type: 'revoke', url }).catch(() => null)) as {
-    held?: number;
-  } | null;
-  if (!held.size && (answer?.held ?? 0) === 0) await chrome.offscreen.closeDocument().catch(() => undefined);
+  await chrome.runtime.sendMessage({ target: 'offscreen', type: 'revoke', url }).catch(() => null);
+  if (!held.size) await releaseOffscreen('blobs');
 }
 
 /** A blob URL for the content, made in the offscreen document. */
 export async function blobUrl(content: string, mimeType: string): Promise<string> {
-  await ensureOffscreen();
+  await acquireOffscreen('blobs');
   const answer = (await chrome.runtime.sendMessage({ target: 'offscreen', type: 'blob-url', content, mimeType })) as {
     url: string;
   };

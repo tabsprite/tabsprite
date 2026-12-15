@@ -59,6 +59,7 @@ import { clearShortcuts, isStartUrl } from '@src/store/shortcuts';
 import { OLD_KEYS, UPGRADE_KEY, deleteOldChats } from '@src/store/legacy';
 import { upgradeFromOldVersion } from './upgrade';
 import { WHATS_NEW_KEY } from '@src/store/whats-new';
+import { TELEGRAM_KEY } from '@src/telegram/store';
 import { RATING_ANSWER_KEY, RATING_KEY, afterFinishedRun, ratingStorage } from '@src/store/rating';
 import type { ToolCallRequest } from '@src/llm';
 import type { DebtEntry } from '@src/agent/completion';
@@ -741,6 +742,7 @@ export class RunManager {
         'nb.providers',
         'nb.keys',
         'nb.siteRules',
+        TELEGRAM_KEY,
         UPGRADE_KEY,
         WHATS_NEW_KEY,
         RATING_KEY,

@@ -23,12 +23,22 @@ TabSprite is based on [Nanobrowser](https://github.com/nanobrowser/nanobrowser),
 
 ## What is sent to the providers you choose
 
-To work, TabSprite sends data directly from your browser to the AI providers you set up, and only to them:
+To work, TabSprite sends data directly from your browser to the AI providers you set up:
 
 - **Your model provider** (for example Anthropic, OpenAI, Google, OpenRouter, or a local server such as Ollama): your messages, your attachments, the content of the tabs the agent works in, and, for models that can see images, screenshots of those tabs.
 - **Your voice model provider** (OpenAI or Google), only if you turn on voice input: the audio of each recording. Recordings are not kept.
 
 How these providers handle your data is governed by their own privacy policies. If you use a local model, the data stays on your computer.
+
+## What is sent to Telegram
+
+Nothing, unless you connect a Telegram bot in Settings → Telegram control. Then your browser talks directly to Telegram's Bot API (`api.telegram.org`), with no server of ours in between:
+
+- **Received from Telegram:** the messages sent to your bot. Only those of the one account you paired are used. They become tasks, so they are also sent to your model provider.
+- **Sent to Telegram:** the agent's answers, which can contain content of the pages it worked on; short status messages; and, when the agent waits for you, its question or the name of the site. No screenshots are sent.
+- **Stored in your browser:** the bot's token, the name and ID of the bot and of your Telegram account, and the IDs of recent messages. The token is not encrypted.
+
+Bot chats are not end-to-end encrypted. Telegram stores the messages under [its own privacy policy](https://telegram.org/privacy). Disconnecting the bot removes the token and the pairing from your browser; the chat stays in Telegram until you delete it there.
 
 ## API keys
 

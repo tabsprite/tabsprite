@@ -1,19 +1,21 @@
 # TabSprite
 
-TabSprite is an open-source Chrome extension with an AI agent that works in your own browser, on the sites you are already logged in to. It is being built so that you can send it tasks from your phone, over Telegram, and get the results back there.
+TabSprite is an open-source Chrome extension with an AI agent that works in your own browser, on the sites you are already logged in to. You can send it tasks from your phone, over Telegram, and get the results back there.
 
 You bring your own model: a cloud provider with your API key, or a local server such as Ollama or LM Studio.
 
 > [!IMPORTANT]
-> **Early development.** The browser agent works from the side panel. **The Telegram remote control is not built yet**, and there is no release in the Chrome Web Store.
+> **Early development.** The browser agent works from the side panel, and simple tasks work over Telegram. **Approvals and questions still have to be answered at the computer**, and there is no release in the Chrome Web Store.
 
 ## Status
 
 | Part | State |
 | --- | --- |
 | Browser agent, side panel, model providers | Works; inherited from Nanobrowser |
-| Connecting a Telegram bot, by QR code or with your own bot token | Planned |
-| Tasks, progress and results over Telegram | Planned |
+| Connecting a Telegram bot with your own bot token | Works |
+| Connecting by QR code | Planned |
+| Tasks and their results over Telegram | Works |
+| Progress and screenshots over Telegram | Planned |
 | Approving or declining changes from Telegram | Planned |
 
 ## Try it
@@ -30,6 +32,16 @@ pnpm build
 
 Then open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and pick the `extension/dist` folder. The welcome page helps you connect a model.
 
+## Connect Telegram
+
+1. In Telegram, open [@BotFather](https://t.me/BotFather), send `/newbot` and follow its steps.
+2. In TabSprite, open **Settings → Telegram control**, paste the token BotFather gave you and choose **Connect**.
+3. Open the link it shows and press **Start**, or send the bot the `/start` message from the page. The bot now obeys your account only.
+
+Send the bot a task in plain words. `/stop` stops it, `/new` starts a new conversation. Tasks run in a background tab, always in Ask mode.
+
+Chrome must be open and the computer awake. Telegram keeps messages for up to 24 hours, and TabSprite carries them out when Chrome is back. After a quiet spell the first message can take 30 seconds to arrive.
+
 ## Stay safe
 
 The agent acts in your browser with your logins.
@@ -38,6 +50,7 @@ The agent acts in your browser with your logins.
 - **Keep Ask mode on**, the default. It asks before a change it detects, such as submitting, sending, deleting or uploading. Detection is best effort, so watch what it does.
 - **"Allow" on a site turns those questions off for that site**, in Ask mode too.
 - Payments, passwords and granting access to an account are steps the agent hands to you.
+- **With Telegram connected, whoever can use your Telegram account can use this browser.** Turn on Telegram's two-step verification. Bot chats are not end-to-end encrypted. If you lose your phone, choose Disconnect in Settings → Telegram control.
 - The pages it works on are sent to the model provider you choose. With a local model they stay on your computer.
 
 [extension/PRIVACY.md](extension/PRIVACY.md) says what data leaves your browser and where it goes.

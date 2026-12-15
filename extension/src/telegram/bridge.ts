@@ -7,7 +7,19 @@ import type { PanelEvent, PanelEventBody } from '@src/ui/protocol';
 import type { RunStatus } from '@src/store/types';
 import type { Button, TelegramUpdate } from './bot-api';
 import { Progress } from './progress';
-import { answerFor, answerOf, cardMessage, closedCard, hasEnded, readButton, resultText, rowsSince } from './render';
+import {
+  answerFor,
+  answerOf,
+  cardMessage,
+  closedCard,
+  hasEnded,
+  hostOf,
+  lastTab,
+  plain,
+  readButton,
+  resultText,
+  rowsSince,
+} from './render';
 import type { Action } from './render';
 import { isPairing } from './store';
 import type { RemoteTask, TelegramState } from './store';
@@ -52,6 +64,8 @@ export interface BridgeHooks {
   say(text: string, buttons?: Button[]): Promise<number | null>;
   /** Replaces a sent message and takes its buttons away. */
   edit(messageId: number, text: string): Promise<void>;
+  /** Sends the owner a picture. Whether it was delivered. */
+  photo(image: Blob, caption: string): Promise<boolean>;
   /** Tells Telegram that a pressed button was handled, with a short note. */
   answerPress(pressId: string, note?: string): Promise<void>;
   update(change: (state: TelegramState) => TelegramState): Promise<void>;
@@ -71,7 +85,9 @@ export function containsCardNumber(text: string): boolean {
   });
 }
 
-type Manager = Pick<RunManager, 'handle' | 'snapshot' | 'isRunning'> & { scope: Pick<RunManager['scope'], 'tabsOf'> };
+type Manager = Pick<RunManager, 'handle' | 'snapshot' | 'isRunning' | 'capture'> & {
+  scope: Pick<RunManager['scope'], 'tabsOf'>;
+};
 type Snapshot = Extract<PanelEventBody, { type: 'snapshot' }>;
 
 export class Bridge {
@@ -184,6 +200,11 @@ export class Bridge {
       if (running) await this.manager.handle(this.#connection, { type: 'stop', conversationId });
       await this.hooks.update(s => ({ ...s, conversationId: null, task: null }));
       this.#say(t('telegram.newChat'));
+    } else if (name === 'shot') {
+      // What was started at the computer stays there.
+      if (running && !this.#task) this.#say(t('telegram.status.computer'));
+      // Not waited for: the page can be busy until the owner presses a button, and that press comes after this.
+      else void this.#shoot(conversationId);
     } else if (name === 'status') {
       if (this.#task && this.#progress) {
         const queued = this.#queued ? `\n\n${t('telegram.status.queued', { count: this.#queued })}` : '';
@@ -194,6 +215,22 @@ export class Bridge {
       }
     } else {
       this.#say(t('telegram.help'));
+    }
+  }
+
+  /** Sends a picture of the conversation's page. Only `/shot` asks for one. */
+  async #shoot(conversationId: string | null): Promise<void> {
+    try {
+      const snapshot = conversationId ? await this.#snapshot(conversationId) : null;
+      const tabId = snapshot && lastTab(snapshot.entries, await this.manager.scope.tabsOf(conversationId!));
+      if (!conversationId || !tabId) return this.#say(t('telegram.shot.none'));
+      const shot = await this.manager.capture(conversationId, tabId);
+      if (!shot.ok) return this.#say(t(`telegram.shot.${shot.why}`));
+      const caption = [plain(shot.title, 200), hostOf(shot.url)].filter(Boolean).join('\n');
+      if (!(await this.hooks.photo(shot.image, caption))) this.#say(t('telegram.shot.failed'));
+    } catch (error) {
+      console.error('[telegram] screenshot failed', error);
+      this.#say(t('telegram.shot.failed'));
     }
   }
 

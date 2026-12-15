@@ -3,7 +3,7 @@
 import { settingsStorage } from '@src/store/settings';
 import type { RunManager } from '@src/extension/run-manager';
 import { setLanguage, t } from '@src/ui/i18n';
-import { TelegramError, answerPress, editMessage, getMe, isToken, redact, sendMessage } from './bot-api';
+import { TelegramError, answerPress, editMessage, getMe, isToken, redact, sendMessage, sendPhoto } from './bot-api';
 import type { Button } from './bot-api';
 import { Bridge } from './bridge';
 import { TELEGRAM_POLLED } from './long-poll';
@@ -61,6 +61,11 @@ export function startTelegram(manager: RunManager): void {
     edit: async (messageId, text) => {
       await deliver((token, owner) => editMessage(token, owner, messageId, text));
     },
+    photo: async (image, caption) =>
+      (await deliver(async (token, owner) => {
+        await sendPhoto(token, owner, image, caption);
+        return true;
+      })) ?? false,
     answerPress: async (pressId, note) => {
       const state = await telegramStorage.get();
       // Telegram refuses a late one, such as a press made while Chrome was closed; nothing is lost by it.

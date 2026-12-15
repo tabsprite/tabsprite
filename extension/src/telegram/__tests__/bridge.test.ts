@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PanelConnection } from '@src/extension/run-manager';
+import type { Capture } from '@src/extension/capture';
 import { Journal } from '@src/extension/journal';
 import type { OpenPrompt, PanelCommand, PanelEventBody, ToolRow } from '@src/ui/protocol';
 import type { Conversation, QueuedMessage, RunStatus } from '@src/store/types';
@@ -77,7 +78,15 @@ function setup(initial: Partial<TelegramState> = {}) {
   let messageId = 100;
   let delivered = true;
   let subscribed: (() => void) | undefined;
+  const photos: string[] = [];
+  const capture = vi.fn(async (_id: string, _tab: number): Promise<Capture> => ({
+    ok: true,
+    image: new Blob(['x']),
+    url: 'https://a.com/x?key=1',
+    title: 'My\npage',
+  }));
   const manager = {
+    capture,
     isRunning: (id: string) => running.has(id),
     scope: { tabsOf: async (id: string) => tabs.get(id) ?? [] },
     snapshot: async (id: string) =>
@@ -158,6 +167,10 @@ function setup(initial: Partial<TelegramState> = {}) {
       return delivered ? ++messageId : null;
     },
     edit: async (id: number, text: string) => void edits.push([id, text]),
+    photo: async (_: Blob, caption: string) => {
+      if (delivered) photos.push(caption);
+      return delivered;
+    },
     answerPress: async (_: string, note?: string) => void pressed.push(note),
     update: async (change: (s: TelegramState) => TelegramState) => void (state = change(state)),
     openTab: vi.fn(async () => 9),
@@ -182,6 +195,8 @@ function setup(initial: Partial<TelegramState> = {}) {
     prompts,
     returned,
     edits,
+    photos,
+    capture,
     pressed,
     lastId: () => messageId,
     /** The owner writes now, after everything the bot sent, unless an earlier message ID is given. */
@@ -465,6 +480,60 @@ describe('progress', () => {
       expect(s.state().progress).toBeNull();
       expect(s.said).toHaveLength(owed ? 1 : 0);
     }
+  });
+});
+
+describe('/shot', () => {
+  it('sends the page once, named by its title and site', async () => {
+    const s = setup();
+    await s.tell('/shot');
+    await s.settle();
+    expect(s.said.at(-1)).toMatch(/no page to show/);
+    await s.tell('one');
+    expect(s.capture).not.toHaveBeenCalled();
+    await s.tell('/shot');
+    await s.settle();
+    expect(s.capture.mock.calls).toEqual([['c1', 9]]);
+    expect(s.photos).toEqual(['My page\na.com']);
+  });
+
+  it('does not hold up the press that the page waits for', async () => {
+    const s = setup();
+    await s.tell('one');
+    s.ask('write-card', { category: 'submit', site: 'a.com' });
+    s.capture.mockImplementationOnce(() => new Promise(() => undefined));
+    await s.tell('/shot');
+    await s.press('allow:p1');
+    expect(s.commands.at(-1)).toMatchObject({ type: 'answer', answer: 'approve' });
+  });
+
+  it('says why there is no picture', async () => {
+    const s = setup();
+    await s.tell('one');
+    for (const [shot, words] of [
+      [async () => ({ ok: false, why: 'waiting' }), /waiting for an answer/],
+      [async () => ({ ok: false, why: 'failed' }), /could not take/],
+      [() => Promise.reject(new Error('x')), /could not take/],
+    ] as Array<[() => Promise<Capture>, RegExp]>) {
+      s.capture.mockImplementationOnce(shot);
+      await s.tell('/shot');
+      await s.settle();
+      expect(s.said.at(-1)).toMatch(words);
+    }
+    expect(s.photos).toEqual([]);
+  });
+
+  it('is refused for a task started at the computer, and for a stranger', async () => {
+    const s = setup();
+    await s.tell('one');
+    s.end('c1', 'done', 'x');
+    await s.settle();
+    s.running.add('c1');
+    await s.tell('/shot');
+    await s.bridge.handle(message('/shot', { from: 7 }), s.state());
+    await s.settle();
+    expect(s.said.at(-1)).toMatch(/started at the computer/);
+    expect(s.capture).not.toHaveBeenCalled();
   });
 });
 

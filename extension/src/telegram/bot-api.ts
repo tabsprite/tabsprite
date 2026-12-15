@@ -63,7 +63,7 @@ export const botIdOf = (token: string): number => Number(token.split(':')[0]);
 export async function call<T>(
   token: string,
   method: string,
-  params: Record<string, unknown> = {},
+  params: Record<string, unknown> | FormData = {},
   options: { signal?: AbortSignal; timeoutMs?: number } = {},
 ): Promise<T> {
   const timeout = AbortSignal.timeout(options.timeoutMs ?? 15_000);
@@ -78,8 +78,10 @@ export async function call<T>(
   try {
     const response = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(params),
+      // The browser writes the header of a form itself, since it picks the boundary.
+      ...(params instanceof FormData
+        ? { body: params }
+        : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(params) }),
       credentials: 'omit',
       signal: options.signal ? AbortSignal.any([timeout, options.signal]) : timeout,
     });
@@ -148,6 +150,21 @@ export function sendMessage(
     ? { reply_markup: { inline_keyboard: [buttons.map(b => ({ text: b.text, callback_data: b.data }))] } }
     : {};
   return persist(() => call(token, 'sendMessage', { chat_id: chatId, ...plainText(text), ...keyboard }), wait);
+}
+
+/** Sends a picture with a plain caption, 1024 characters at most. */
+export async function sendPhoto(
+  token: string,
+  chatId: number,
+  photo: Blob,
+  caption: string,
+  wait = sleep,
+): Promise<void> {
+  const form = new FormData();
+  form.set('chat_id', String(chatId));
+  form.set('caption', caption);
+  form.set('photo', photo, 'screenshot.jpg');
+  await persist(() => call(token, 'sendPhoto', form, { timeoutMs: 60_000 }), wait);
 }
 
 /** Replaces a message's text; its buttons go. */

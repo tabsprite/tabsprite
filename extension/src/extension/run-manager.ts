@@ -46,6 +46,8 @@ import type { AttachmentRef, PanelCommand, PanelEventBody } from '@src/ui/protoc
 import { createAgentSession, layerPort } from './agent-session';
 import { TabScope } from './bindings';
 import { PageBorder, injectBorder, listenForBorder } from './border';
+import { captureTab } from './capture';
+import type { Capture } from './capture';
 import { addPromptRoute, controllerReady } from './layer';
 import { Permissions } from './permissions';
 import { putStatus } from './run-status';
@@ -305,6 +307,14 @@ export class RunManager {
 
   isRunning(conversationId: string): boolean {
     return this.#runs.has(conversationId);
+  }
+
+  /** A picture of the page a conversation's run works in, or of `tabId` when there is no run. */
+  async capture(conversationId: string, tabId: number): Promise<Capture> {
+    const controller = await controllerReady;
+    await this.permissions.ready();
+    const blocked = this.permissions.blockedSites();
+    return captureTab(controller, this.#sessions.get(conversationId), tabId, blocked, this.border);
   }
 
   emit(conversationId: string, body: PanelEventBody): void {

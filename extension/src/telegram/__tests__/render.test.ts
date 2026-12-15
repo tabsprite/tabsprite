@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DisplayEntry, OpenPrompt } from '@src/ui/protocol';
-import { answerFor, answerOf, cardMessage, closedCard, readButton, resultText, splitMessage } from '../render';
+import { answerFor, answerOf, cardMessage, closedCard, readButton, resultText, splitMessage, lastTab } from '../render';
 
 const user = (text: string): DisplayEntry => ({ kind: 'user', id: text, text, at: '' });
 const agent = (text: string): DisplayEntry => ({ kind: 'assistant', id: text, text, at: '', tools: [] });
@@ -38,6 +38,25 @@ describe('the result', () => {
     expect(resultText('capped', 'limit', 'Half done')).toMatch(/step limit[^]*Half done$/);
     expect(resultText('stopped', undefined, 'x')).toBe('Stopped.');
   });
+});
+
+it('a picture is of the tab the agent used last, if it is still there', () => {
+  const used = (tabId: number) => ({
+    toolCallId: 'x',
+    tool: 'click',
+    args: {},
+    status: 'done',
+    result: { page: { tabId } },
+  });
+  const entries = [{ kind: 'assistant', id: 'a', text: '', at: '', tools: [used(1), used(2)] }] as never;
+  expect(lastTab(entries, [1, 2, 3])).toBe(2);
+  expect(lastTab(entries, [1, 3])).toBe(1);
+  expect(lastTab(entries, [4, 5])).toBe(5);
+  expect(lastTab([], [])).toBeUndefined();
+  const opened = { toolCallId: 'y', tool: 'tabs', args: {}, status: 'done', result: { data: { activeTabId: 3 } } };
+  expect(
+    lastTab([{ kind: 'assistant', id: 'a', text: '', at: '', tools: [used(1), opened] }] as never, [1, 3, 4]),
+  ).toBe(3);
 });
 
 describe('a card', () => {

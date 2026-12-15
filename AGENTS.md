@@ -55,7 +55,8 @@ Telegram <-> src/telegram <-> RunManager.handle() / Journal <-> agent <-> browse
 | Upstream hook | Where | Used for |
 | --- | --- | --- |
 | Worker wiring | `src/extension/index.ts` | Start the module; listeners are registered synchronously at worker start |
-| Commands in | `RunManager.handle()` in `src/extension/run-manager.ts` | `send`, `queue`, `stop`, `resume`, `answer`, `screenshot-tab` |
+| Commands in | `RunManager.handle()` in `src/extension/run-manager.ts` | `send`, `stop`, `subscribe`, `answer` |
+| Screenshots | `RunManager.capture()`, in `src/extension/capture.ts` (ours) | `/shot`. Panels use `screenshot-tab`, which is refused during a run |
 | Events out | `Journal.subscribe()` in `src/extension/journal.ts` | `run_status`, `message_end`, `tool_execution_end`, `prompt_open`, `prompt_closed`, `attached` |
 | Protocol types | `src/ui/protocol.ts` | `PanelCommand`, `PanelEvent`, `OpenPrompt` |
 | Settings page | `SECTIONS` in `src/options/App.tsx` | The Telegram section |

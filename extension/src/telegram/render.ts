@@ -80,7 +80,7 @@ const STEPS: Record<string, MessageKey> = {
 };
 
 /** An address as the owner sees it: only its host, since the rest can hold private data. */
-function hostOf(url: unknown): string {
+export function hostOf(url: unknown): string {
   try {
     return new URL(String(url)).host;
   } catch {
@@ -127,6 +127,19 @@ export function stepLine(row: ToolRow): string | null {
 /** The steps of the run that began at `startedAt`, from the stored conversation. */
 export const rowsSince = (entries: DisplayEntry[], startedAt = ''): ToolRow[] =>
   entries.flatMap(e => (e.kind === 'assistant' && e.at >= startedAt ? e.tools : []));
+
+/** The tab a step left the agent in. */
+function tabOf(row: ToolRow): number | undefined {
+  const result = row.result as { page?: { tabId: number }; data?: { activeTabId?: number } } | undefined;
+  return row.tool === 'tabs' ? result?.data?.activeTabId : result?.page?.tabId;
+}
+
+/** The tab the agent used last, if it is among `tabs`; else the one that joined last. */
+export const lastTab = (entries: DisplayEntry[], tabs: number[]): number | undefined =>
+  entries
+    .flatMap(e => (e.kind === 'assistant' ? e.tools : []))
+    .map(tabOf)
+    .findLast(tab => tab !== undefined && tabs.includes(tab)) ?? tabs.at(-1);
 
 function duration(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { PanelConnection } from '@src/extension/run-manager';
 import { Journal } from '@src/extension/journal';
 import type { OpenPrompt, PanelCommand, PanelEventBody } from '@src/ui/protocol';
-import type { Conversation, RunStatus } from '@src/store/types';
+import type { Conversation, QueuedMessage, RunStatus } from '@src/store/types';
 import { Bridge, containsCardNumber, readUpdate } from '../bridge';
 import type { TelegramState } from '../store';
 import { OWNER, message, press, stateWith } from './fakes';
@@ -71,6 +71,7 @@ function setup(initial: Partial<TelegramState> = {}) {
   const status = new Map<string, RunStatus>();
   const tabs = new Map<string, number[]>();
   const prompts: OpenPrompt[] = [];
+  const returned: QueuedMessage[] = [];
   const edits: Array<[number, string]> = [];
   const pressed: Array<string | undefined> = [];
   let messageId = 100;
@@ -95,8 +96,19 @@ function setup(initial: Partial<TelegramState> = {}) {
         connection.unsubscribe = journal.subscribe(id, connection.sink);
       };
       if (command.type === 'subscribe') {
+        // The real one reads the conversation first, so it never subscribes in the middle of an event.
+        await Promise.resolve();
         connection.tabId = command.tabId;
         follow(command.conversationId!);
+        // As the real one does after a restore.
+        if (returned.length)
+          connection.sink({
+            type: 'queue',
+            items: [],
+            returned: returned.splice(0),
+            seq: 0,
+            conversationId: command.conversationId!,
+          });
       } else if (command.type === 'send') {
         const id = command.conversationId ?? `c${conversations.size + 1}`;
         if (!command.conversationId) {
@@ -164,6 +176,7 @@ function setup(initial: Partial<TelegramState> = {}) {
     ask,
     close,
     prompts,
+    returned,
     edits,
     pressed,
     lastId: () => messageId,
@@ -435,6 +448,16 @@ describe('after a worker restart', () => {
       expect(s.said).toEqual([expect.stringMatching(/interrupted/)]);
       expect(s.state().task).toBeNull();
     }
+  });
+
+  it('names the queued messages that were not passed on', async () => {
+    const s = restarted();
+    s.status.set('c1', 'running');
+    await s.bridge.recover(s.state());
+    s.returned.push({ id: 'q', text: 'and hurry', attachments: [], at: '' });
+    s.emit('c1', { type: 'run_status', status: 'interrupted' });
+    await s.settle();
+    expect(s.said).toEqual([expect.stringMatching(/not passed on[^]*and hurry/), expect.stringMatching(/interrupted/)]);
   });
 
   it('keeps a result that could not be delivered, for the next start', async () => {

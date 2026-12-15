@@ -297,7 +297,8 @@ export class Bridge {
         void this.#closeCard(event.id, event.outcome);
         return;
       case 'run_status':
-        if (hasEnded(event.status)) void this.#report(event.status, event.reason);
+        if (event.status === 'interrupted') void this.#interrupted();
+        else if (hasEnded(event.status)) void this.#report(event.status, event.reason);
         return;
       case 'snapshot':
         // Deleted at the computer.
@@ -307,6 +308,19 @@ export class Bridge {
         }
         return;
     }
+  }
+
+  /**
+   * The worker was killed during the run. Messages that waited for it are handed back to a panel that subscribes after
+   * the restore, so the bridge does, and the owner hears which ones were not passed on.
+   */
+  async #interrupted(): Promise<void> {
+    const { tabId, conversationId } = this.#connection;
+    if (this.#task && conversationId)
+      await this.manager
+        .handle(this.#connection, { type: 'subscribe', tabId: tabId ?? -1, conversationId })
+        .catch(error => console.error('[telegram] queued messages not read', error));
+    await this.#report('interrupted');
   }
 
   /** The card was answered, here or at the computer, or withdrawn: its message says so and loses its buttons. */

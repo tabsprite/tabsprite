@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { TelegramError, call, getUpdates, isToken, redact, sendMessage } from '../bot-api';
+import { TelegramError, call, editMessage, getUpdates, isToken, redact, sendMessage } from '../bot-api';
 import { TOKEN } from './fakes';
 
 const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -13,7 +13,11 @@ describe('the Bot API client', () => {
     await getUpdates(TOKEN, 7, 25);
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe(`https://api.telegram.org/bot${TOKEN}/getUpdates`);
-    expect(JSON.parse(init.body as string)).toEqual({ offset: 7, timeout: 25, allowed_updates: ['message'] });
+    expect(JSON.parse(init.body as string)).toEqual({
+      offset: 7,
+      timeout: 25,
+      allowed_updates: ['message', 'callback_query'],
+    });
     expect(init.credentials).toBe('omit');
   });
 
@@ -53,7 +57,7 @@ describe('the Bot API client', () => {
     const fetch = vi.fn(async () => answers.shift()!);
     vi.stubGlobal('fetch', fetch);
     const wait = vi.fn(async () => undefined);
-    await sendMessage(TOKEN, 42, '<b>hi</b>', wait);
+    await sendMessage(TOKEN, 42, '<b>hi</b>', [], wait);
     expect(wait.mock.calls).toEqual([[3000]]);
     const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(JSON.parse(init.body as string)).toEqual({
@@ -61,8 +65,21 @@ describe('the Bot API client', () => {
       text: '<b>hi</b>',
       link_preview_options: { is_disabled: true },
     });
-    await expect(sendMessage(TOKEN, 42, 'hi', wait)).rejects.toMatchObject({ code: 403 });
+    await expect(sendMessage(TOKEN, 42, 'hi', [], wait)).rejects.toMatchObject({ code: 403 });
     expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('puts buttons under a message, and takes them away with an edit', async () => {
+    const fetch = vi.fn(async () => answer({ ok: true, result: { message_id: 5 } }));
+    vi.stubGlobal('fetch', fetch);
+    expect((await sendMessage(TOKEN, 42, 'Send?', [{ text: 'Allow', data: 'allow:p' }])).message_id).toBe(5);
+    await editMessage(TOKEN, 42, 5, 'Allowed');
+    const bodies = (fetch.mock.calls as unknown as [string, RequestInit][]).map(([, i]) =>
+      JSON.parse(i.body as string),
+    );
+    expect(bodies[0].reply_markup).toEqual({ inline_keyboard: [[{ text: 'Allow', callback_data: 'allow:p' }]] });
+    expect(bodies[1]).toMatchObject({ chat_id: 42, message_id: 5, text: 'Allowed' });
+    expect(bodies[1]).not.toHaveProperty('reply_markup');
   });
 
   it('knows the form of a token', () => {

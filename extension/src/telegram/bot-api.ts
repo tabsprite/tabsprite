@@ -16,9 +16,24 @@ export interface TelegramMessage {
   text?: string;
 }
 
+/** A press on a button under one of the bot's messages. */
+export interface TelegramPress {
+  id: string;
+  from: TelegramUser;
+  message?: TelegramMessage;
+  data?: string;
+}
+
 export interface TelegramUpdate {
   update_id: number;
   message?: TelegramMessage;
+  callback_query?: TelegramPress;
+}
+
+/** A button under a message; `data` comes back when it is pressed, 64 bytes at most. */
+export interface Button {
+  text: string;
+  data: string;
 }
 
 export class TelegramError extends Error {
@@ -93,7 +108,7 @@ export function getUpdates(
   return call(
     token,
     'getUpdates',
-    { ...(offset ? { offset } : {}), timeout, allowed_updates: ['message'] },
+    { ...(offset ? { offset } : {}), timeout, allowed_updates: ['message', 'callback_query'] },
     { signal, timeoutMs: (timeout + 15) * 1000 },
   );
 }
@@ -102,20 +117,54 @@ export const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(res
 
 const ATTEMPTS = 4;
 
-/**
- * Sends one message as plain text, with no parse mode: page and model text cannot turn into markup. Link previews are
- * off, since Telegram would fetch the addresses in it. It waits as long as a 429 says, and tries again when Telegram
- * could not be reached.
- */
-export async function sendMessage(token: string, chatId: number, text: string, wait = sleep): Promise<void> {
+/** Waits as long as a 429 says, and tries again when Telegram could not be reached. */
+async function persist<T>(send: () => Promise<T>, wait: typeof sleep): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
-      await call(token, 'sendMessage', { chat_id: chatId, text, link_preview_options: { is_disabled: true } });
-      return;
+      return await send();
     } catch (error) {
       const { code, retryAfter } = error as TelegramError;
       if (attempt >= ATTEMPTS || !(code === 429 || code === 0 || code >= 500)) throw error;
       await wait(code === 429 ? (retryAfter ?? 5) * 1000 : attempt * 2_000);
     }
   }
+}
+
+/**
+ * The parts every text has: no parse mode, so page and model text cannot turn into markup, and no link preview, since
+ * Telegram would fetch the address.
+ */
+const plainText = (text: string) => ({ text, link_preview_options: { is_disabled: true } });
+
+/** Sends one message, with a row of buttons under it if given. */
+export function sendMessage(
+  token: string,
+  chatId: number,
+  text: string,
+  buttons: Button[] = [],
+  wait = sleep,
+): Promise<TelegramMessage> {
+  const keyboard = buttons.length
+    ? { reply_markup: { inline_keyboard: [buttons.map(b => ({ text: b.text, callback_data: b.data }))] } }
+    : {};
+  return persist(() => call(token, 'sendMessage', { chat_id: chatId, ...plainText(text), ...keyboard }), wait);
+}
+
+/** Replaces a message's text; its buttons go. */
+export async function editMessage(
+  token: string,
+  chatId: number,
+  messageId: number,
+  text: string,
+  wait = sleep,
+): Promise<void> {
+  await persist(
+    () => call(token, 'editMessageText', { chat_id: chatId, message_id: messageId, ...plainText(text) }),
+    wait,
+  );
+}
+
+/** Ends the progress bar on a pressed button, with a short note if given. */
+export async function answerPress(token: string, pressId: string, text?: string): Promise<void> {
+  await call(token, 'answerCallbackQuery', { callback_query_id: pressId, ...(text ? { text } : {}) });
 }

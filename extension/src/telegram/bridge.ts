@@ -5,8 +5,9 @@ import { t } from '@src/ui/i18n';
 import type { PanelConnection, RunManager } from '@src/extension/run-manager';
 import type { PanelEvent, PanelEventBody } from '@src/ui/protocol';
 import type { RunStatus } from '@src/store/types';
-import type { TelegramUpdate } from './bot-api';
-import { answerOf, hasEnded, promptText, resultText } from './render';
+import type { Button, TelegramUpdate } from './bot-api';
+import { answerFor, answerOf, cardMessage, closedCard, hasEnded, readButton, resultText } from './render';
+import type { Action } from './render';
 import { isPairing } from './store';
 import type { RemoteTask, TelegramState } from './store';
 
@@ -14,13 +15,16 @@ export type Incoming =
   | { kind: 'drop' }
   | { kind: 'pair'; owner: NonNullable<TelegramState['owner']> }
   | { kind: 'command'; name: string }
-  | { kind: 'task'; text: string }
+  | { kind: 'task'; text: string; messageId: number }
+  | { kind: 'press'; pressId: string; action: Action; promptId: string; messageId: number; text: string }
   | { kind: 'unsupported' };
 
 /** What an update is: the owner check comes first, and nothing else about a stranger's message is looked at. */
 export function readUpdate(update: TelegramUpdate, state: TelegramState, now = Date.now()): Incoming {
-  const message = update.message;
-  const from = message?.from;
+  const press = update.callback_query;
+  // A pressed button's message is the bot's own, so its sender is the one who pressed.
+  const message = press ? press.message : update.message;
+  const from = press ? press.from : message?.from;
   if (!message || !from || from.is_bot || message.chat.type !== 'private' || message.chat.id !== from.id)
     return { kind: 'drop' };
   const text = message.text?.trim() ?? '';
@@ -29,17 +33,41 @@ export function readUpdate(update: TelegramUpdate, state: TelegramState, now = D
     return { kind: 'pair', owner: { id: from.id, name: [from.first_name, from.last_name].filter(Boolean).join(' ') } };
   }
   if (from.id !== state.owner.id) return { kind: 'drop' };
+  if (press) {
+    const button = readButton(press.data);
+    return button
+      ? { kind: 'press', pressId: press.id, ...button, messageId: message.message_id, text }
+      : { kind: 'drop' };
+  }
   if (!text) return { kind: 'unsupported' };
   const command = /^\/([a-z_]+)(?:@\w+)?(?:\s|$)/i.exec(text);
-  return command ? { kind: 'command', name: command[1].toLowerCase() } : { kind: 'task', text };
+  return command
+    ? { kind: 'command', name: command[1].toLowerCase() }
+    : { kind: 'task', text, messageId: message.message_id };
 }
 
 export interface BridgeHooks {
-  /** Sends the owner a message. False when it could not be delivered. */
-  say(text: string): Promise<boolean>;
+  /** Sends the owner a message, with buttons under it. Its ID, or null when it could not be delivered. */
+  say(text: string, buttons?: Button[]): Promise<number | null>;
+  /** Replaces a sent message and takes its buttons away. */
+  edit(messageId: number, text: string): Promise<void>;
+  /** Tells Telegram that a pressed button was handled, with a short note. */
+  answerPress(pressId: string, note?: string): Promise<void>;
   update(change: (state: TelegramState) => TelegramState): Promise<void>;
   /** Opens an empty tab in the background for a conversation that has none. */
   openTab(): Promise<number>;
+}
+
+/** Whether a text holds a card number (13 to 19 digits that pass the check sum), as the side panel checks it. */
+export function containsCardNumber(text: string): boolean {
+  return [...text.matchAll(/(?:\d[ -]?){13,19}/g)].some(([match]) => {
+    const digits = match.replace(/\D/g, '');
+    const sum = [...digits].reverse().reduce((n, c, i) => {
+      const d = Number(c) * (i % 2 ? 2 : 1);
+      return n + (d > 9 ? d - 9 : d);
+    }, 0);
+    return sum % 10 === 0;
+  });
 }
 
 type Manager = Pick<RunManager, 'handle' | 'snapshot' | 'isRunning'> & { scope: Pick<RunManager['scope'], 'tabsOf'> };
@@ -61,7 +89,8 @@ export class Bridge {
   #sending = false;
   /** The RunManager refused the command being handled. */
   #refused = false;
-  readonly #announced = new Set<string>();
+  /** The open cards the owner was told about: each one's message. */
+  readonly #cards = new Map<string, { text: string; buttons: Button[]; sent: Promise<number | null> }>();
 
   constructor(
     readonly manager: Manager,
@@ -88,7 +117,9 @@ export class Bridge {
       case 'command':
         return this.#command(incoming.name, state);
       case 'task':
-        return this.#run(incoming.text, state);
+        return this.#run(incoming.text, incoming.messageId, state);
+      case 'press':
+        return this.#press(incoming, state);
     }
   }
 
@@ -142,7 +173,41 @@ export class Bridge {
     }
   }
 
-  async #run(text: string, state: TelegramState): Promise<void> {
+  /** A button is worth something only while its card is open, and only the answers that card offers here. */
+  async #press(press: Extract<Incoming, { kind: 'press' }>, state: TelegramState): Promise<void> {
+    const snapshot = state.conversationId ? await this.#snapshot(state.conversationId) : null;
+    const prompt = snapshot?.prompts.find(p => p.id === press.promptId);
+    const answer = prompt && answerFor(press.action, prompt);
+    if (answer === undefined) {
+      await this.hooks.answerPress(press.pressId, t('telegram.card.gone'));
+      // A card from before a restart: nothing else takes its buttons away.
+      if (!this.#cards.has(press.promptId) && press.text)
+        await this.hooks.edit(press.messageId, closedCard(press.text, 'gone'));
+      return;
+    }
+    await this.manager.handle(this.#connection, { type: 'answer', promptId: press.promptId, answer });
+    await this.hooks.answerPress(press.pressId);
+  }
+
+  /**
+   * Gives a message to the question that waits for one, if it was written after the question came: message IDs in a
+   * chat go up, so one written before it is not mistaken for the answer. Returns whether it was taken.
+   */
+  async #answerQuestion(text: string, messageId: number, snapshot: Snapshot): Promise<boolean> {
+    const question = snapshot.prompts.findLast(p => p.kind === 'ask-input' && this.#cards.has(p.id));
+    const asked = question && (await this.#cards.get(question.id)?.sent);
+    if (!question || !asked || messageId < asked) return false;
+    if (containsCardNumber(text)) this.#say(t('telegram.cardNumber'));
+    else
+      await this.manager.handle(this.#connection, {
+        type: 'answer',
+        promptId: question.id,
+        answer: { outcome: 'continue', data: text },
+      });
+    return true;
+  }
+
+  async #run(text: string, messageId: number, state: TelegramState): Promise<void> {
     const snapshot = state.conversationId ? await this.#snapshot(state.conversationId) : null;
     const conversationId = snapshot?.conversation?.id ?? null;
     const running = !!conversationId && this.manager.isRunning(conversationId);
@@ -151,6 +216,7 @@ export class Bridge {
       this.#say(t('telegram.autoMode'));
       return;
     }
+    if (snapshot && (await this.#answerQuestion(text, messageId, snapshot))) return;
     const tabId =
       (conversationId && (await this.manager.scope.tabsOf(conversationId))[0]) || (await this.hooks.openTab());
     if (conversationId) {
@@ -222,9 +288,13 @@ export class Bridge {
           this.#say(t('telegram.notSent', { messages: event.returned.map(m => m.text).join('\n') }));
         return;
       case 'prompt_open':
-        if (!this.#task || this.#announced.has(event.prompt.id)) return;
-        this.#announced.add(event.prompt.id);
-        this.#say(promptText(event.prompt));
+        if (this.#task && !this.#cards.has(event.prompt.id)) {
+          const card = cardMessage(event.prompt);
+          this.#cards.set(event.prompt.id, { ...card, sent: this.hooks.say(card.text, card.buttons) });
+        }
+        return;
+      case 'prompt_closed':
+        void this.#closeCard(event.id, event.outcome);
         return;
       case 'run_status':
         if (hasEnded(event.status)) void this.#report(event.status, event.reason);
@@ -239,6 +309,14 @@ export class Bridge {
     }
   }
 
+  /** The card was answered, here or at the computer, or withdrawn: its message says so and loses its buttons. */
+  async #closeCard(promptId: string, outcome: string): Promise<void> {
+    const card = this.#cards.get(promptId);
+    this.#cards.delete(promptId);
+    const messageId = card?.buttons.length ? await card.sent : null;
+    if (card && messageId) await this.hooks.edit(messageId, closedCard(card.text, outcome));
+  }
+
   /** Tells the owner how the run ended. The stored task goes only once Telegram has the message. */
   async #report(status: RunStatus, reason?: string): Promise<void> {
     const task = this.#task;
@@ -248,7 +326,7 @@ export class Bridge {
     const more = this.#queued > 0 || this.#sending;
     if (!more) this.#task = null;
     const delivered = await this.hooks.say(resultText(status, reason, this.#answer));
-    if (delivered && !more) await this.#clearStored(task);
+    if (delivered !== null && !more) await this.#clearStored(task);
   }
 
   /** Nothing is owed to the owner any more. */
@@ -271,6 +349,7 @@ export class Bridge {
     this.#task = null;
     this.#answer = '';
     this.#queued = 0;
+    for (const id of [...this.#cards.keys()]) void this.#closeCard(id, 'withdrawn');
   }
 
   async #snapshot(conversationId: string): Promise<Snapshot | null> {

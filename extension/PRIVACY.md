@@ -34,8 +34,8 @@ How these providers handle your data is governed by their own privacy policies. 
 
 Nothing, unless you connect a Telegram bot in Settings → Telegram control. Then your browser talks directly to Telegram's Bot API (`api.telegram.org`), with no server of ours in between:
 
-- **Received from Telegram:** the messages sent to your bot. Only those of the one account you paired are used. They become tasks, so they are also sent to your model provider.
-- **Sent to Telegram:** the agent's answers, which can contain content of the pages it worked on; short status messages; and, when the agent waits for you, its question or the name of the site. No screenshots are sent.
+- **Received from Telegram:** the messages sent to your bot. Only those of the one account you paired are used. They become tasks, or answers to the agent's questions, so they are also sent to your model provider.
+- **Sent to Telegram:** the agent's answers, which can contain content of the pages it worked on; short status messages; and, when the agent waits for you, its question, or the action it wants to take: the button or field, the site, the address a form goes to, and the agent's purpose. No screenshots are sent.
 - **Stored in your browser:** the bot's token, the name and ID of the bot and of your Telegram account, and the IDs of recent messages. The token is not encrypted.
 
 Bot chats are not end-to-end encrypted. Telegram stores the messages under [its own privacy policy](https://telegram.org/privacy). Disconnecting the bot removes the token and the pairing from your browser; the chat stays in Telegram until you delete it there.

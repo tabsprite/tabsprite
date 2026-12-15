@@ -5,7 +5,7 @@ TabSprite is an open-source Chrome extension with an AI agent that works in your
 You bring your own model: a cloud provider with your API key, or a local server such as Ollama or LM Studio.
 
 > [!IMPORTANT]
-> **Early development.** The browser agent works from the side panel, and simple tasks work over Telegram. **Approvals and questions still have to be answered at the computer**, and there is no release in the Chrome Web Store.
+> **Early development.** The browser agent works from the side panel, and tasks work over Telegram. Progress updates and screenshots are not there yet, and there is no release in the Chrome Web Store.
 
 ## Status
 
@@ -16,7 +16,7 @@ You bring your own model: a cloud provider with your API key, or a local server 
 | Connecting by QR code | Planned |
 | Tasks and their results over Telegram | Works |
 | Progress and screenshots over Telegram | Planned |
-| Approving or declining changes from Telegram | Planned |
+| Approving or declining changes, and answering the agent's questions, from Telegram | Works |
 
 ## Try it
 
@@ -38,7 +38,13 @@ Then open `chrome://extensions`, turn on **Developer mode**, choose **Load unpac
 2. In TabSprite, open **Settings → Telegram control**, paste the token BotFather gave you and choose **Connect**.
 3. Open the link it shows and press **Start**, or send the bot the `/start` message from the page. The bot now obeys your account only.
 
-Send the bot a task in plain words. `/stop` stops it, `/new` starts a new conversation. Tasks run in a background tab, always in Ask mode.
+Send the bot a task in plain words. `/stop` stops it, `/new` starts a new conversation. Tasks run in a background tab, always in Ask mode:
+
+- Before it submits, sends, deletes or uploads something, the bot says what and where, with **Allow** and **Deny** buttons. Allow counts for that one action.
+- When the agent has a question, your next message is the answer. Don't send passwords, codes or card numbers.
+- Payments, passwords, sign-ins and granting access have no buttons. The bot asks you to do them at the computer.
+
+Tasks you start in the side panel stay there: their questions and results don't go to Telegram.
 
 Chrome must be open and the computer awake. Telegram keeps messages for up to 24 hours, and TabSprite carries them out when Chrome is back. After a quiet spell the first message can take 30 seconds to arrive.
 

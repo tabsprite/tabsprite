@@ -65,11 +65,11 @@ Telegram <-> src/telegram <-> RunManager.handle() / Journal <-> agent <-> browse
 Files in `src/telegram/`:
 
 - `index.ts` - Wiring in the worker: listeners, the settings page's requests, sending
-- `bridge.ts` - Owner check, pairing, commands, tasks and their results
+- `bridge.ts` - Owner check, pairing, commands, tasks and their results, presses on buttons, answers to questions
 - `poller.ts` - Receiving, the worker's side: alarm, offset, deduplication
 - `long-poll.ts` - Receiving, the offscreen document's side
 - `bot-api.ts` - API client
-- `render.ts` - Events to messages
+- `render.ts` - Events to messages; which cards get buttons, and what each button answers
 - `store.ts` - The stored state and the settings page's request types. Only the worker writes it
 
 The virtual connection is not in `RunManager.connections`: those are the open panels, which get selections and handed-back messages. `pairing.ts` (QR pairing) is planned. `worker/` is a Cloudflare Worker that hands over the bot token during QR pairing and does nothing else.

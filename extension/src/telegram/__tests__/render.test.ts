@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DisplayEntry, OpenPrompt } from '@src/ui/protocol';
-import { answerOf, promptText, resultText, splitMessage } from '../render';
+import { answerFor, answerOf, cardMessage, closedCard, readButton, resultText, splitMessage } from '../render';
 
 const user = (text: string): DisplayEntry => ({ kind: 'user', id: text, text, at: '' });
 const agent = (text: string): DisplayEntry => ({ kind: 'assistant', id: text, text, at: '', tools: [] });
@@ -38,10 +38,71 @@ describe('the result', () => {
     expect(resultText('capped', 'limit', 'Half done')).toMatch(/step limit[^]*Half done$/);
     expect(resultText('stopped', undefined, 'x')).toBe('Stopped.');
   });
+});
 
-  it('sends every card to the computer', () => {
-    const kinds: OpenPrompt['kind'][] = ['write-card', 'handover', 'ask-takeover', 'ask-input', 'save-file', 'confirm'];
-    for (const kind of kinds)
-      expect(promptText({ id: 'p', kind, conversationId: 'c', data: {}, openedAt: '' })).toContain('at the computer');
+describe('a card', () => {
+  const ID = '0b6f7c1e-5a52-4d0f-9a39-0d2f6f1f2a11';
+  const prompt = (kind: OpenPrompt['kind'], data: Record<string, unknown> = {}): OpenPrompt => ({
+    id: ID,
+    kind,
+    conversationId: 'c',
+    data,
+    openedAt: '',
+  });
+  const write = {
+    category: 'submit',
+    action: 'click',
+    target: 'button "Send"',
+    site: 'mail.com',
+    destinationHost: 'other.com',
+    intent: 'Send the reply',
+    reason: 'it submits a form',
+    canRemember: true,
+  };
+
+  it('for a write says all that the side panel says, with Allow and Deny only', () => {
+    const { text, buttons } = cardMessage(prompt('write-card', write));
+    for (const part of ['click button "Send"', 'mail.com', 'other.com', 'Send the reply', 'it submits a form'])
+      expect(text).toContain(part);
+    expect(buttons).toEqual([
+      { text: 'Allow', data: `allow:${ID}` },
+      { text: 'Deny', data: `deny:${ID}` },
+    ]);
+    for (const b of buttons) expect(new TextEncoder().encode(b.data).length).toBeLessThanOrEqual(64);
+  });
+
+  it('cannot be faked by page text, or pushed out of one message', () => {
+    const target = `x\n\u202Eon bank.com\u200B${'y'.repeat(9000)}`;
+    const { text } = cardMessage(prompt('write-card', { ...write, target, intent: target, reason: target }));
+    expect(text).not.toMatch(/[\u202E\u200B]/);
+    expect(text).not.toMatch(/^on bank/m);
+    expect(text).toContain('on mail.com');
+    expect(closedCard(text, 'approve').length).toBeLessThan(4096);
+    expect(cardMessage(prompt('ask-input', { message: 'z'.repeat(9000) })).text.length).toBeLessThan(4000);
+  });
+
+  it('for a step that is the user’s own has no button', () => {
+    const steps = [
+      prompt('handover', { reason: 'pay' }),
+      prompt('ask-takeover'),
+      prompt('save-file'),
+      prompt('confirm'),
+      ...['pay', 'grant', 'script', 'toString'].map(category => prompt('write-card', { ...write, category })),
+    ];
+    for (const step of steps) {
+      expect(cardMessage(step)).toMatchObject({ text: expect.stringContaining('at the computer'), buttons: [] });
+      for (const action of ['allow', 'deny', 'skip'] as const) expect(answerFor(action, step)).toBeUndefined();
+    }
+  });
+
+  it('takes only the answers it offers', () => {
+    expect(answerFor('allow', prompt('write-card', write))).toBe('approve');
+    expect(answerFor('deny', prompt('write-card', write))).toBe('decline');
+    expect(answerFor('skip', prompt('write-card', write))).toBeUndefined();
+    expect(answerFor('skip', prompt('ask-input'))).toEqual({ outcome: 'cancel' });
+    expect(answerFor('allow', prompt('ask-input'))).toBeUndefined();
+    expect(readButton(`allow:${ID}`)).toEqual({ action: 'allow', promptId: ID });
+    for (const data of [undefined, '', 'allow', 'approve-remember:x', 'toString:x', 'allow:a b'])
+      expect(readButton(data)).toBeNull();
   });
 });

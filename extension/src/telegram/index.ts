@@ -3,7 +3,8 @@
 import { settingsStorage } from '@src/store/settings';
 import type { RunManager } from '@src/extension/run-manager';
 import { setLanguage, t } from '@src/ui/i18n';
-import { TelegramError, getMe, isToken, redact, sendMessage } from './bot-api';
+import { TelegramError, answerPress, editMessage, getMe, isToken, redact, sendMessage } from './bot-api';
+import type { Button } from './bot-api';
 import { Bridge } from './bridge';
 import { TELEGRAM_POLLED } from './long-poll';
 import type { Polled } from './long-poll';
@@ -12,24 +13,33 @@ import { splitMessage } from './render';
 import { TELEGRAM_REQUEST, newPairing, replaceState, telegramStorage, updateState } from './store';
 import type { TelegramReply, TelegramRequest } from './store';
 
-/** The messages to the owner, one after another, so a long one's parts stay together. */
 let outbox: Promise<unknown> = Promise.resolve();
 
-function say(text: string): Promise<boolean> {
+/** What goes to the owner, one after another, so a long text's parts stay together. Null when it did not arrive. */
+function deliver<T>(send: (token: string, owner: number) => Promise<T>): Promise<T | null> {
   const sent = outbox.then(async () => {
     const state = await telegramStorage.get();
-    if (!state?.owner) return false;
+    if (!state?.owner) return null;
     try {
-      for (const part of splitMessage(text)) await sendMessage(state.token, state.owner.id, part);
-      return true;
+      return await send(state.token, state.owner.id);
     } catch (error) {
       console.warn('[telegram] a message was not delivered:', redact(String(error), state.token));
-      return false;
+      return null;
     }
   });
   outbox = sent;
   return sent;
 }
+
+/** Sends a text, in parts when it is long; the buttons go under the last one. */
+const say = (text: string, buttons?: Button[]): Promise<number | null> =>
+  deliver(async (token, owner) => {
+    const parts = splitMessage(text);
+    let messageId = 0;
+    for (const [i, part] of parts.entries())
+      messageId = (await sendMessage(token, owner, part, i === parts.length - 1 ? buttons : [])).message_id;
+    return messageId;
+  });
 
 /** An empty tab behind the user's own. */
 async function openTab(): Promise<number> {
@@ -48,6 +58,14 @@ export function startTelegram(manager: RunManager): void {
   const bridge = new Bridge(manager, {
     say,
     openTab,
+    edit: async (messageId, text) => {
+      await deliver((token, owner) => editMessage(token, owner, messageId, text));
+    },
+    answerPress: async (pressId, note) => {
+      const state = await telegramStorage.get();
+      // Telegram refuses a late one, such as a press made while Chrome was closed; nothing is lost by it.
+      if (state) await answerPress(state.token, pressId, note).catch(() => undefined);
+    },
     update: async change => {
       const state = await telegramStorage.get();
       if (state) await updateState(state.token, change);

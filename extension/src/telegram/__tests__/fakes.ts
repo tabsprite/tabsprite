@@ -41,6 +41,25 @@ export const message = (
   },
 });
 
+/** A press on a button under the bot's message `messageId`. */
+export const press = (
+  data: string,
+  { from = OWNER, chat, messageId = 1 }: { from?: number; chat?: number; messageId?: number } = {},
+): TelegramUpdate => ({
+  update_id: 1,
+  callback_query: {
+    id: 'press',
+    from: { id: from, is_bot: false, first_name: 'Sam' },
+    message: {
+      message_id: messageId,
+      from: { id: 123456, is_bot: true, first_name: 'Bot' },
+      chat: { id: chat ?? from, type: 'private' },
+      text: 'old card',
+    },
+    data,
+  },
+});
+
 export function fakeStorage(stored: Record<string, unknown> = {}) {
   return {
     stored,

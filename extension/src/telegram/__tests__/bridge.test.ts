@@ -1,17 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PanelConnection } from '@src/extension/run-manager';
 import { Journal } from '@src/extension/journal';
-import type { PanelCommand, PanelEventBody } from '@src/ui/protocol';
+import type { OpenPrompt, PanelCommand, PanelEventBody } from '@src/ui/protocol';
 import type { Conversation, RunStatus } from '@src/store/types';
-import { Bridge, readUpdate } from '../bridge';
+import { Bridge, containsCardNumber, readUpdate } from '../bridge';
 import type { TelegramState } from '../store';
-import { OWNER, message, stateWith } from './fakes';
+import { OWNER, message, press, stateWith } from './fakes';
 
 describe('who is heard', () => {
   const paired = stateWith();
 
   it("takes the owner's private messages", () => {
-    expect(readUpdate(message(' buy milk '), paired)).toEqual({ kind: 'task', text: 'buy milk' });
+    expect(readUpdate(message(' buy milk '), paired)).toEqual({ kind: 'task', text: 'buy milk', messageId: 1 });
     expect(readUpdate(message('/Stop@my_bot now'), paired)).toEqual({ kind: 'command', name: 'stop' });
     expect(readUpdate(message(undefined), paired)).toEqual({ kind: 'unsupported' });
   });
@@ -22,6 +22,26 @@ describe('who is heard', () => {
     expect(readUpdate(message('hi', { chat: 7 }), paired)).toEqual({ kind: 'drop' });
     expect(readUpdate(message('hi', { bot: true }), paired)).toEqual({ kind: 'drop' });
     expect(readUpdate({ update_id: 1 }, paired)).toEqual({ kind: 'drop' });
+  });
+
+  it("takes a button only from the owner's own chat", () => {
+    expect(readUpdate(press('deny:p1', { messageId: 8 }), paired)).toEqual({
+      kind: 'press',
+      pressId: 'press',
+      action: 'deny',
+      promptId: 'p1',
+      messageId: 8,
+      text: 'old card',
+    });
+    expect(readUpdate(press('allow:p1', { from: 7 }), paired)).toEqual({ kind: 'drop' });
+    expect(readUpdate(press('allow:p1', { from: 7, chat: OWNER }), paired)).toEqual({ kind: 'drop' });
+    expect(readUpdate(press('allow:p1', { chat: -100 }), paired)).toEqual({ kind: 'drop' });
+    expect(readUpdate(press('approve-remember:p1'), paired)).toEqual({ kind: 'drop' });
+    const bare = press('allow:p1');
+    delete bare.callback_query!.message;
+    expect(readUpdate(bare, paired)).toEqual({ kind: 'drop' });
+    const pairing = { code: 'abc', expiresAt: Infinity };
+    expect(readUpdate(press('allow:p1'), stateWith({ owner: null, pairing }))).toEqual({ kind: 'drop' });
   });
 
   it('pairs only with the code, in time, and only once', () => {
@@ -50,6 +70,10 @@ function setup(initial: Partial<TelegramState> = {}) {
   const conversations = new Map<string, Pick<Conversation, 'id' | 'mode'>>();
   const status = new Map<string, RunStatus>();
   const tabs = new Map<string, number[]>();
+  const prompts: OpenPrompt[] = [];
+  const edits: Array<[number, string]> = [];
+  const pressed: Array<string | undefined> = [];
+  let messageId = 100;
   let delivered = true;
   const manager = {
     isRunning: (id: string) => running.has(id),
@@ -61,7 +85,7 @@ function setup(initial: Partial<TelegramState> = {}) {
         entries: [],
         status: status.get(id) ?? 'idle',
         queue: [],
-        prompts: [],
+        prompts,
       }) as unknown as PanelEventBody,
     handle: async (connection: PanelConnection, command: PanelCommand) => {
       commands.push(command);
@@ -87,12 +111,27 @@ function setup(initial: Partial<TelegramState> = {}) {
           emit(id, { type: 'message_end', entry: { kind: 'user', id: 'u', text: command.text, at: '' } });
           emit(id, { type: 'run_status', status: 'running' });
         }
+      } else if (command.type === 'answer') {
+        const answer = command.answer as string | { outcome: string };
+        close(command.promptId, typeof answer === 'string' ? answer : answer.outcome);
       } else if (command.type === 'stop') {
+        for (const p of [...prompts]) close(p.id, 'withdrawn');
         end(command.conversationId, 'stopped');
       }
     },
   };
   const emit = (id: string, body: PanelEventBody) => journal.emit(id, body);
+  const ask = (kind: OpenPrompt['kind'], data: Record<string, unknown>) => {
+    const prompt = { id: 'p1', kind, conversationId: 'c1', data, openedAt: '' };
+    prompts.push(prompt);
+    emit('c1', { type: 'prompt_open', prompt });
+  };
+  const close = (id: string, outcome: string) => {
+    const at = prompts.findIndex(p => p.id === id);
+    if (at < 0) return;
+    prompts.splice(at, 1);
+    emit('c1', { type: 'prompt_closed', id, outcome });
+  };
   const end = (id: string, how: RunStatus, text = '', reason?: string) => {
     if (text) emit(id, { type: 'message_end', entry: { kind: 'assistant', id: 'a', text, at: '', tools: [] } });
     if (running.has(id)) emit(id, { type: 'run_status', status: how, reason });
@@ -101,8 +140,10 @@ function setup(initial: Partial<TelegramState> = {}) {
   const hooks = {
     say: async (text: string) => {
       said.push(text);
-      return delivered;
+      return delivered ? ++messageId : null;
     },
+    edit: async (id: number, text: string) => void edits.push([id, text]),
+    answerPress: async (_: string, note?: string) => void pressed.push(note),
     update: async (change: (s: TelegramState) => TelegramState) => void (state = change(state)),
     openTab: vi.fn(async () => 9),
   };
@@ -120,7 +161,18 @@ function setup(initial: Partial<TelegramState> = {}) {
     end,
     state: () => state,
     fail: () => (delivered = false),
-    tell: (text: string) => bridge.handle(message(text), state),
+    ask,
+    close,
+    prompts,
+    edits,
+    pressed,
+    lastId: () => messageId,
+    /** The owner writes now, after everything the bot sent, unless an earlier message ID is given. */
+    tell: (text: string, id = messageId + 1) => {
+      messageId = Math.max(messageId, id);
+      return bridge.handle(message(text, { id }), state);
+    },
+    press: (data: string, id = messageId) => bridge.handle(press(data, { messageId: id }), state),
     settle: () => new Promise(resolve => setTimeout(resolve, 0)),
   };
 }
@@ -211,20 +263,124 @@ describe('a task', () => {
     expect(s.said.at(-1)).toMatch(/switched to Auto/);
   });
 
-  it('sends the owner to the computer for a card, once', async () => {
+  it('sends the owner to the computer for a step of their own, once', async () => {
     const s = setup();
     await s.tell('one');
-    const prompt = {
-      id: 'p',
-      kind: 'write-card',
-      conversationId: 'c1',
-      data: { site: 'a.com' },
-      openedAt: '',
-    } as const;
-    s.emit('c1', { type: 'prompt_open', prompt });
-    s.emit('c1', { type: 'prompt_open', prompt });
-    expect(s.said.filter(x => x.includes('a.com'))).toHaveLength(1);
+    s.ask('handover', { reason: 'pay' });
+    s.emit('c1', { type: 'prompt_open', prompt: s.prompts[0] });
+    expect(s.said.filter(x => x.includes('at the computer'))).toHaveLength(1);
+    await s.press('allow:p1');
+    await s.press('skip:p1');
+    await s.tell('I paid');
+    expect(s.said.at(-1)).toMatch(/waiting for you first/);
     expect(s.commands.some(c => c.type === 'answer')).toBe(false);
+  });
+});
+
+describe('a write', () => {
+  const WRITE = { category: 'submit', action: 'click', target: 'button "Send"', site: 'a.com', reason: 'r' };
+
+  it.each([
+    ['allow', 'approve', 'Allowed'],
+    ['deny', 'decline', 'Denied'],
+  ])('is decided with the %s button', async (action, answer, outcome) => {
+    const s = setup();
+    await s.tell('one');
+    s.ask('write-card', WRITE);
+    const id = s.lastId();
+    await s.press(`${action}:p1`);
+    await s.settle();
+    expect(s.commands.at(-1)).toEqual({ type: 'answer', promptId: 'p1', answer });
+    expect(s.edits).toEqual([[id, expect.stringContaining(outcome)]]);
+    expect(s.edits[0][1]).toContain('a.com');
+    expect(s.pressed).toEqual([undefined]);
+    // A second press changes nothing.
+    await s.press('allow:p1', id);
+    expect(s.commands.filter(c => c.type === 'answer')).toHaveLength(1);
+    expect(s.pressed.at(-1)).toBe('No longer open');
+  });
+
+  it('is not decided by a message', async () => {
+    const s = setup();
+    await s.tell('one');
+    s.ask('write-card', WRITE);
+    await s.tell('yes');
+    expect(s.commands.some(c => c.type === 'answer')).toBe(false);
+  });
+
+  it.each(['computer', '/stop', '/new'])('loses its buttons when it ends by %s', async how => {
+    const s = setup();
+    await s.tell('one');
+    s.ask('write-card', WRITE);
+    if (how === 'computer') s.close('p1', 'approve-remember');
+    else await s.tell(how);
+    await s.settle();
+    const end = how === 'computer' ? 'Allowed' : 'No longer open';
+    expect(s.edits).toEqual([[expect.any(Number), expect.stringContaining(end)]]);
+  });
+
+  it('from before a restart only loses its buttons', async () => {
+    const s = setup({ conversationId: 'c1' });
+    s.conversations.set('c1', { id: 'c1', mode: 'ask' });
+    await s.press('allow:gone', 55);
+    expect(s.commands).toEqual([]);
+    expect(s.edits).toEqual([[55, 'old card\n\nNo longer open']]);
+  });
+});
+
+describe('a question', () => {
+  it('is answered with the next message', async () => {
+    const s = setup();
+    await s.tell('one');
+    s.ask('ask-input', { message: 'Which address?' });
+    const id = s.lastId();
+    expect(s.said.at(-1)).toContain('Which address?');
+    await s.tell('the second');
+    await s.settle();
+    expect(s.commands.at(-1)).toEqual({
+      type: 'answer',
+      promptId: 'p1',
+      answer: { outcome: 'continue', data: 'the second' },
+    });
+    expect(s.edits).toEqual([[id, expect.stringContaining('Answered')]]);
+    await s.tell('and hurry');
+    expect(s.commands.at(-1)).toMatchObject({ type: 'send', text: 'and hurry' });
+  });
+
+  it('is not answered by a message written before it came', async () => {
+    const s = setup();
+    await s.tell('one');
+    s.ask('ask-input', { message: 'Which address?' });
+    await s.tell('also look at shoes', s.lastId() - 1);
+    expect(s.commands.at(-1)).toMatchObject({ type: 'send' });
+    expect(s.prompts).toHaveLength(1);
+  });
+
+  it('can be skipped, and never takes a card number', async () => {
+    const s = setup();
+    await s.tell('one');
+    s.ask('ask-input', { message: 'Which card?' });
+    await s.tell('4242 4242 4242 4242');
+    expect(s.said.at(-1)).toMatch(/card number/);
+    expect(s.prompts).toHaveLength(1);
+    await s.press('skip:p1');
+    expect(s.commands.at(-1)).toEqual({ type: 'answer', promptId: 'p1', answer: { outcome: 'cancel' } });
+  });
+
+  it('knows a card number from other numbers', () => {
+    expect(containsCardNumber('my card is 4242 4242 4242 4242 thanks')).toBe(true);
+    expect(containsCardNumber('order 4242 4242 4242 4241')).toBe(false);
+    expect(containsCardNumber('call 555-1234')).toBe(false);
+  });
+
+  it('still waiting after a restart is asked again and can be answered', async () => {
+    const s = setup({ conversationId: 'c1', task: { id: 't', conversationId: 'c1' } });
+    s.conversations.set('c1', { id: 'c1', mode: 'ask' });
+    s.status.set('c1', 'awaiting_user');
+    await s.bridge.recover(s.state());
+    s.ask('ask-input', { message: 'Which address?' });
+    await s.tell('the second');
+    expect(s.commands.at(-1)).toMatchObject({ type: 'answer', promptId: 'p1' });
   });
 });
 

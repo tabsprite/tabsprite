@@ -48,6 +48,7 @@ import { TabScope } from './bindings';
 import { PageBorder, injectBorder, listenForBorder } from './border';
 import { addPromptRoute, controllerReady } from './layer';
 import { Permissions } from './permissions';
+import { putStatus } from './run-status';
 import { PromptBroker } from './prompt-broker';
 import { notifyFinished, notifyNeeds } from './notify';
 import { thumbnail } from './thumbnail';
@@ -1236,7 +1237,7 @@ export class RunManager {
   async #setStatus(record: RunRecord, status: RunStatus, reason?: string): Promise<void> {
     record.status = status;
     record.reason = reason;
-    await putRun(record);
+    await putStatus(record);
     const conversation = await updateConversation(record.conversationId, { status });
     this.emit(record.conversationId, { type: 'run_status', status, reason, startedAt: record.startedAt });
     await this.scope.status(record.conversationId, status, conversation?.title ?? '');

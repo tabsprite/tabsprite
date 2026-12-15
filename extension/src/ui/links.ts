@@ -1,6 +1,5 @@
-// Links to the Nanobrowser website. The tag names only the place in the extension the link is on, so the site can
-// count the visits that came from the extension; it carries no identifier.
+// Links to the project's pages. TabSprite has no website yet, so they open its repository on GitHub. They carry no tag.
 
-/** A page of the website (`/docs` is the help pages), tagged with the place that links to it. */
-export const websiteUrl = (path: '/' | '/docs', place: 'side-panel' | 'settings' | 'about') =>
-  `https://nanobrowser.ai${path}?utm_source=nanobrowser-extension&utm_medium=${place}`;
+/** The project's page, or its help (`/docs`, the README). `_place` is where the link is; upstream tags its links with it. */
+export const websiteUrl = (path: '/' | '/docs', _place: 'side-panel' | 'settings' | 'about') =>
+  path === '/docs' ? 'https://github.com/tabsprite/tabsprite#readme' : 'https://github.com/tabsprite/tabsprite';

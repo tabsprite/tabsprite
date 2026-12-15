@@ -100,6 +100,12 @@ export function answerRating(answer: RatingAnswer, choice: 'rate' | 'later', now
   return { later, done: later >= MAX_LATER, notBefore: addDays(localDay(now), LATER_DAYS), at: now.getTime() };
 }
 
+/**
+ * Whether the card may show at all. Off: TabSprite is in no store yet, and the pages below are Nanobrowser's. Put in
+ * TabSprite's own pages before turning it on.
+ */
+export const RATING_ENABLED: boolean = false;
+
 const CHROME_STORE =
   'https://chromewebstore.google.com/detail/nanobrowser-ai-web-agent/imbddededgmcgfhfpcjmijokokekbkal/reviews';
 const EDGE_STORE =

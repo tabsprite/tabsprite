@@ -5,6 +5,7 @@ import { useState } from 'react';
 import {
   NO_ANSWER,
   NO_USAGE,
+  RATING_ENABLED,
   answerRating,
   ratingAnswerStorage,
   ratingShowsIn,
@@ -34,7 +35,7 @@ export function useRatingCard(
   if (shown.conversationId !== conversationId) setShown({ conversationId, at: Date.now() });
   const usage = useStorage(ratingStorage, NO_USAGE);
   const choice = useStorage(ratingAnswerStorage, NO_ANSWER);
-  if (active || waiting || shown.conversationId !== conversationId) return false;
+  if (!RATING_ENABLED || active || waiting || shown.conversationId !== conversationId) return false;
   const since = Math.max(shown.at, startedAt ? Date.parse(startedAt) : 0);
   return ratingShowsIn(usage, choice, conversationId, since, new Date());
 }

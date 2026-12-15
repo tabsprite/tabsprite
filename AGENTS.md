@@ -13,7 +13,9 @@ TabSprite is a fork of [Nanobrowser](https://github.com/nanobrowser/nanobrowser)
 - `extension/` - The Nanobrowser fork, imported with `git subtree`: the whole Chrome extension, including our Telegram module
 - `worker/` - Our Cloudflare Worker for QR pairing (planned)
 - `AGENTS.md` - This file; `CLAUDE.md` links to it
-- `.github/` - Our CI (planned). GitHub runs workflows only from the repository root, so upstream's in `extension/.github/` do nothing here
+- `assets/` - The sources of the icon and logo; the PNG files in `extension/public/` are rendered from them
+- `.github/` - Our CI. GitHub runs workflows only from the repository root, so upstream's in `extension/.github/` do nothing here
+- `README.md`, `LICENSE`, `NOTICE` - The project's own. In `extension/`, `PRIVACY.md` and `SECURITY.md` are ours too; the other documents there are upstream's
 
 **Paths below are relative to `extension/`**, except `worker/` and files named as being at the root.
 
@@ -116,6 +118,9 @@ Before calling a change done, run `pnpm prettier`, `pnpm lint`, `pnpm type-check
 
 ## Licence and naming
 
-- The product is **TabSprite**. Apache-2.0 grants no trademark rights, so don't use the Nanobrowser name or logo as ours; "based on Nanobrowser" is fine.
-- Keep upstream's `LICENSE` in `extension/` and its copyright notices, and mark upstream files we change as modified (Apache-2.0, section 4).
+- The product is **TabSprite** in everything users or the model see; `src/ui/__tests__/branding.test.ts` checks the catalogues and page titles. After merging upstream, look for its name, logo and links in what came in.
+- Internal names stay upstream's: the `nanobrowser` database, the `nb.` storage keys, the `[Nanobrowser note:` label (a security boundary) and the `metadata.nanobrowser` fields of shortcuts. Renaming them would break stored data or make merges harder.
+- Nothing may point users to Nanobrowser's services as if they were ours. The rating card (`RATING_ENABLED` in `src/store/rating.ts`) and the uninstall page are off until TabSprite has its own.
+- Apache-2.0 grants no trademark rights, so don't use the Nanobrowser name or logo as ours; "based on Nanobrowser" is fine.
+- Keep upstream's `LICENSE` in `extension/` and its copyright notices, and keep the statement in `NOTICE` that `extension/` is modified (Apache-2.0, section 4). Update its commit after merging upstream.
 - Code taken from another project needs a compatible licence, and its copyright and licence text in `THIRD_PARTY_NOTICES` at the root. That includes [ChromeClaw](https://github.com/algopian/chromeclaw) (MIT), the reference for Telegram polling.

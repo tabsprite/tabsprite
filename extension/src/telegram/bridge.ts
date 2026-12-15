@@ -6,7 +6,8 @@ import type { PanelConnection, RunManager } from '@src/extension/run-manager';
 import type { PanelEvent, PanelEventBody } from '@src/ui/protocol';
 import type { RunStatus } from '@src/store/types';
 import type { Button, TelegramUpdate } from './bot-api';
-import { answerFor, answerOf, cardMessage, closedCard, hasEnded, readButton, resultText } from './render';
+import { Progress } from './progress';
+import { answerFor, answerOf, cardMessage, closedCard, hasEnded, readButton, resultText, rowsSince } from './render';
 import type { Action } from './render';
 import { isPairing } from './store';
 import type { RemoteTask, TelegramState } from './store';
@@ -89,6 +90,8 @@ export class Bridge {
   #sending = false;
   /** The RunManager refused the command being handled. */
   #refused = false;
+  /** What the run going on has done, and the message that says so. */
+  #progress: Progress | null = null;
   /** The open cards the owner was told about: each one's message. */
   readonly #cards = new Map<string, { text: string; buttons: Button[]; sent: Promise<number | null> }>();
 
@@ -129,16 +132,28 @@ export class Bridge {
    */
   async recover(state: TelegramState): Promise<void> {
     const task = state.task;
-    if (!task || this.#task) return;
+    if (this.#task) return;
+    const progress = new Progress(this.hooks, state.progress);
+    if (!task) {
+      // The result was delivered, but the worker stopped before this message said so.
+      if (!state.progress) return;
+      const status = state.conversationId && (await this.#snapshot(state.conversationId))?.status;
+      return progress.finish(status && hasEnded(status) ? status : 'interrupted');
+    }
     this.#task = task;
+    this.#progress = progress;
     const conversationId = task.conversationId;
     if (!conversationId) return this.#report('interrupted');
+    // Read before the run's end can be heard, so the message that tells it has the steps.
+    const before = await this.#snapshot(conversationId);
+    if (before) progress.load(rowsSince(before.entries, before.startedAt), before.status, before.startedAt);
     const tabId = (await this.manager.scope.tabsOf(conversationId))[0] ?? -1;
     await this.manager.handle(this.#connection, { type: 'subscribe', tabId, conversationId });
     const snapshot = await this.#snapshot(conversationId);
     if (this.#task !== task) return;
     if (!snapshot) return this.#report('interrupted');
     this.#answer = answerOf(snapshot.entries);
+    if (snapshot.status === 'interrupted') return this.#interrupted();
     if (hasEnded(snapshot.status)) return this.#report(snapshot.status, snapshot.reason);
     for (const prompt of snapshot.prompts) this.#onEvent({ type: 'prompt_open', prompt, seq: 0, conversationId });
   }
@@ -161,6 +176,7 @@ export class Bridge {
         await this.manager.handle(this.#connection, { type: 'stop', conversationId });
       if (running && waiting) return;
       await this.#finish();
+      void this.#progress?.finish('stopped');
       this.#say(running || waiting ? t('telegram.stopped') : t('telegram.nothingRunning'));
     } else if (name === 'new') {
       // The old conversation can no longer be reached from the phone, so it does not go on alone.
@@ -168,6 +184,14 @@ export class Bridge {
       if (running) await this.manager.handle(this.#connection, { type: 'stop', conversationId });
       await this.hooks.update(s => ({ ...s, conversationId: null, task: null }));
       this.#say(t('telegram.newChat'));
+    } else if (name === 'status') {
+      if (this.#task && this.#progress) {
+        const queued = this.#queued ? `\n\n${t('telegram.status.queued', { count: this.#queued })}` : '';
+        this.#say(this.#progress.text() + queued);
+      } else {
+        // What was started at the computer stays there.
+        this.#say(t(running ? 'telegram.status.computer' : 'telegram.nothingRunning'));
+      }
     } else {
       this.#say(t('telegram.help'));
     }
@@ -228,6 +252,8 @@ export class Bridge {
     }
     const task: RemoteTask = { id: crypto.randomUUID(), conversationId };
     this.#task = task;
+    if (!running || !this.#progress || this.#progress.ended) this.#progress = new Progress(this.hooks);
+    const progress = this.#progress;
     this.#refused = false;
     await this.hooks.update(s => ({ ...s, task }));
     this.#sending = true;
@@ -260,9 +286,8 @@ export class Bridge {
     }));
     // It may have ended already, with no model to run on for example.
     if (this.#task !== task) return;
-    this.#say(
-      t(!running ? 'telegram.started' : snapshot?.prompts.length ? 'telegram.queuedWaiting' : 'telegram.queued'),
-    );
+    if (!running) progress.show(t('telegram.started'));
+    else this.#say(t(snapshot?.prompts.length ? 'telegram.queuedWaiting' : 'telegram.queued'));
   }
 
   #onEvent(event: PanelEvent): void {
@@ -276,6 +301,14 @@ export class Bridge {
     switch (event.type) {
       case 'agent_start':
         this.#answer = '';
+        // A queued message began a run of its own.
+        if (this.#task && this.#progress?.ended) {
+          this.#progress = new Progress(this.hooks);
+          this.#progress.show();
+        }
+        return;
+      case 'tool_execution_end':
+        this.#progress?.step(event.row);
         return;
       case 'message_end':
         // What was said before a new message does not answer it, also when its run fails before it starts.
@@ -299,6 +332,7 @@ export class Bridge {
       case 'run_status':
         if (event.status === 'interrupted') void this.#interrupted();
         else if (hasEnded(event.status)) void this.#report(event.status, event.reason);
+        else this.#progress?.status(event.status);
         return;
       case 'snapshot':
         // Deleted at the computer.
@@ -334,12 +368,15 @@ export class Bridge {
   /** Tells the owner how the run ended. The stored task goes only once Telegram has the message. */
   async #report(status: RunStatus, reason?: string): Promise<void> {
     const task = this.#task;
+    const progress = this.#progress;
     // A run started at the computer is not reported.
-    if (!task) return;
+    if (!task) return void progress?.finish(status);
     // A message still in the queue starts the next run, which has a result of its own.
     const more = this.#queued > 0 || this.#sending;
     if (!more) this.#task = null;
-    const delivered = await this.hooks.say(resultText(status, reason, this.#answer));
+    const result = this.hooks.say(resultText(status, reason, this.#answer));
+    void progress?.finish(status);
+    const delivered = await result;
     if (delivered !== null && !more) await this.#clearStored(task);
   }
 
@@ -361,6 +398,8 @@ export class Bridge {
     this.#connection.conversationId = null;
     this.#connection.tabId = null;
     this.#task = null;
+    void this.#progress?.finish('stopped');
+    this.#progress = null;
     this.#answer = '';
     this.#queued = 0;
     for (const id of [...this.#cards.keys()]) void this.#closeCard(id, 'withdrawn');

@@ -24,6 +24,8 @@ export interface TelegramState {
   conversationId: string | null;
   /** A message whose result the owner has not been told yet. */
   task: RemoteTask | null;
+  /** The message that still says a run is going on. Absent in a state stored before there was one. */
+  progress?: number | null;
   problem: TelegramProblem | null;
 }
 

@@ -2,7 +2,7 @@
 // a parse mode, so nothing in them is markup.
 import { t } from '@src/ui/i18n';
 import type { MessageKey } from '@src/ui/i18n';
-import type { DisplayEntry, OpenPrompt } from '@src/ui/protocol';
+import type { DisplayEntry, OpenPrompt, ToolRow } from '@src/ui/protocol';
 import type { RunStatus } from '@src/store/types';
 import type { Button } from './bot-api';
 
@@ -58,6 +58,105 @@ export function plain(text: unknown, max = 500): string {
     .replace(/\s+/g, ' ')
     .trim();
   return line.length > max ? `${line.slice(0, max).toWellFormed()}…` : line;
+}
+
+const STEPS: Record<string, MessageKey> = {
+  snapshot: 'act.snapshot',
+  find: 'act.find',
+  read: 'act.read',
+  screenshot: 'act.screenshot',
+  wait: 'act.wait',
+  click: 'act.click',
+  set: 'act.set',
+  type: 'act.type',
+  press: 'act.press',
+  hover: 'act.hover',
+  scroll: 'act.scroll',
+  handle_dialog: 'act.dialog',
+  ask_user: 'act.ask',
+  upload: 'act.upload',
+  read_attachment: 'act.readAttachment',
+  save_file: 'act.saveFile',
+};
+
+/** An address as the owner sees it: only its host, since the rest can hold private data. */
+function hostOf(url: unknown): string {
+  try {
+    return new URL(String(url)).host;
+  } catch {
+    return '';
+  }
+}
+
+/** A finished step in one line, in the side panel's words but without typed values, or null when it says nothing. */
+export function stepLine(row: ToolRow): string | null {
+  if (row.tool === 'done' || (row.status !== 'done' && row.status !== 'failed')) return null;
+  const args = (row.args ?? {}) as Record<string, unknown>;
+  const receipt = (row.result as { receipt?: { target?: string } } | undefined)?.receipt;
+  // The receipt's target without its ref. A step that failed has none, but the call may name what it was after.
+  const target = plain(
+    receipt?.target?.replace(/^\[[^\]]*\]\s*/, '') ?? (args.target as { name?: string } | undefined)?.name,
+    80,
+  );
+  const tab = plain(args.tabId, 20);
+  let text: string;
+  if (row.tool === 'navigate') text = t('act.navigate', { url: hostOf(args.url) || plain(args.action, 20) });
+  else if (row.tool === 'tabs')
+    text =
+      args.action === 'open'
+        ? t('act.tabOpen', { url: hostOf(args.url) })
+        : args.action === 'close'
+          ? t('act.tabClose', { tab })
+          : args.action === 'select'
+            ? t('act.tabSelect', { tab })
+            : t('act.tabList');
+  else if (row.tool === 'fill_form')
+    text = t(args.submit ? 'act.fillSubmit' : 'act.fill', {
+      count: Array.isArray(args.fields) ? args.fields.length : 0,
+    });
+  else
+    text = t(STEPS[row.tool] ?? 'act.other', {
+      target,
+      tool: plain(row.tool, 40),
+      keys: plain(args.keys, 40),
+      what: plain(args.name ?? args.text ?? args.role, 80),
+    });
+  return `${row.status === 'failed' ? '✗' : '✓'} ${text.trim()}`;
+}
+
+/** The steps of the run that began at `startedAt`, from the stored conversation. */
+export const rowsSince = (entries: DisplayEntry[], startedAt = ''): ToolRow[] =>
+  entries.flatMap(e => (e.kind === 'assistant' && e.at >= startedAt ? e.tools : []));
+
+function duration(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const [h, m, s] = [Math.floor(total / 3600), Math.floor((total % 3600) / 60), total % 60];
+  if (h) return t('activity.hours', { h, m });
+  return m ? t('activity.minutes', { m, s }) : t('activity.seconds', { s });
+}
+
+const PROGRESS: Partial<Record<RunStatus, [icon: string, key: MessageKey]>> = {
+  awaiting_user: ['✋', 'activity.waiting'],
+  done: ['✅', 'telegram.progress.done'],
+  stopped: ['⏹', 'telegram.progress.stopped'],
+  failed: ['⚠️', 'telegram.progress.failed'],
+  capped: ['⚠️', 'telegram.progress.failed'],
+  interrupted: ['⚠️', 'telegram.progress.interrupted'],
+};
+
+const SHOWN_STEPS = 5;
+
+/** What a run is doing, or how it ended: one line, then its last steps. */
+export function progressText(status: RunStatus, steps: string[], ms?: number): string {
+  const [icon, key] = PROGRESS[status] ?? ['⏳', 'activity.working'];
+  const head = [
+    `${icon} ${t(key)}`,
+    steps.length && t('telegram.progress.steps', { count: steps.length }),
+    // After a restart the time would count the hours Chrome was closed.
+    ms !== undefined && status !== 'interrupted' && duration(ms),
+  ];
+  const last = steps.slice(-SHOWN_STEPS);
+  return [head.filter(Boolean).join(' · '), ...(last.length ? ['', ...last] : [])].join('\n');
 }
 
 /** The writes that may be allowed from the phone. Anything else, payments above all, is done at the computer. */

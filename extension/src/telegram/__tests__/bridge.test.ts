@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PanelConnection } from '@src/extension/run-manager';
 import { Journal } from '@src/extension/journal';
-import type { OpenPrompt, PanelCommand, PanelEventBody } from '@src/ui/protocol';
+import type { OpenPrompt, PanelCommand, PanelEventBody, ToolRow } from '@src/ui/protocol';
 import type { Conversation, QueuedMessage, RunStatus } from '@src/store/types';
 import { Bridge, containsCardNumber, readUpdate } from '../bridge';
 import type { TelegramState } from '../store';
@@ -76,6 +76,7 @@ function setup(initial: Partial<TelegramState> = {}) {
   const pressed: Array<string | undefined> = [];
   let messageId = 100;
   let delivered = true;
+  let subscribed: (() => void) | undefined;
   const manager = {
     isRunning: (id: string) => running.has(id),
     scope: { tabsOf: async (id: string) => tabs.get(id) ?? [] },
@@ -109,6 +110,8 @@ function setup(initial: Partial<TelegramState> = {}) {
             seq: 0,
             conversationId: command.conversationId!,
           });
+        subscribed?.();
+        subscribed = undefined;
       } else if (command.type === 'send') {
         const id = command.conversationId ?? `c${conversations.size + 1}`;
         if (!command.conversationId) {
@@ -173,6 +176,7 @@ function setup(initial: Partial<TelegramState> = {}) {
     end,
     state: () => state,
     fail: () => (delivered = false),
+    afterSubscribe: (then: () => void) => (subscribed = then),
     ask,
     close,
     prompts,
@@ -250,7 +254,7 @@ describe('a task', () => {
     s.running.add('c1');
     s.end('c1', 'done', 'second');
     await s.settle();
-    expect(s.said.slice(-2)).toEqual(['first', 'second']);
+    expect(s.said.slice(-3)).toEqual(['first', '⏳ Working…', 'second']);
     expect(s.state().task).toBeNull();
   });
 
@@ -329,7 +333,7 @@ describe('a write', () => {
     else await s.tell(how);
     await s.settle();
     const end = how === 'computer' ? 'Allowed' : 'No longer open';
-    expect(s.edits).toEqual([[expect.any(Number), expect.stringContaining(end)]]);
+    expect(s.edits).toContainEqual([expect.any(Number), expect.stringMatching(new RegExp(`a\\.com[^]*${end}$`))]);
   });
 
   it('from before a restart only loses its buttons', async () => {
@@ -397,6 +401,73 @@ describe('a question', () => {
   });
 });
 
+const row = (tool: string, args: unknown, target?: string): ToolRow => ({
+  toolCallId: tool,
+  tool,
+  args,
+  status: 'done',
+  ...(target ? { result: { receipt: { target } } } : {}),
+});
+
+describe('progress', () => {
+  it('ends in the message that began the task', async () => {
+    const s = setup();
+    await s.tell('one');
+    const id = s.lastId();
+    s.emit('c1', { type: 'tool_execution_end', messageId: 'm', row: row('click', {}, '[a1] button «Go»') });
+    await s.settle();
+    expect(s.state().progress).toBe(id);
+    s.end('c1', 'done', 'x');
+    await s.settle();
+    expect(s.edits).toEqual([[id, '✅ Finished · steps: 1 · 0s\n\n✓ Clicked button «Go»']]);
+    expect(s.state().progress).toBeNull();
+  });
+
+  it('/status tells the steps, what is open and what waits', async () => {
+    const s = setup();
+    await s.tell('/status');
+    expect(s.said).toEqual(['Nothing is running.']);
+    await s.tell('one');
+    s.emit('c1', {
+      type: 'tool_execution_end',
+      messageId: 'm',
+      row: row('navigate', { url: 'https://a.com/x?key=1' }),
+    });
+    await s.tell('two');
+    s.emit('c1', { type: 'run_status', status: 'awaiting_user' });
+    await s.tell('/status');
+    expect(s.said.at(-1)).toBe(
+      '✋ Waiting for you… · steps: 1 · 0s\n\n✓ Went to a.com\n\nMessages waiting to be passed on: 1',
+    );
+  });
+
+  it('/status does not tell the steps of a task started at the computer', async () => {
+    const s = setup();
+    await s.tell('one');
+    s.end('c1', 'done', 'x');
+    await s.settle();
+    s.running.add('c1');
+    s.emit('c1', { type: 'tool_execution_end', messageId: 'm', row: row('navigate', { url: 'https://private.com' }) });
+    await s.tell('/status');
+    expect(s.said.at(-1)).toMatch(/started at the computer/);
+    expect(JSON.stringify([s.said, s.edits])).not.toContain('private.com');
+  });
+
+  it('does not stay at "working" after a restart', async () => {
+    const task = { id: 't', conversationId: 'c1' };
+    for (const owed of [task, null]) {
+      const s = setup({ conversationId: 'c1', task: owed, progress: 55 });
+      s.conversations.set('c1', { id: 'c1', mode: 'ask' });
+      s.status.set('c1', owed ? 'interrupted' : 'done');
+      await s.bridge.recover(s.state());
+      await s.settle();
+      expect(s.edits).toEqual([[55, expect.stringContaining(owed ? 'Interrupted' : 'Finished')]]);
+      expect(s.state().progress).toBeNull();
+      expect(s.said).toHaveLength(owed ? 1 : 0);
+    }
+  });
+});
+
 describe('commands', () => {
   it('/stop stops the run, and says so once', async () => {
     const s = setup();
@@ -450,12 +521,22 @@ describe('after a worker restart', () => {
     }
   });
 
-  it('names the queued messages that were not passed on', async () => {
+  it.each([true, false])('names the queued messages that were not passed on (restored first: %s)', async first => {
     const s = restarted();
+    const lost = { id: 'q', text: 'and hurry', attachments: [], at: '' };
     s.status.set('c1', 'running');
-    await s.bridge.recover(s.state());
-    s.returned.push({ id: 'q', text: 'and hurry', attachments: [], at: '' });
-    s.emit('c1', { type: 'run_status', status: 'interrupted' });
+    if (first) {
+      // The restore ends between the bridge's subscription and its look at the run.
+      s.afterSubscribe(() => {
+        s.status.set('c1', 'interrupted');
+        s.returned.push(lost);
+      });
+      await s.bridge.recover(s.state());
+    } else {
+      await s.bridge.recover(s.state());
+      s.returned.push(lost);
+      s.emit('c1', { type: 'run_status', status: 'interrupted' });
+    }
     await s.settle();
     expect(s.said).toEqual([expect.stringMatching(/not passed on[^]*and hurry/), expect.stringMatching(/interrupted/)]);
   });

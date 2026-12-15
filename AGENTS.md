@@ -56,7 +56,7 @@ Telegram <-> src/telegram <-> RunManager.handle() / Journal <-> agent <-> browse
 | --- | --- | --- |
 | Worker wiring | `src/extension/index.ts` | Start the module; listeners are registered synchronously at worker start |
 | Commands in | `RunManager.handle()` in `src/extension/run-manager.ts` | `send`, `queue`, `stop`, `resume`, `answer`, `screenshot-tab` |
-| Events out | `Journal.subscribe()` in `src/extension/journal.ts` | `run_status`, `message_end`, `tool_execution_*`, `prompt_open`, `prompt_closed`, `attached` |
+| Events out | `Journal.subscribe()` in `src/extension/journal.ts` | `run_status`, `message_end`, `tool_execution_end`, `prompt_open`, `prompt_closed`, `attached` |
 | Protocol types | `src/ui/protocol.ts` | `PanelCommand`, `PanelEvent`, `OpenPrompt` |
 | Settings page | `SECTIONS` in `src/options/App.tsx` | The Telegram section |
 | Storage | `createStorage()` in `src/store/storage.ts` | The `na.telegram` key in `chrome.storage.local` |
@@ -69,6 +69,7 @@ Files in `src/telegram/`:
 - `poller.ts` - Receiving, the worker's side: alarm, offset, deduplication
 - `long-poll.ts` - Receiving, the offscreen document's side
 - `bot-api.ts` - API client
+- `progress.ts` - The one message that shows a run's steps, edited in place; `/status` uses its text
 - `render.ts` - Events to messages; which cards get buttons, and what each button answers
 - `store.ts` - The stored state and the settings page's request types. Only the worker writes it
 

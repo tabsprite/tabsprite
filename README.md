@@ -5,7 +5,7 @@ TabSprite is an open-source Chrome extension with an AI agent that works in your
 You bring your own model: a cloud provider with your API key, or a local server such as Ollama or LM Studio.
 
 > [!IMPORTANT]
-> **Early development.** The browser agent works from the side panel, and tasks work over Telegram. Progress updates and screenshots are not there yet, and there is no release in the Chrome Web Store.
+> **Early development.** The browser agent works from the side panel, and tasks work over Telegram. Screenshots are not there yet, and there is no release in the Chrome Web Store.
 
 ## Status
 
@@ -15,7 +15,8 @@ You bring your own model: a cloud provider with your API key, or a local server 
 | Connecting a Telegram bot with your own bot token | Works |
 | Connecting by QR code | Planned |
 | Tasks and their results over Telegram | Works |
-| Progress and screenshots over Telegram | Planned |
+| Progress over Telegram | Works |
+| Screenshots over Telegram | Planned |
 | Approving or declining changes, and answering the agent's questions, from Telegram | Works |
 
 ## Try it
@@ -38,7 +39,7 @@ Then open `chrome://extensions`, turn on **Developer mode**, choose **Load unpac
 2. In TabSprite, open **Settings → Telegram control**, paste the token BotFather gave you and choose **Connect**.
 3. Open the link it shows and press **Start**, or send the bot the `/start` message from the page. The bot now obeys your account only.
 
-Send the bot a task in plain words. `/stop` stops it, `/new` starts a new conversation. Tasks run in a background tab, always in Ask mode:
+Send the bot a task in plain words. One message shows the last steps and is updated as the task goes on. `/status` tells what the task is doing, `/stop` stops it, `/new` starts a new conversation. Tasks run in a background tab, always in Ask mode:
 
 - Before it submits, sends, deletes or uploads something, the bot says what and where, with **Allow** and **Deny** buttons. Allow counts for that one action.
 - When the agent has a question, your next message is the answer. Don't send passwords, codes or card numbers.

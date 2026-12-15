@@ -15,7 +15,11 @@ export function AboutSection() {
         <p className="text-sm text-nb-muted">{t('about.basedOn')}</p>
         <p className="text-sm">
           {t('about.website')}{' '}
-          <a className="text-nb-link underline" href={websiteUrl('/', 'about')} target="_blank" rel="noreferrer">
+          <a
+            className="break-all text-nb-link underline"
+            href={websiteUrl('/', 'about')}
+            target="_blank"
+            rel="noreferrer">
             github.com/tabsprite/tabsprite
           </a>
         </p>

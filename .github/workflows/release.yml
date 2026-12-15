@@ -1,0 +1,99 @@
+# Builds the extension for a version tag (v0.1.0) and puts the zip in a draft release. Nothing is public until a
+# maintainer publishes the draft. The version comes from the tag: package.json keeps upstream's, so merges stay easy.
+# The steps of a release are in AGENTS.md.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  # Runs the dependencies' code, so it gets no write access.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: extension
+    env:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+    steps:
+      # Actions are pinned to a commit, not a tag that could be moved.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The whole history, to check that the tag is on main.
+          fetch-depth: 0
+      - name: Check the tag
+        run: |
+          if ! [[ $GITHUB_REF_NAME =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::$GITHUB_REF_NAME is not a version tag such as v0.1.0"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::$GITHUB_REF_NAME is not on main"
+            exit 1
+          fi
+          echo "VERSION=${GITHUB_REF_NAME#v}" >>"$GITHUB_ENV"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        # check-latest takes the newest 24.x, not the older one cached on the runner, so engines.node is met.
+        with:
+          node-version: 24
+          check-latest: true
+      # corepack runs the pnpm version pinned in extension/package.json (packageManager).
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec prettier --check .
+      - run: pnpm lint
+      - run: pnpm type-check
+      - run: pnpm test
+      - name: Build
+        run: |
+          npm pkg set version="$VERSION"
+          pnpm build
+      # One folder with the same name in every release: an update goes to the same path, so Chrome keeps the
+      # extension's ID and its data.
+      - name: Package
+        run: |
+          mkdir -p ../release
+          cp -R dist ../release/TabSprite
+          cp ../LICENSE ../NOTICE ../release/TabSprite/
+          pnpm licenses list --prod --json >../release/licenses.json
+          node ../.github/scripts/third-party-licenses.mjs \
+            <../release/licenses.json >../release/TabSprite/THIRD_PARTY_LICENSES.txt
+          cd ../release
+          [ "$(jq -r .version TabSprite/manifest.json)" = "$VERSION" ]
+          zip -qrX "tabsprite-$VERSION.zip" TabSprite
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: release/tabsprite-*.zip
+          if-no-files-found: error
+
+  draft:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          options=(--draft --verify-tag --title "TabSprite $version" --generate-notes)
+          # Versions before 1.0 are marked as pre-releases.
+          if [[ $version == 0.* ]]; then options+=(--prerelease); fi
+          sed "s/{{version}}/$version/g" .github/release-notes.md >notes.md
+          gh release create "$GITHUB_REF_NAME" "release/tabsprite-$version.zip" "${options[@]}" --notes-file notes.md

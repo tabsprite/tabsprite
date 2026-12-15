@@ -19,7 +19,7 @@ TabSprite is licensed under the Apache License 2.0. All source code is public in
 
 Nothing. The official builds of TabSprite contain no analytics key, so they send no usage data to anyone.
 
-TabSprite is based on [Nanobrowser](https://github.com/nanobrowser/nanobrowser), whose analytics code is still in the source: a daily count of users and usage counts, with switches for both in Settings → Data and one on the welcome page. Without a key, nothing is sent whichever way the switches are set. Someone who builds the extension with their own PostHog key would receive that data.
+TabSprite is based on [Nanobrowser](https://github.com/nanobrowser/nanobrowser), whose analytics code is still in the source: a daily count of users and usage counts. Without a key it sends nothing, and its switches are hidden. If someone builds the extension with their own PostHog key, that build sends them this data, and shows switches to turn it off in Settings → Data.
 
 ## What is sent to the providers you choose
 

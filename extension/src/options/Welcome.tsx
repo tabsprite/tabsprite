@@ -15,6 +15,7 @@ import { setLanguage, t, useLanguage } from '@src/ui/i18n';
 import type { MessageKey } from '@src/ui/i18n';
 import { applyTheme } from '@src/ui/theme';
 import { KeyInput, KeyLink, KINDS, ListedCount, OriginFix } from './ProvidersSection';
+import { canSendAnalytics } from './analytics-build';
 import { SettingsCard, SettingsRow } from './SettingsCard';
 import { BrowserFeaturesRow } from './BrowserFeaturesCard';
 import { listProblem, testModel } from './model-test';
@@ -402,15 +403,17 @@ function TipsStep() {
       <SettingsCard>
         <BrowserFeaturesRow />
       </SettingsCard>
-      <SettingsCard>
-        <SettingsRow label={t('welcome.help')} description={t('welcome.helpHint')}>
-          <Switch
-            aria-label={t('welcome.help')}
-            checked={settings.analyticsStats}
-            onChange={on => void settingsStorage.set(s => ({ ...s, analyticsStats: on }))}
-          />
-        </SettingsRow>
-      </SettingsCard>
+      {canSendAnalytics() ? (
+        <SettingsCard>
+          <SettingsRow label={t('welcome.help')} description={t('welcome.helpHint')}>
+            <Switch
+              aria-label={t('welcome.help')}
+              checked={settings.analyticsStats}
+              onChange={on => void settingsStorage.set(s => ({ ...s, analyticsStats: on }))}
+            />
+          </SettingsRow>
+        </SettingsCard>
+      ) : null}
     </>
   );
 }

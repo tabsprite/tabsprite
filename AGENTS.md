@@ -1,0 +1,121 @@
+# AGENTS.md
+
+Guidance for AI coding assistants and contributors working in this repository. `CLAUDE.md` is a symlink to this file; edit only `AGENTS.md`.
+
+## What TabSprite is
+
+TabSprite is a fork of [Nanobrowser](https://github.com/nanobrowser/nanobrowser) (Apache-2.0), an AI web automation Chrome extension, **plus a Telegram remote control, and nothing else**. The user sends a task from their phone; the agent in their own Chrome does it with their own model; the result goes back to Telegram.
+
+- **Base:** upstream `master` at `09ffdf4` (v0.3.0 rewrite, 2026-12-04). Its default branch is `master`; ours is `main`.
+
+## Layout
+
+- `extension/` - The Nanobrowser fork, imported with `git subtree`: the whole Chrome extension, including our Telegram module
+- `worker/` - Our Cloudflare Worker for QR pairing (planned)
+- `AGENTS.md` - This file; `CLAUDE.md` links to it
+- `.github/` - Our CI (planned). GitHub runs workflows only from the repository root, so upstream's in `extension/.github/` do nothing here
+
+**Paths below are relative to `extension/`**, except `worker/` and files named as being at the root.
+
+Upstream's own guide is `extension/AGENTS.md`: its architecture, layer invariants, import rules and toolchain. Read it before changing code in `extension/`, and follow it, but don't edit it. Where the two disagree, this file wins, even though the other one is nearer the code.
+
+One upstream rule is deliberately relaxed: "Nothing outside the extension can drive the layer or the agent." The paired Telegram owner can, only through `src/telegram/` and only under the security rules below.
+
+## Scope
+
+- **In scope:** connecting a Telegram bot (QR code, or a token pasted by hand), running tasks from Telegram, progress, confirmations, questions, screenshots on request, and the settings for these.
+- **Out of scope, don't add unless asked:** other chat apps, group chats, several users per bot, browsers other than Chrome, desktop or file system control, scheduled tasks, memory, skills, hosted models or cloud browsers, paid features, keeping the computer awake.
+
+## Keep the fork easy to merge
+
+This constraint shapes most decisions here.
+
+- New code goes in `src/telegram/`, `src/options/TelegramSection.tsx` and `worker/`.
+- Upstream files get small hooks only, a few lines each. The one larger exception is sharing the offscreen document (below).
+- Don't reformat, rename, move or refactor upstream files, and don't fix unrelated upstream problems along the way.
+- Don't change the agent loop, the browser control layer, the permission logic or the prompt cards. If a task seems to need that, stop and ask.
+- Bring upstream changes in with `git subtree`, from the repository root, in a commit of their own. Never copy files over by hand, and don't add `--squash`: the import keeps upstream's history.
+
+  ```bash
+  git subtree pull --prefix=extension https://github.com/nanobrowser/nanobrowser.git master
+  ```
+
+- Merge a pull request that contains a subtree pull with a merge commit, not a squash or a rebase.
+
+## Architecture
+
+The Telegram module acts as one more side panel. It registers a virtual `PanelConnection` with `RunManager`, turns Telegram messages into `PanelCommand`s, and turns the `PanelEvent`s its `sink` receives into Telegram messages.
+
+```
+Telegram <-> src/telegram <-> RunManager.handle() / Journal <-> agent <-> browser control layer
+```
+
+| Upstream hook | Where | Used for |
+| --- | --- | --- |
+| Worker wiring | `src/extension/index.ts` | Start the module; listeners are registered synchronously at worker start |
+| Commands in | `RunManager.handle()` in `src/extension/run-manager.ts` | `send`, `queue`, `stop`, `resume`, `answer`, `screenshot-tab` |
+| Events out | `Journal.subscribe()` in `src/extension/journal.ts` | `run_status`, `message_end`, `tool_execution_*`, `prompt_open`, `prompt_closed`, `attached` |
+| Protocol types | `src/ui/protocol.ts` | `PanelCommand`, `PanelEvent`, `OpenPrompt` |
+| Settings page | `SECTIONS` in `src/options/App.tsx` | The Telegram section |
+| Storage | `createStorage()` in `src/store/storage.ts` | The `na.telegram` key in `chrome.storage.local` |
+| Offscreen document | `src/extension/downloads.ts`, `entrypoints/offscreen/main.ts` | Long polling |
+
+Planned files in `src/telegram/`: `bot-api.ts` (API client), `poller.ts` (receiving), `bridge.ts` (owner check, deduplication, commands), `render.ts` (events to messages), `pairing.ts`, `store.ts`. `worker/` is a Cloudflare Worker that hands over the bot token during QR pairing and does nothing else.
+
+**Import rule:** `src/telegram/` uses the public methods of `RunManager` and the protocol types. It never imports `src/agent/` or `src/browser-control/`. `src/options/` still must not import `src/extension/`.
+
+### Service worker rules
+
+- The worker can be killed at any moment. Keep nothing important only in memory.
+- Long polling runs in the offscreen document; tasks run in the worker. When idle, a `chrome.alarms` alarm polls every 30 seconds instead.
+- Chrome allows one offscreen document per extension, and upstream's `downloads.ts` closes it when its downloads finish. Opening and closing must go through one shared manager that knows who is using it.
+- Save the `getUpdates` offset only after the bridge has handled the update. Updates can therefore arrive twice: deduplicate them.
+- Telegram errors: on 429 wait for `retry_after`; on 409 (the bot is polled elsewhere) and 401 (bad token) stop polling and tell the user.
+
+## Security rules
+
+Remote control hands every site the user is logged in to over to a chat window. These rules are not open for change without the maintainer's explicit approval.
+
+1. **Owner only.** Handle updates only from the paired owner's user ID, in a private chat. Drop everything else without a reply. Check `callback_query` senders the same way, and that the prompt is still open.
+2. **Remote conversations run in `ask` mode.** Telegram offers no way to switch to `auto` or to allow a site permanently.
+3. **Payments, access grants, passwords and other secrets stay at the computer.** For `handover` and `ask-takeover` prompts, Telegram only says to go to the computer. Never add a remote button for them.
+4. **No bypasses.** Site rules, blocked sites and page-content boundaries apply to remote tasks as they do to local ones.
+5. **Tokens never leak.** Bot tokens appear in Bot API URLs, so strip them from every error and log. Never commit a token, and keep the Worker's secrets in `wrangler secret`.
+6. **Escape what goes out.** Model and page text is untrusted: escape HTML before sending it to Telegram.
+7. **Screenshots are sent only when the user asks** or has turned them on. Telegram bot chats are not end-to-end encrypted.
+8. **No analytics.** Builds of this fork ship without a PostHog key.
+
+A change to what data leaves the browser, or where it goes, updates `PRIVACY.md` in the same pull request.
+
+## Commands
+
+Run these in `extension/`. Node 24 LTS and the pnpm version pinned in `package.json` (`corepack enable`). Always `pnpm`, never npm or yarn.
+
+```bash
+cd extension
+pnpm install
+pnpm dev          # development build; load extension/dist/ unpacked in chrome://extensions
+pnpm build        # production build into extension/dist/
+pnpm test         # unit tests (Vitest), in __tests__/ folders
+pnpm type-check
+pnpm lint         # includes the import rules
+pnpm prettier     # formats extension/
+```
+
+Before calling a change done, run `pnpm prettier`, `pnpm lint`, `pnpm type-check` and `pnpm test`, and say which ones you ran. `pnpm autorun <check>` runs the browser checks; use it when a change touches what they cover.
+
+## Working rules
+
+- One change per branch and pull request, with a diff limited to it.
+- Ask before adding a dependency or a manifest permission. The manifest already has what Telegram needs.
+- Unit test the pure parts of `src/telegram/` (parsing, owner check, deduplication, rendering, splitting long messages) with a fake Bot API. Tests never call the real Telegram API or need a real token.
+- User-facing text goes through the catalogues in `src/ui/locales/`, under `telegram.*`, in all three: `en`, `zh_CN`, `zh_TW`.
+- Check Bot API behaviour against the [official documentation](https://core.telegram.org/bots/api) rather than memory, managed bots above all: they are new.
+- Code, comments, commits and docs are in English. Commit messages use the present tense ("Add feature").
+- Don't add AI attribution to commits or pull requests: no `Co-Authored-By` lines for an assistant, no "Generated with" lines.
+
+## Licence and naming
+
+- The product is **TabSprite**. Apache-2.0 grants no trademark rights, so don't use the Nanobrowser name or logo as ours; "based on Nanobrowser" is fine.
+- Keep upstream's `LICENSE` in `extension/` and its copyright notices, and mark upstream files we change as modified (Apache-2.0, section 4).
+- Code taken from another project needs a compatible licence, and its copyright and licence text in `THIRD_PARTY_NOTICES` at the root. That includes [ChromeClaw](https://github.com/algopian/chromeclaw) (MIT), the reference for Telegram polling.

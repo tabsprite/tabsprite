@@ -1,4 +1,4 @@
-> **Early development.** The browser agent works from the side panel. The Telegram remote control is not built yet.
+> **Early development.** The browser agent works from the side panel and over Telegram, through a bot of your own.
 
 **Download `tabsprite-{{version}}.zip` below.** The "Source code" files cannot be installed as they are.
 

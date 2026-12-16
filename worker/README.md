@@ -47,7 +47,7 @@ pnpm run webhook https://tabsprite-pairing.<your subdomain>.workers.dev
 
 Check it: `https://tabsprite-pairing.<your subdomain>.workers.dev/manager` shows the manager bot's username.
 
-Then build the extension with the address. Without it, the settings page offers only the bot token:
+The extension uses the project's own service unless a build names another. To use yours:
 
 ```bash
 cd ../extension

@@ -67,7 +67,7 @@ Files in `src/telegram/`:
 
 - `index.ts` - Wiring in the worker: listeners, the settings page's requests, sending
 - `bridge.ts` - Owner check, pairing, commands, tasks and their results, presses on buttons, answers to questions
-- `pairing.ts` - The browser's side of QR pairing. The settings page offers it only in a build with `VITE_PAIRING_URL`, and nothing is connected until the user confirms the account
+- `pairing.ts` - The browser's side of QR pairing. A build can name another service with `VITE_PAIRING_URL`, or none with an empty one. Nothing is connected until the user confirms the account
 - `poller.ts` - Receiving, the worker's side: alarm, offset, deduplication
 - `long-poll.ts` - Receiving, the offscreen document's side
 - `bot-api.ts` - API client

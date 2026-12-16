@@ -13,7 +13,7 @@ You bring your own model: a cloud provider with your API key, or a local server 
 | --- | --- |
 | Browser agent, side panel, model providers | Works; inherited from Nanobrowser |
 | Connecting a Telegram bot with your own bot token | Works |
-| Connecting by QR code | Built; the [pairing service](worker/README.md) is not running yet, so releases don't offer it |
+| Connecting by QR code | Works |
 | Tasks and their results over Telegram | Works |
 | Progress over Telegram | Works |
 | Screenshots over Telegram, when you ask for one | Works |
@@ -56,9 +56,19 @@ Then open `chrome://extensions`, turn on **Developer mode**, choose **Load unpac
 
 ## Connect Telegram
 
+1. In TabSprite, open **Settings → Telegram control** and choose **Connect with a QR code**.
+2. Scan the code with your phone. Telegram offers to create a bot for you: keep the suggested username and confirm.
+3. Back on the computer, check that the account shown is yours and choose **Yes, connect it**. The bot now obeys your account only. If it doesn't write to you, open it and press **Start**.
+
+The code goes through TabSprite's [pairing service](worker/README.md), which hands over the bot's token and could get it again later. Your tasks and results never pass through it.
+
+### Without the pairing service
+
 1. In Telegram, open [@BotFather](https://t.me/BotFather), send `/newbot` and follow its steps.
-2. In TabSprite, open **Settings → Telegram control**, paste the token BotFather gave you and choose **Connect**.
+2. In TabSprite, open **Settings → Telegram control**, choose **Use a bot token instead**, paste the token BotFather gave you and choose **Connect**.
 3. Open the link it shows and press **Start**, or send the bot the `/start` message from the page. The bot now obeys your account only.
+
+### Use it
 
 Send the bot a task in plain words. The answer comes back with its bold text, links and code; a link shows its site, and a table becomes a list. One message shows the last steps and is updated as the task goes on. `/status` tells what the task is doing, `/shot` sends a screenshot of its page, `/stop` stops it, `/new` starts a new conversation. Tasks run in a background tab, always in Ask mode:
 

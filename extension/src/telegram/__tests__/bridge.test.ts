@@ -5,6 +5,7 @@ import { Journal } from '@src/extension/journal';
 import type { OpenPrompt, PanelCommand, PanelEventBody, ToolRow } from '@src/ui/protocol';
 import type { Conversation, QueuedMessage, RunStatus } from '@src/store/types';
 import { Bridge, containsCardNumber, readUpdate } from '../bridge';
+import type { Formatted } from '../markdown';
 import type { TelegramState } from '../store';
 import { OWNER, message, press, stateWith } from './fakes';
 
@@ -162,8 +163,8 @@ function setup(initial: Partial<TelegramState> = {}) {
     running.delete(id);
   };
   const hooks = {
-    say: async (text: string) => {
-      said.push(text);
+    say: async (text: string | Formatted) => {
+      said.push(typeof text === 'string' ? text : text.text);
       return delivered ? ++messageId : null;
     },
     edit: async (id: number, text: string) => void edits.push([id, text]),

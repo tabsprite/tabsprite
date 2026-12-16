@@ -60,7 +60,7 @@ Then open `chrome://extensions`, turn on **Developer mode**, choose **Load unpac
 2. In TabSprite, open **Settings → Telegram control**, paste the token BotFather gave you and choose **Connect**.
 3. Open the link it shows and press **Start**, or send the bot the `/start` message from the page. The bot now obeys your account only.
 
-Send the bot a task in plain words. One message shows the last steps and is updated as the task goes on. `/status` tells what the task is doing, `/shot` sends a screenshot of its page, `/stop` stops it, `/new` starts a new conversation. Tasks run in a background tab, always in Ask mode:
+Send the bot a task in plain words. The answer comes back with its bold text, links and code; a link shows its site, and a table becomes a list. One message shows the last steps and is updated as the task goes on. `/status` tells what the task is doing, `/shot` sends a screenshot of its page, `/stop` stops it, `/new` starts a new conversation. Tasks run in a background tab, always in Ask mode:
 
 - Before it submits, sends, deletes or uploads something, the bot says what and where, with **Allow** and **Deny** buttons. Allow counts for that one action.
 - When the agent has a question, your next message is the answer. Don't send passwords, codes or card numbers.

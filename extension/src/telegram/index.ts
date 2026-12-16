@@ -9,6 +9,7 @@ import { Bridge } from './bridge';
 import { TELEGRAM_POLLED } from './long-poll';
 import type { Polled } from './long-poll';
 import { ALARM, Poller } from './poller';
+import type { Formatted } from './markdown';
 import { splitMessage } from './render';
 import { TELEGRAM_REQUEST, newPairing, replaceState, telegramStorage, updateState } from './store';
 import type { TelegramReply, TelegramRequest } from './store';
@@ -32,7 +33,7 @@ function deliver<T>(send: (token: string, owner: number) => Promise<T>): Promise
 }
 
 /** Sends a text, in parts when it is long; the buttons go under the last one. */
-const say = (text: string, buttons?: Button[]): Promise<number | null> =>
+const say = (text: string | Formatted, buttons?: Button[]): Promise<number | null> =>
   deliver(async (token, owner) => {
     const parts = splitMessage(text);
     let messageId = 0;

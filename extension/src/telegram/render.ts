@@ -5,27 +5,44 @@ import type { MessageKey } from '@src/ui/i18n';
 import type { DisplayEntry, OpenPrompt, ToolRow } from '@src/ui/protocol';
 import type { RunStatus } from '@src/store/types';
 import type { Button } from './bot-api';
+import { fromMarkdown } from './markdown';
+import type { Formatted } from './markdown';
 
 /** Telegram takes 4096 characters in a message. */
 const MAX_MESSAGE = 4096;
 
-/** Splits a long text at a line break, else a space, else anywhere but inside a character. */
-export function splitMessage(text: string, max = MAX_MESSAGE): string[] {
-  const parts: string[] = [];
-  let rest = text.trim();
-  while (rest.length > max) {
-    // A break in the first half would leave a needlessly short part.
-    const breakAt = (mark: string) => {
-      const at = rest.lastIndexOf(mark, max);
-      return at > max / 2 ? at : -1;
-    };
-    let end = breakAt('\n');
-    if (end < 0) end = breakAt(' ');
-    if (end < 0) end = /[\uD800-\uDBFF]/.test(rest[max - 1]) ? max - 1 : max;
-    parts.push(rest.slice(0, end).trimEnd());
-    rest = rest.slice(end).trimStart();
+/**
+ * Splits a long text at a line break, else a space, else anywhere but inside a character. What is marked across a
+ * split is marked in both parts.
+ */
+export function splitMessage(message: string | Formatted, max = MAX_MESSAGE): Formatted[] {
+  const { text, entities } = typeof message === 'string' ? { text: message, entities: [] } : message;
+  const parts: Formatted[] = [];
+  const skipSpace = (at: number) => at + (text.slice(at).length - text.slice(at).trimStart().length);
+  const last = text.trimEnd().length;
+  for (let start = skipSpace(0); start < last;) {
+    let end = last;
+    if (last - start > max) {
+      // A break in the first half would leave a needlessly short part.
+      const breakAt = (mark: string) => {
+        const at = text.lastIndexOf(mark, start + max);
+        return at > start + max / 2 ? at : -1;
+      };
+      end = breakAt('\n');
+      if (end < 0) end = breakAt(' ');
+      if (end < 0) end = start + (/[\uD800-\uDBFF]/.test(text[start + max - 1]) ? max - 1 : max);
+    }
+    const part = text.slice(start, end).trimEnd();
+    parts.push({
+      text: part,
+      entities: entities.flatMap(e => {
+        const from = Math.max(e.offset, start);
+        const to = Math.min(e.offset + e.length, start + part.length);
+        return to > from ? [{ ...e, offset: from - start, length: to - from }] : [];
+      }),
+    });
+    start = skipSpace(end);
   }
-  if (rest) parts.push(rest);
   return parts;
 }
 
@@ -42,12 +59,15 @@ export function answerOf(entries: DisplayEntry[]): string {
 }
 
 /** The message that ends a task: the agent's answer, with a line before it when the run did not finish. */
-export function resultText(status: RunStatus, reason: string | undefined, answer: string): string {
-  if (status === 'done') return answer || t('telegram.done');
+export function resultText(status: RunStatus, reason: string | undefined, answer: string): string | Formatted {
   if (status === 'stopped') return t('telegram.stopped');
   if (status === 'interrupted') return t('telegram.interrupted');
+  const { text, entities } = fromMarkdown(answer);
+  if (status === 'done') return text ? { text, entities } : t('telegram.done');
   const line = status === 'capped' ? t('telegram.capped') : t('telegram.failed');
-  return [line, answer || reason].filter(Boolean).join('\n\n');
+  if (!text) return [line, reason].filter(Boolean).join('\n\n');
+  const before = `${line}\n\n`;
+  return { text: before + text, entities: entities.map(e => ({ ...e, offset: e.offset + before.length })) };
 }
 
 /** Page or model text in a card: one line without control, invisible or direction characters, cut at `max`. */

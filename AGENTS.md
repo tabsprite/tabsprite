@@ -71,6 +71,7 @@ Files in `src/telegram/`:
 - `long-poll.ts` - Receiving, the offscreen document's side
 - `bot-api.ts` - API client
 - `progress.ts` - The one message that shows a run's steps, edited in place; `/status` uses its text
+- `markdown.ts` - The agent's Markdown as plain text and message entities. No parse mode is used, so untrusted text needs no escaping and cannot become markup
 - `render.ts` - Events to messages; which cards get buttons, and what each button answers
 - `store.ts` - The stored state and the settings page's request types. Only the worker writes it
 

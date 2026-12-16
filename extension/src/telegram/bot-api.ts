@@ -1,6 +1,8 @@
 // The Telegram Bot API client (https://core.telegram.org/bots/api), used in the worker and in the offscreen document.
 // The bot token is part of every address, so it is taken out of every error before anyone sees it.
 
+import type { Entity, Formatted } from './markdown';
+
 export interface TelegramUser {
   id: number;
   is_bot: boolean;
@@ -138,18 +140,28 @@ async function persist<T>(send: () => Promise<T>, wait: typeof sleep): Promise<T
  */
 const plainText = (text: string) => ({ text, link_preview_options: { is_disabled: true } });
 
-/** Sends one message, with a row of buttons under it if given. */
-export function sendMessage(
+/**
+ * Sends one message, with a row of buttons under it if given. One whose formatting Telegram refuses is sent without it:
+ * the owner waits for what it says.
+ */
+export async function sendMessage(
   token: string,
   chatId: number,
-  text: string,
+  message: string | Formatted,
   buttons: Button[] = [],
   wait = sleep,
 ): Promise<TelegramMessage> {
   const keyboard = buttons.length
     ? { reply_markup: { inline_keyboard: [buttons.map(b => ({ text: b.text, callback_data: b.data }))] } }
     : {};
-  return persist(() => call(token, 'sendMessage', { chat_id: chatId, ...plainText(text), ...keyboard }), wait);
+  const { text, entities } = typeof message === 'string' ? { text: message, entities: [] } : message;
+  const send = (marks: { entities?: Entity[] }): Promise<TelegramMessage> =>
+    persist(() => call(token, 'sendMessage', { chat_id: chatId, ...plainText(text), ...marks, ...keyboard }), wait);
+  if (!entities.length) return send({});
+  return send({ entities }).catch(error => {
+    if ((error as TelegramError).code !== 400) throw error;
+    return send({});
+  });
 }
 
 /** Sends a picture with a plain caption, 1024 characters at most. */

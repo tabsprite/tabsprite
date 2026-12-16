@@ -6,6 +6,7 @@ import type { PanelConnection, RunManager } from '@src/extension/run-manager';
 import type { PanelEvent, PanelEventBody } from '@src/ui/protocol';
 import type { RunStatus } from '@src/store/types';
 import type { Button, TelegramUpdate } from './bot-api';
+import type { Formatted } from './markdown';
 import { Progress } from './progress';
 import {
   answerFor,
@@ -61,7 +62,7 @@ export function readUpdate(update: TelegramUpdate, state: TelegramState, now = D
 
 export interface BridgeHooks {
   /** Sends the owner a message, with buttons under it. Its ID, or null when it could not be delivered. */
-  say(text: string, buttons?: Button[]): Promise<number | null>;
+  say(text: string | Formatted, buttons?: Button[]): Promise<number | null>;
   /** Replaces a sent message and takes its buttons away. */
   edit(messageId: number, text: string): Promise<void>;
   /** Sends the owner a picture. Whether it was delivered. */

@@ -5,21 +5,23 @@ import { answerFor, answerOf, cardMessage, closedCard, readButton, resultText, s
 const user = (text: string): DisplayEntry => ({ kind: 'user', id: text, text, at: '' });
 const agent = (text: string): DisplayEntry => ({ kind: 'assistant', id: text, text, at: '', tools: [] });
 
+const texts = (...args: Parameters<typeof splitMessage>) => splitMessage(...args).map(p => p.text);
+
 describe('splitMessage', () => {
   it('keeps a short text whole and sends nothing for an empty one', () => {
-    expect(splitMessage('hello')).toEqual(['hello']);
-    expect(splitMessage('  ')).toEqual([]);
+    expect(texts('hello')).toEqual(['hello']);
+    expect(texts('  ')).toEqual([]);
   });
 
   it('splits at a line break, else a space, else anywhere', () => {
-    expect(splitMessage('aaaa bb\ncccc', 10)).toEqual(['aaaa bb', 'cccc']);
-    expect(splitMessage('aaaa bbb cccc', 10)).toEqual(['aaaa bbb', 'cccc']);
-    expect(splitMessage('a'.repeat(25), 10).map(p => p.length)).toEqual([10, 10, 5]);
+    expect(texts('aaaa bb\ncccc', 10)).toEqual(['aaaa bb', 'cccc']);
+    expect(texts('aaaa bbb cccc', 10)).toEqual(['aaaa bbb', 'cccc']);
+    expect(texts('a'.repeat(25), 10).map(p => p.length)).toEqual([10, 10, 5]);
   });
 
   it('never cuts a character in two, and loses nothing', () => {
     const text = `a${'😀'.repeat(5000)}`;
-    const parts = splitMessage(text);
+    const parts = texts(text);
     expect(parts.every(p => p.length <= 4096 && p.isWellFormed())).toBe(true);
     expect(parts.join('')).toBe(text);
   });
@@ -32,10 +34,12 @@ describe('the result', () => {
   });
 
   it('says when a run did not finish, with the answer or else the reason', () => {
-    expect(resultText('done', undefined, 'It costs 5.')).toBe('It costs 5.');
+    expect(resultText('done', undefined, 'It costs 5.')).toEqual({ text: 'It costs 5.', entities: [] });
     expect(resultText('done', undefined, '')).toBe('Done.');
     expect(resultText('failed', 'No model.', '')).toBe('The task did not finish.\n\nNo model.');
-    expect(resultText('capped', 'limit', 'Half done')).toMatch(/step limit[^]*Half done$/);
+    expect(resultText('capped', 'limit', 'Half done')).toMatchObject({
+      text: expect.stringMatching(/step limit[^]*Half done$/),
+    });
     expect(resultText('stopped', undefined, 'x')).toBe('Stopped.');
   });
 });

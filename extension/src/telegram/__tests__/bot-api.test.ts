@@ -29,6 +29,24 @@ describe('the Bot API client', () => {
     expect(JSON.parse(init.body as string)).not.toHaveProperty('offset');
   });
 
+  it('sends formatting beside the text, and the text alone when Telegram refuses it', async () => {
+    const answers = [
+      answer({ ok: false, error_code: 400, description: "can't parse entities" }, 400),
+      answer({ ok: true, result: { message_id: 5 } }),
+    ];
+    const fetch = vi.fn(async () => answers.shift()!);
+    vi.stubGlobal('fetch', fetch);
+    const entities = [{ type: 'bold' as const, offset: 0, length: 2 }];
+    expect((await sendMessage(TOKEN, 42, { text: 'hi', entities })).message_id).toBe(5);
+    const [first, second] = (fetch.mock.calls as unknown as Array<[string, RequestInit]>).map(([, init]) =>
+      JSON.parse(init.body as string),
+    );
+    expect(first).toMatchObject({ text: 'hi', entities });
+    expect(first).not.toHaveProperty('parse_mode');
+    expect(second).toMatchObject({ text: 'hi' });
+    expect(second).not.toHaveProperty('entities');
+  });
+
   it('uploads a picture as a form', async () => {
     const fetch = vi.fn(async () => answer({ ok: true, result: {} }));
     vi.stubGlobal('fetch', fetch);

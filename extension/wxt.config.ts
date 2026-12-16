@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { defineConfig } from 'wxt';
@@ -11,6 +12,21 @@ import { permissionLists } from './src/ui/manifest-permissions';
 const autorun = !!process.env.WXT_AUTORUN_URL;
 const productPermissions = !autorun || !!process.env.WXT_PRODUCT_PERMISSIONS;
 
+// What chrome://extensions shows for a local build, such as "0.2.2-dev.3 (5442fc6)": the last release, the commits since
+// and the current one. WXT takes the version, 0.2.2, from its start. Builds in CI, releases among them, and builds
+// without git have the version in package.json and no such name.
+function devVersionName(): string | undefined {
+  if (process.env.CI) return undefined;
+  try {
+    const args = ['describe', '--tags', '--long', '--dirty', '--match', 'v*'];
+    const described = execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    const [, version, commits, commit, dirty] = /^v(.+)-(\d+)-g([0-9a-f]+)(-dirty)?$/.exec(described) ?? [];
+    return version && `${version}-dev.${commits} (${commit}${dirty ? ', modified' : ''})`;
+  } catch {
+    return undefined;
+  }
+}
+
 export default defineConfig({
   imports: false,
   // Unattended development builds (fixtures/autorun.mjs) go elsewhere, so dist/ stays a normal build.
@@ -23,6 +39,7 @@ export default defineConfig({
     // The name, description and the strings Chrome shows itself follow Chrome's language (public/_locales).
     name: '__MSG_extName__',
     description: '__MSG_extDescription__',
+    version_name: devVersionName(),
     default_locale: 'en',
     minimum_chrome_version: '125',
     host_permissions: ['<all_urls>'],

@@ -112,8 +112,10 @@ function link(out: Writer, label: string, href: string, styles: readonly Style[]
   const url = webAddress(href);
   if (!url || nested) return inline(out, label, styles);
   const before = out.text.length;
-  inline(out, label || hostOf(url), [...styles, { type: 'text_link', url: url.href }]);
-  if (!namesHost(out.text.slice(before), url)) out.add(` (${hostOf(url)})`, styles);
+  const marks: Style[] = [...styles, { type: 'text_link', url: url.href }];
+  inline(out, label || hostOf(url), marks);
+  // The site is part of the link: on its own, Telegram would make it a link to the site's front page.
+  if (!namesHost(out.text.slice(before), url)) out.add(` (${hostOf(url)})`, marks);
 }
 
 const FENCE = /^\s*(`{3,}|~{3,})\s*([\w+#.-]*)[^`]*$/;

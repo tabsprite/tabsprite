@@ -70,12 +70,25 @@ describe('marks in a line', () => {
 
 describe('links', () => {
   it('say where they go unless their text does', () => {
-    expect(read('[Docs](https://a.com/x)')).toEqual(['Docs (a.com)', [['text_link', 'Docs', 'https://a.com/x']]]);
+    expect(read('[Docs](https://a.com/x)')).toEqual([
+      'Docs (a.com)',
+      [['text_link', 'Docs (a.com)', 'https://a.com/x']],
+    ]);
     expect(read('[a.com/y](https://a.com/x)')[0]).toBe('a.com/y');
     expect(read('[paypal.com](https://evil.com/)')[0]).toBe('paypal.com (evil.com)');
     expect(read('[paypal.com](https://paypal.com@evil.com/)')[0]).toBe('paypal.com (evil.com)');
     expect(read('[W](https://en.wikipedia.org/wiki/A_(b))')[1]).toEqual([
-      ['text_link', 'W', 'https://en.wikipedia.org/wiki/A_(b)'],
+      ['text_link', 'W (en.wikipedia.org)', 'https://en.wikipedia.org/wiki/A_(b)'],
+    ]);
+  });
+
+  it('are one link with their site, also around code', () => {
+    expect(read('[`x`](https://a.com/x)')).toEqual([
+      'x (a.com)',
+      [
+        ['code', 'x'],
+        ['text_link', ' (a.com)', 'https://a.com/x'],
+      ],
     ]);
   });
 
@@ -89,7 +102,7 @@ describe('links', () => {
   it('stand for pictures, which are not loaded', () => {
     expect(read('![Logo](https://a.com/l.png)')).toEqual([
       'Logo (a.com)',
-      [['text_link', 'Logo', 'https://a.com/l.png']],
+      [['text_link', 'Logo (a.com)', 'https://a.com/l.png']],
     ]);
   });
 });

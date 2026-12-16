@@ -151,6 +151,7 @@ function ConnectCard(request: Request) {
                 <p role="status" className="text-nb-muted">
                   {t('telegram.qr.waiting')}
                 </p>
+                <p className="text-nb-muted">{t('telegram.qr.stuck')}</p>
                 <div className="flex flex-wrap gap-2">
                   <Button onClick={() => void chrome.tabs.create({ url: qr.link })}>{t('telegram.qr.here')}</Button>
                   <Button disabled={busy} onClick={cancel}>

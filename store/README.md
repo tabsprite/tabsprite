@@ -16,6 +16,7 @@ Upload `chrome-web-store-<version>.zip` from the **Release** workflow run of the
 - **Small promo tile:** `images/promo-small-440x280.png`. **Marquee:** `images/promo-marquee-1400x560.png`
 - **Homepage URL:** `https://github.com/tabsprite/tabsprite`
 - **Support URL:** `https://github.com/tabsprite/tabsprite/issues`
+- **Contact email** (on the account page of the dashboard; the store shows it): `support@tabsprite.com`
 - **Mature content:** no
 
 ### Description, English

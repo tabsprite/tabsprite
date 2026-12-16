@@ -72,6 +72,6 @@ We may update this policy. Changes are published in the GitHub repository.
 
 ## Contact
 
-Questions or concerns? Open an issue in the [GitHub repository](https://github.com/tabsprite/tabsprite/issues). Do not put private information in it.
+Questions or concerns? Write to [support@tabsprite.com](mailto:support@tabsprite.com), or open an issue in the [GitHub repository](https://github.com/tabsprite/tabsprite/issues). Issues are public: do not put private information in them.
 
 Last updated: December 16, 2026

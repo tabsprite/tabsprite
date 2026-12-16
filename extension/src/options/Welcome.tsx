@@ -194,6 +194,8 @@ function ModelStep() {
 const LOCAL: ProviderKind[] = ['ollama', 'lmstudio'];
 // The cloud providers in the welcome page's order, OpenAI first.
 const CLOUD: ProviderKind[] = ['openai', 'anthropic', 'gemini', 'openrouter'];
+/** Works with a free Gemini key, so it is suggested to those who have no key yet. */
+const FREE_GEMINI = 'gemini-3.5-flash-lite';
 
 /** Connect to a server or a provider, pick a model, test its tool calling and make it the default. */
 function ModelSetup({ local }: { local: boolean }) {
@@ -220,7 +222,8 @@ function ModelSetup({ local }: { local: boolean }) {
       setFound(list);
       // When every model is hidden, the list shows them all rather than look empty.
       setShowAll(!list.models.length);
-      setName(list.models[0] ?? list.hidden[0] ?? '');
+      const free = kind === 'gemini' && list.models.find(m => m === FREE_GEMINI);
+      setName(free || (list.models[0] ?? list.hidden[0] ?? ''));
     } catch (error) {
       setProblem(listProblem(error, local));
       // A cloud provider that cannot list models can still take a typed name.
@@ -316,6 +319,7 @@ function ModelSetup({ local }: { local: boolean }) {
           </div>
         </SettingsRow>
       )}
+      {kind === 'gemini' ? <Notice>{t('welcome.model.geminiFree', { model: FREE_GEMINI })}</Notice> : null}
       <Button
         className="self-end"
         disabled={busy || (local ? !baseUrl.trim() : !apiKey.trim())}

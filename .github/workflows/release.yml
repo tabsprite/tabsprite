@@ -67,10 +67,18 @@ jobs:
           cd ../release
           [ "$(jq -r .version TabSprite/manifest.json)" = "$VERSION" ]
           zip -qrX "tabsprite-$VERSION.zip" TabSprite
+          # The Chrome Web Store wants the manifest at the top of the zip.
+          (cd TabSprite && zip -qrX "../chrome-web-store-$VERSION.zip" .)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release
           path: release/tabsprite-*.zip
+          if-no-files-found: error
+      # Not in the release, where someone could download it by mistake. store/README.md says what to do with it.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chrome-web-store
+          path: release/chrome-web-store-*.zip
           if-no-files-found: error
 
   draft:

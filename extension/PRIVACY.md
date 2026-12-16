@@ -10,14 +10,14 @@ TabSprite is licensed under the Apache License 2.0. All source code is public in
 
 ## What stays in your browser
 
-- TabSprite runs entirely in your browser. There is no TabSprite server, and no account.
+- TabSprite runs in your browser. There is no TabSprite account, and no server of ours sees your tasks, the pages or the results. The one service we run helps to connect Telegram with a QR code; [see below](#connecting-with-a-qr-code).
 - Your conversations, attachments, saved shortcuts, custom instructions, site settings and other settings are stored locally in your browser.
 - Your logins and cookies never leave your browser through TabSprite.
 - The values of password, payment-card and one-time-code fields are hidden from the AI model.
 
 ## What is sent to the TabSprite project
 
-Nothing. The official builds of TabSprite contain no analytics key, so they send no usage data to anyone.
+Nothing, unless you connect Telegram with a QR code; [what our pairing service handles then](#connecting-with-a-qr-code) is described below. The official builds of TabSprite contain no analytics key, so they send no usage data to anyone.
 
 TabSprite is based on [Nanobrowser](https://github.com/nanobrowser/nanobrowser), whose analytics code is still in the source: a daily count of users and usage counts. Without a key it sends nothing, and its switches are hidden. If someone builds the extension with their own PostHog key, that build sends them this data, and shows switches to turn it off in Settings → Data.
 
@@ -38,20 +38,28 @@ Nothing, unless you connect a Telegram bot in Settings → Telegram control. The
 - **Sent to Telegram:** the agent's answers, which can contain content of the pages it worked on; short status messages; the steps of a task, with the sites it opens, the buttons and fields it uses, the keys it presses and what it looks for on a page, but not what it types or full addresses; and, when the agent waits for you, its question, or the action it wants to take: the button or field, the site, the address a form goes to, and the agent's purpose. A screenshot of the task's page, with its title and site, is sent only when you send `/shot`. Password fields and other values hidden from the agent are painted over; everything else on the page is visible in it.
 - **Stored in your browser:** the bot's token, the name and ID of the bot and of your Telegram account, the IDs of recent messages, and the ID of the message that shows a task's progress. The token is not encrypted.
 
-**Connecting with a QR code** uses TabSprite's pairing service, which runs on Cloudflare. A bot token you paste yourself never goes there.
+Bot chats are not end-to-end encrypted. Telegram stores the messages under [its own privacy policy](https://telegram.org/privacy). Disconnecting the bot removes the token and the pairing from your browser; the chat stays in Telegram until you delete it there.
+
+### Connecting with a QR code
+
+This uses TabSprite's pairing service, which runs on Cloudflare. A bot token you paste yourself never goes there.
 
 - When you scan the code, Telegram creates a bot that belongs to you and is managed by TabSprite's manager bot. Telegram tells the service the bot's name and ID, and your Telegram ID, name and username.
 - The service hands these and the bot's token to your browser, and then deletes them. Unclaimed, they are deleted after ten minutes. It keeps only that the code was used.
 - The manager bot can get your bot's token again later, so you trust whoever runs the service not to do that. If you would rather not, paste a token from @BotFather.
 - Your tasks, the results and the screenshots never pass through the service.
 
-Bot chats are not end-to-end encrypted. Telegram stores the messages under [its own privacy policy](https://telegram.org/privacy). Disconnecting the bot removes the token and the pairing from your browser; the chat stays in Telegram until you delete it there.
-
 ## API keys
 
 - You provide your own API keys.
 - Keys are stored locally in your browser, and are sent only to their own provider.
 - Keys are never included in exports and never written to logs.
+
+## How your data is used
+
+TabSprite uses data only to do the tasks you give it. The data goes only to the services named above, and only as far as a task or a feature you turned on needs it. It is never sold, never used for advertising or to judge creditworthiness, and nobody at the TabSprite project reads it.
+
+The use of information received from Google APIs will adhere to the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq), including the Limited Use requirements.
 
 ## Your control
 
@@ -66,4 +74,4 @@ We may update this policy. Changes are published in the GitHub repository.
 
 Questions or concerns? Open an issue in the [GitHub repository](https://github.com/tabsprite/tabsprite/issues). Do not put private information in it.
 
-Last updated: December 15, 2026
+Last updated: December 16, 2026

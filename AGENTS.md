@@ -14,7 +14,7 @@ TabSprite is a fork of [Nanobrowser](https://github.com/nanobrowser/nanobrowser)
 - `worker/` - Our Cloudflare Worker for QR pairing (planned)
 - `AGENTS.md` - This file; `CLAUDE.md` links to it
 - `assets/` - The sources of the icon and logo; the PNG files in `extension/public/` are rendered from them
-- `.github/` - Our CI. GitHub runs workflows only from the repository root, so upstream's in `extension/.github/` do nothing here
+- `.github/` - Our CI and the release workflow. GitHub runs workflows only from the repository root, so upstream's in `extension/.github/` do nothing here
 - `README.md`, `LICENSE`, `NOTICE` - The project's own. In `extension/`, `PRIVACY.md` and `SECURITY.md` are ours too; the other documents there are upstream's
 
 **Paths below are relative to `extension/`**, except `worker/` and files named as being at the root.
@@ -117,6 +117,27 @@ pnpm prettier     # formats extension/
 ```
 
 Before calling a change done, run `pnpm prettier`, `pnpm lint`, `pnpm type-check` and `pnpm test`, and say which ones you ran. `pnpm autorun <check>` runs the browser checks; use it when a change touches what they cover.
+
+## Releases
+
+The tag decides both the commit and the version. `.github/workflows/release.yml` checks and builds it, and puts the zip in a **draft** GitHub release; the maintainer publishes the draft.
+
+- Versions are TabSprite's own, from `0.1.0`, and say nothing about upstream's. A fix raises the last number; a feature or a larger upstream merge raises the middle one.
+- Don't change `version` in `extension/package.json`: the workflow sets it from the tag, and local builds keep upstream's.
+- `WHATS_NEW` in `src/ui/whats-new.ts` is keyed by version and its entries are upstream's. Before releasing a version it has an entry for, replace or remove that entry.
+- Never move or reuse a tag. If a draft is bad, delete it, fix the problem and tag the next version.
+
+To release:
+
+1. Pick a commit on `main` where CI passed, build it, load it in Chrome, and run a task that needs a confirmation.
+2. Tag it and push the tag:
+
+   ```bash
+   git tag -a v0.1.0 -m "TabSprite 0.1.0"
+   git push origin v0.1.0
+   ```
+
+3. When the workflow is done, install the zip from the draft release, edit the notes and publish.
 
 ## Working rules
 

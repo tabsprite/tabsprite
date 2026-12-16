@@ -19,7 +19,28 @@ You bring your own model: a cloud provider with your API key, or a local server 
 | Screenshots over Telegram, when you ask for one | Works |
 | Approving or declining changes, and answering the agent's questions, from Telegram | Works |
 
-## Try it
+## Install
+
+You need Chrome 125 or later on a computer.
+
+1. Open [Releases](https://github.com/tabsprite/tabsprite/releases) and download `tabsprite-<version>.zip` from the newest one. The "Source code" files there cannot be installed as they are. If no release is listed yet, [build it from source](#build-from-source).
+2. Unzip it and move the `TabSprite` folder somewhere it can stay, such as your Documents folder. Chrome runs the extension from there, so don't delete it.
+3. Open `chrome://extensions` and turn on **Developer mode**.
+4. Choose **Load unpacked** and pick the `TabSprite` folder, the one that holds `manifest.json`.
+
+The welcome page helps you connect a model. Read [Stay safe](#stay-safe) before the first task.
+
+### Update
+
+Chrome does not update an extension installed this way.
+
+1. Download and unzip the new version.
+2. Replace the old `TabSprite` folder with the new one, **in the same place and with the same name**. In another place Chrome treats it as a new extension, without your settings and chats.
+3. Click the reload button on TabSprite's card in `chrome://extensions`.
+
+Don't remove the extension to update it: that deletes its settings, API keys and chats.
+
+## Build from source
 
 You need [Node.js](https://nodejs.org) 24 LTS (24.22.1 or later) and pnpm 10.34.7.
 

@@ -1,8 +1,5 @@
-// The offscreen document: it does what the worker cannot. It turns text into a Blob and a URL for chrome.downloads, and
-// revokes the URL when the worker says the download ended; and it waits for Telegram messages (src/telegram). It uses
-// only the runtime API.
-import { isPolling, listenForPolling } from '@src/telegram/long-poll';
-
+// The offscreen document: it does the one thing the worker cannot, turning text into a Blob and a URL for
+// chrome.downloads, and revokes the URL when the worker says the download ended. It uses only the runtime API.
 const urls = new Set<string>();
 
 chrome.runtime.onMessage.addListener((message, _sender, reply) => {
@@ -15,8 +12,5 @@ chrome.runtime.onMessage.addListener((message, _sender, reply) => {
     URL.revokeObjectURL(message.url as string);
     urls.delete(message.url as string);
     reply({ held: urls.size });
-  } else if (message.type === 'in-use') {
-    reply({ inUse: urls.size > 0 || isPolling() });
   }
 });
-listenForPolling();

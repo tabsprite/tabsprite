@@ -34,7 +34,7 @@ One upstream rule is deliberately relaxed: "Nothing outside the extension can dr
 This constraint shapes most decisions here.
 
 - New code goes in `src/telegram/`, `src/options/TelegramSection.tsx` and `worker/`.
-- Upstream files get small hooks only, a few lines each. The one larger exception is sharing the offscreen document (below).
+- Upstream files get small hooks only, a few lines each.
 - Don't reformat, rename, move or refactor upstream files, and don't fix unrelated upstream problems along the way.
 - Don't change the agent loop, the browser control layer, the permission logic or the prompt cards. If a task seems to need that, stop and ask.
 - Bring upstream changes in with `git subtree`, from the repository root, in a commit of their own. Never copy files over by hand, and always add `--squash`: upstream's own commits stay out of this repository's history.
@@ -62,15 +62,13 @@ Telegram <-> src/telegram <-> RunManager.handle() / Journal <-> agent <-> browse
 | Protocol types | `src/ui/protocol.ts` | `PanelCommand`, `PanelEvent`, `OpenPrompt` |
 | Settings page | `SECTIONS` in `src/options/App.tsx` | The Telegram section |
 | Storage | `createStorage()` in `src/store/storage.ts` | The `na.telegram` key in `chrome.storage.local` |
-| Offscreen document | `src/extension/offscreen.ts` (ours), `src/extension/downloads.ts`, `entrypoints/offscreen/main.ts` | Long polling |
 
 Files in `src/telegram/`:
 
 - `index.ts` - Wiring in the worker: listeners, the settings page's requests, sending
 - `bridge.ts` - Owner check, pairing, commands, tasks and their results, presses on buttons, answers to questions
 - `pairing.ts` - The browser's side of QR pairing. A build can name another service with `VITE_PAIRING_URL`, or none with an empty one. Nothing is connected until the user confirms the account
-- `poller.ts` - Receiving, the worker's side: alarm, offset, deduplication
-- `long-poll.ts` - Receiving, the offscreen document's side
+- `poller.ts` - Receiving: alarm, waiting for messages, offset, deduplication
 - `bot-api.ts` - API client
 - `progress.ts` - The one message that shows a run's steps, edited in place; `/status` uses its text
 - `markdown.ts` - The agent's Markdown as plain text and message entities. No parse mode is used, so untrusted text needs no escaping and cannot become markup
@@ -84,8 +82,8 @@ The virtual connection is not in `RunManager.connections`: those are the open pa
 ### Service worker rules
 
 - The worker can be killed at any moment. Keep nothing important only in memory.
-- Long polling runs in the offscreen document; tasks run in the worker. When idle, a `chrome.alarms` alarm polls every 30 seconds instead.
-- Chrome allows one offscreen document per extension, and upstream's `downloads.ts` closes it when its downloads finish. Opening and closing go only through `src/extension/offscreen.ts`, which knows who is using it.
+- Receiving and tasks both run in the worker. A `chrome.alarms` alarm looks for messages every 30 seconds. After a recent message or while a pairing code waits, each look waits up to 25 seconds for one; looks follow each other without a pause only while messages come in or a task runs.
+- The offscreen document is upstream's and only makes blob URLs (reason `BLOBS`). Don't use it, or anything else, to keep the worker awake: the Chrome Web Store compares the declared reasons with the code.
 - Save the `getUpdates` offset only after the bridge has handled the update. Updates can therefore arrive twice: deduplicate them.
 - Telegram errors: on 429 wait for `retry_after`; on 409 (the bot is polled elsewhere) and 401 (bad token) stop polling and tell the user.
 

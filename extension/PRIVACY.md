@@ -8,6 +8,20 @@
 
 TabSprite is licensed under the Apache License 2.0. All source code is public in our [GitHub repository](https://github.com/tabsprite/tabsprite), so you can check everything this policy says.
 
+## At a glance
+
+TabSprite keeps its data in your browser and sends it only to services you chose: the AI provider you set up and, if you connect one, your own Telegram bot. We, the developers, receive none of it, with one exception: if you connect Telegram with a QR code, our [pairing service](#connecting-with-a-qr-code) briefly handles your Telegram ID, name and username and the new bot's token.
+
+| Data | What it is | Where it is kept | Who it is sent to |
+| --- | --- | --- | --- |
+| Personally identifiable information | The name and ID of your Telegram account; names, addresses and the like in your messages or on the pages of a task | Your browser | Your AI provider and your Telegram bot, as part of a task. Our pairing service, only with a QR code: your Telegram ID, name and username |
+| Authentication information | Your API keys and your bot's token | Your browser, not encrypted | Each key only to its own provider, the token only to Telegram. Our pairing service, only with a QR code: the bot's token |
+| Personal communications | What you write to the agent, in the side panel or over Telegram; emails or messages on the pages of a task | Your browser | Your AI provider and your Telegram bot |
+| Web history | The addresses and titles of the tabs of a task. Not your other browsing | Your browser, in the conversation | Your AI provider. Your Telegram bot gets the sites a task opens, and any address the agent's messages contain |
+| Website content | The text and pictures of the pages of a task, and files you attach | Your browser, in the conversation | Your AI provider; the agent's answers, and screenshots you ask for, to your Telegram bot |
+
+TabSprite does not record your own typing, clicks, scrolling or mouse movements. It does not ask for or work out your location, and does not look up your IP address. With each request the AI provider is told the date, the time and your browser's time zone, so that the agent understands words like "tomorrow". Like any website, the services it connects to can see the IP address a request comes from; our pairing service neither stores nor logs it.
+
 ## What stays in your browser
 
 - TabSprite runs in your browser. There is no TabSprite account, and no server of ours sees your tasks, the pages or the results. The one service we run helps to connect Telegram with a QR code; [see below](#connecting-with-a-qr-code).
@@ -25,7 +39,7 @@ TabSprite is based on [Nanobrowser](https://github.com/nanobrowser/nanobrowser),
 
 To work, TabSprite sends data directly from your browser to the AI providers you set up:
 
-- **Your model provider** (for example Anthropic, OpenAI, Google, OpenRouter, or a local server such as Ollama): your messages, your attachments, the content of the tabs the agent works in, and, for models that can see images, screenshots of those tabs.
+- **Your model provider** (for example Anthropic, OpenAI, Google, OpenRouter, or a local server such as Ollama): your messages, your attachments, the content of the tabs the agent works in, for models that can see images, screenshots of those tabs, and the date, time and time zone.
 - **Your voice model provider** (OpenAI or Google), only if you turn on voice input: the audio of each recording. Recordings are not kept.
 
 How these providers handle your data is governed by their own privacy policies. If you use a local model, the data stays on your computer.

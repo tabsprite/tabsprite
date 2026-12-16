@@ -135,14 +135,17 @@ TabSprite is an AI agent that carries out the user's tasks in the user's own bro
 | `unlimitedStorage` | Conversations with attachments and screenshots are kept locally and can pass the normal quota. |
 | `webNavigation` | To notice when a page of a task opens a new tab, so the agent can follow it, and to show the border again after a page loads. |
 | `scripting` | Draws a border around the pages the agent is working on, so the user sees where it acts. The function is part of the package. |
-| `alarms` | Checks for messages from the user's Telegram bot while idle, and resumes a task if Chrome stopped the service worker. |
-| `offscreen` | Keeps the connection to Telegram open while a task runs, and creates the files the user saves. |
+| `alarms` | If the user connected a Telegram bot, checks it for new messages every 30 seconds. While a task is unfinished, an alarm lets the extension find and resume it after Chrome stopped the service worker. |
+| `offscreen` | Creates blob URLs for files the agent made, so that `chrome.downloads` can save them. A service worker cannot create blob URLs. The document is opened with the reason `BLOBS` and closed when the download ends. |
 | `contextMenus` | One item on selected text: "Ask TabSprite about this". |
 | `tabGroups` (optional) | Names and colours the tab group of a task. Asked for only when the user turns it on. |
 | `notifications` (optional) | Tells the user that a task is done or needs them. Asked for only when the user turns it on. |
-| `downloads`, `downloads.open` (optional) | Saves files the agent made, such as a table, and opens them when the user clicks. Asked for only when the user turns it on. |
+| `downloads` (optional) | Saves files the agent made, such as a table, to the user's Downloads folder. Asked for only when the user allows it. |
+| `downloads.open` (optional) | Opens a file the agent saved when the user clicks Open on it. Asked for only when the user allows it. |
 
 ### Remote code
+
+The dashboard does not always ask. If it does:
 
 **No, I am not using remote code.** All code is in the package. The model's answers are data: they choose from a fixed set of actions, and the agent has no tool to run page script.
 
@@ -160,7 +163,9 @@ Tick these. The store counts data that leaves the browser, also when it goes to 
 
 Don't tick: health information, financial and payment information, location, user activity. TabSprite does not set out to collect these, and hides payment-card fields from the model. A page the user gives it can still contain them, as website content.
 
-Certify all three statements: no sale to third parties, no use unrelated to the single purpose, no use for creditworthiness or lending.
+Certify all three statements: no sale or transfer to third parties outside the approved use cases, no use unrelated to the single purpose, no use for creditworthiness or lending. The first holds because data goes only to the AI provider and the Telegram bot the user set up, to do the user's task, which the [Limited Use policy](https://developer.chrome.com/docs/webstore/program-policies/limited-use) allows. Our pairing service gets the Telegram account and the bot's token to connect them, and passes them to nobody but the user's browser. The table at the top of PRIVACY.md has the same five types.
+
+User activity stays unticked because the extension has no code that records the user's own typing, clicks, scrolling or mouse. Location stays unticked because it never reads a position or looks up an IP address; the AI provider is told the browser's time zone, which the policy says.
 
 **Privacy policy URL:** `https://github.com/tabsprite/tabsprite/blob/main/extension/PRIVACY.md`
 
@@ -171,13 +176,14 @@ Free, all regions. Start as **Unlisted**, and make it public after it has worked
 ## Test instructions
 
 ```text
-The extension needs an AI model.
+The password field above is a Google Gemini API key.
 
-1. Open the side panel with the toolbar icon, then Settings > Providers, and add a provider with an API key (for example OpenRouter), or a local Ollama server.
-2. Open any web page, open the side panel and ask: "Summarize this page".
-3. On a page with a form, ask the agent to fill it in and send it. It asks for approval before it submits.
+1. Toolbar icon > side panel > Settings > Providers > Add a provider > Google Gemini. Paste the key, Save key.
+2. Add a model: gemini-3.5-flash-lite, click Add.
+3. Open any web page and the side panel. Ask: "Summarize this page".
+4. On a page with a form, ask it to fill in and send it. It asks before it submits.
 
-Telegram is optional: Settings > Telegram control > Connect with a QR code, and scan it with a phone that has Telegram.
+Optional, needs a phone with Telegram: Settings > Telegram control > Connect with a QR code.
 ```
 
-Add an API key with a small spending limit for the reviewer in the dashboard itself, never in this file. Delete the key after the review.
+At most 500 characters. The username field says `Google Gemini API key`, and the key goes into the password field, never into this file. Use a key from a project of its own, without billing: Google's limits count per project. Delete the key after the review.

@@ -1,8 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { TelegramError } from '../bot-api';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TelegramUpdate } from '../bot-api';
-import { pollLoop } from '../long-poll';
-import type { Polled, PolledReply } from '../long-poll';
 import type { TelegramState } from '../store';
 import { TOKEN, fakeStorage, message, stateWith } from './fakes';
 
@@ -67,54 +64,103 @@ describe('handling updates', () => {
   });
 });
 
-describe('the long poll', () => {
-  const run = async (
-    answers: Array<TelegramUpdate[] | TelegramError>,
-    replies: Array<PolledReply | undefined>,
-  ): Promise<{ offsets: number[]; reports: Polled[]; slept: number[] }> => {
-    const offsets: number[] = [];
-    const reports: Polled[] = [];
-    const slept: number[] = [];
-    await pollLoop(TOKEN, 1, new AbortController().signal, {
-      getUpdates: async (_token, offset) => {
-        offsets.push(offset);
-        const next = answers.shift() ?? [];
-        if (next instanceof TelegramError) throw next;
-        return next;
-      },
-      report: async polled => {
-        reports.push(polled);
-        return replies.length ? replies.shift() : { stop: true };
-      },
-      sleep: async ms => void slept.push(ms),
-      now: () => 0,
+describe('receiving', () => {
+  const KEY = 'na.telegram';
+  type Answer = TelegramUpdate[] | { code: number; retryAfter?: number };
+  /** Polls with the given answers, then with none; `waits` are the timeouts asked for. */
+  const receive = async (initial: Partial<TelegramState>, answers: Answer[], busy: () => boolean = () => false) => {
+    const fake = fakeStorage({ [KEY]: stateWith(initial) });
+    const alarms = new Set<string>();
+    const asked: Array<{ offset?: number; timeout: number }> = [];
+    let open = 0;
+    vi.stubGlobal('chrome', {
+      ...fake.chrome,
+      alarms: { create: async (name: string) => alarms.add(name), clear: async (name: string) => alarms.delete(name) },
     });
-    return { offsets, reports, slept };
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      expect(++open).toBe(1);
+      asked.push(JSON.parse(init.body as string));
+      await Promise.resolve();
+      open--;
+      const next = answers.shift() ?? [];
+      return Response.json(
+        Array.isArray(next)
+          ? { ok: true, result: next }
+          : { ok: false, error_code: next.code, description: 'no', parameters: { retry_after: next.retryAfter } },
+      );
+    });
+    vi.resetModules();
+    const { Poller } = await import('../poller');
+    const handled: number[] = [];
+    const stopped: string[] = [];
+    const poller = new Poller({
+      handle: async update => void handled.push(update.update_id),
+      busy,
+      stopped: problem => void stopped.push(problem),
+    });
+    await poller.start();
+    const settle = () => vi.advanceTimersByTimeAsync(20_000);
+    await settle();
+    const state = () => fake.stored[KEY] as TelegramState;
+    return { poller, asked, handled, stopped, alarms, state, settle };
   };
 
-  it('asks on with the offset the worker confirms, until it says stop', async () => {
-    const { offsets, reports } = await run([[message('a', { id: 4 })]], [{ offset: 5 }]);
-    expect(offsets).toEqual([1, 5]);
-    expect(reports.map(r => r.updates.length)).toEqual([1, 0]);
-    expect(reports[0].botId).toBe(123456);
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }));
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
-  it('asks again for what the worker did not take', async () => {
-    const { offsets } = await run([[message('a', { id: 4 })], [message('a', { id: 4 })]], [undefined]);
-    expect(offsets).toEqual([1, 1]);
+  const LONG_AGO = { updatedAt: Date.now() - 3_600_000 };
+
+  it('asks on while messages come, with the next offset, then leaves it to the alarm', async () => {
+    const { asked, handled, alarms } = await receive(LONG_AGO, [[message('a', { id: 4 })]]);
+    expect(handled).toEqual([4]);
+    expect(asked.map(a => [a.offset, a.timeout])).toEqual([
+      [undefined, 0],
+      [5, 25],
+    ]);
+    expect(alarms.size).toBe(1);
+  });
+
+  it('waits for a message only after a recent one, for a pairing code or for a task', async () => {
+    const wait = async (...args: Parameters<typeof receive>) => (await receive(...args)).asked[0].timeout;
+    expect(await wait(LONG_AGO, [])).toBe(0);
+    expect(await wait({}, [])).toBe(25);
+    const pairing = { code: 'x', expiresAt: Date.now() + 60_000 };
+    expect(await wait({ ...LONG_AGO, owner: null, pairing }, [])).toBe(25);
+    let turns = 3;
+    const { asked } = await receive(LONG_AGO, [], () => turns-- > 0);
+    expect(asked.length).toBeGreaterThan(1);
+    expect(asked[0].timeout).toBe(25);
   });
 
   it('waits as long as a 429 says', async () => {
-    const { slept, reports } = await run([new TelegramError(429, 'slow', 9)], []);
-    expect(slept).toEqual([9000]);
-    expect(reports[0].problem).toBeUndefined();
+    const { poller, asked, settle } = await receive({}, [{ code: 429, retryAfter: 60 }]);
+    poller.tick();
+    await settle();
+    expect(asked).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(60_000);
+    poller.tick();
+    await settle();
+    expect(asked).toHaveLength(2);
   });
 
-  it('reports a bad token at once, and a conflict only when it lasts', async () => {
-    expect((await run([new TelegramError(401, 'no')], [])).reports[0].problem).toBe('unauthorized');
-    const conflict = () => new TelegramError(409, 'other');
-    const go = { offset: 1 };
-    const { reports } = await run([conflict(), conflict(), conflict()], [go, go]);
-    expect(reports.map(r => r.problem)).toEqual([undefined, undefined, 'conflict']);
+  it('stops at a bad token at once, and at a conflict only when it lasts', async () => {
+    const bad = await receive({}, [{ code: 401 }]);
+    expect([bad.stopped, bad.state().problem, bad.alarms.size]).toEqual([['unauthorized'], 'unauthorized', 0]);
+    const passing = await receive({}, [{ code: 409 }, { code: 409 }]);
+    expect([passing.stopped, passing.alarms.size]).toEqual([[], 1]);
+    const lasting = await receive({}, [{ code: 409 }, { code: 409 }, { code: 409 }]);
+    expect([lasting.stopped, lasting.alarms.size]).toEqual([['conflict'], 0]);
+  });
+
+  it('looks again at the next alarm when Telegram is out of reach', async () => {
+    const { poller, asked, stopped, settle } = await receive({}, [{ code: 502 }]);
+    expect(asked).toHaveLength(1);
+    poller.tick();
+    await settle();
+    expect(asked).toHaveLength(2);
+    expect(stopped).toEqual([]);
   });
 });

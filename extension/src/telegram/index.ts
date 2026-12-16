@@ -6,8 +6,6 @@ import { setLanguage, t } from '@src/ui/i18n';
 import { TelegramError, answerPress, editMessage, getMe, isToken, redact, sendMessage, sendPhoto } from './bot-api';
 import type { Button } from './bot-api';
 import { Bridge } from './bridge';
-import { TELEGRAM_POLLED } from './long-poll';
-import type { Polled } from './long-poll';
 import { claimed, dropQr, pollQr, startQr } from './pairing';
 import { ALARM, Poller } from './poller';
 import type { Formatted } from './markdown';
@@ -100,7 +98,10 @@ export function startTelegram(manager: RunManager): void {
     if (!state) return;
     await applyLanguage();
     await bridge.recover(state);
-    if (!state.problem && !(await chrome.alarms.get(ALARM))) await poller.start();
+    if (state.problem) return;
+    if (!(await chrome.alarms.get(ALARM))) await poller.start();
+    // A task goes on: its owner may want to stop it or answer, so this does not wait for the alarm.
+    else if (bridge.busy) poller.tick();
   })().catch(error => console.error('[telegram] start failed', error));
 
   /** Starts with a bot. Without an owner, the first one to send the pairing code becomes it. */
@@ -188,16 +189,12 @@ export function startTelegram(manager: RunManager): void {
   const ownPages = chrome.runtime.getURL('/');
   chrome.runtime.onMessage.addListener((message: unknown, sender, reply) => {
     const m = message as { type?: string };
-    if (m?.type !== TELEGRAM_POLLED && m?.type !== TELEGRAM_REQUEST) return;
+    if (m?.type !== TELEGRAM_REQUEST) return;
     // Only the extension's own pages: content scripts have its ID too, but a web page's address.
     if (sender.id !== chrome.runtime.id || !sender.url?.startsWith(ownPages)) return;
-    const answer =
-      m.type === TELEGRAM_POLLED
-        ? ready.then(() => poller.polled(message as Polled))
-        : request((message as { request: TelegramRequest }).request);
-    answer.then(reply, error => {
+    request((message as { request: TelegramRequest }).request).then(reply, error => {
       console.error('[telegram] request failed', redact(String(error)));
-      reply(m.type === TELEGRAM_POLLED ? undefined : { ok: false, error: 'failed' });
+      reply({ ok: false, error: 'failed' });
     });
     return true;
   });

@@ -1,4 +1,4 @@
-// The Telegram Bot API client (https://core.telegram.org/bots/api), used in the worker and in the offscreen document.
+// The Telegram Bot API client (https://core.telegram.org/bots/api), used in the worker.
 // The bot token is part of every address, so it is taken out of every error before anyone sees it.
 
 import type { Entity, Formatted } from './markdown';

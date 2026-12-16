@@ -8,11 +8,12 @@ import type { Button } from './bot-api';
 import { Bridge } from './bridge';
 import { TELEGRAM_POLLED } from './long-poll';
 import type { Polled } from './long-poll';
+import { claimed, dropQr, pollQr, startQr } from './pairing';
 import { ALARM, Poller } from './poller';
 import type { Formatted } from './markdown';
 import { splitMessage } from './render';
 import { TELEGRAM_REQUEST, newPairing, replaceState, telegramStorage, updateState } from './store';
-import type { TelegramReply, TelegramRequest } from './store';
+import type { TelegramReply, TelegramRequest, TelegramState } from './store';
 
 let outbox: Promise<unknown> = Promise.resolve();
 
@@ -102,35 +103,65 @@ export function startTelegram(manager: RunManager): void {
     if (!state.problem && !(await chrome.alarms.get(ALARM))) await poller.start();
   })().catch(error => console.error('[telegram] start failed', error));
 
+  /** Starts with a bot. Without an owner, the first one to send the pairing code becomes it. */
+  const connect = async (
+    token: string,
+    owner: TelegramState['owner'],
+    before: TelegramState | null,
+  ): Promise<TelegramReply> => {
+    if (!isToken(token)) return { ok: false, error: 'token' };
+    let bot;
+    try {
+      bot = await getMe(token);
+    } catch (error) {
+      const known = error instanceof TelegramError && (error.code === 401 || error.code === 404);
+      return { ok: false, error: known ? 'token' : 'network' };
+    }
+    if (before) await bridge.close(before);
+    await replaceState({
+      token,
+      bot: { id: bot.id, username: bot.username ?? '' },
+      owner,
+      pairing: owner ? null : newPairing(),
+      offset: 0,
+      updatedAt: Date.now(),
+      recent: [],
+      conversationId: null,
+      task: null,
+      problem: null,
+    });
+    await poller.start();
+    return { ok: true };
+  };
+
   const request = async (command: TelegramRequest): Promise<TelegramReply> => {
     await ready;
     const state = await telegramStorage.get();
     switch (command.op) {
-      case 'connect': {
-        const token = command.token.trim();
-        if (!isToken(token)) return { ok: false, error: 'token' };
-        let bot;
+      case 'connect':
+        return connect(command.token.trim(), null, state);
+      case 'qr-start':
         try {
-          bot = await getMe(token);
+          return { ok: true, qr: await startQr() };
         } catch (error) {
-          const known = error instanceof TelegramError && (error.code === 401 || error.code === 404);
-          return { ok: false, error: known ? 'token' : 'network' };
+          console.warn('[telegram] no QR code:', error);
+          return { ok: false, error: 'service' };
         }
-        if (state) await bridge.close(state);
-        await replaceState({
-          token,
-          bot: { id: bot.id, username: bot.username ?? '' },
-          owner: null,
-          pairing: newPairing(),
-          offset: 0,
-          updatedAt: Date.now(),
-          recent: [],
-          conversationId: null,
-          task: null,
-          problem: null,
-        });
-        await poller.start();
+      case 'qr-poll':
+        return { ok: true, qr: await pollQr() };
+      case 'qr-cancel':
+        await dropQr();
         return { ok: true };
+      case 'qr-confirm': {
+        const claim = await claimed();
+        if (!claim) return { ok: false, error: 'failed' };
+        const reply = await connect(claim.token, { id: claim.owner.id, name: claim.owner.name }, state);
+        if (!reply.ok) return reply;
+        await dropQr();
+        await applyLanguage();
+        // It arrives only if Telegram lets a new bot write first. Otherwise the owner presses Start.
+        void say(t('telegram.paired'));
+        return reply;
       }
       case 'new-code':
         if (!state || state.owner) return { ok: false, error: 'failed' };

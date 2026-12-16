@@ -1,0 +1,13 @@
+// The pairing service: https://developers.cloudflare.com/workers/wrangler/configuration/
+// Secrets are not here. They are set with `wrangler secret put`: MANAGER_TOKEN and WEBHOOK_SECRET (README.md).
+{
+  "name": "tabsprite-pairing",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Requests carry bot tokens, so nothing is logged.
+  "observability": { "enabled": false },
+  "durable_objects": { "bindings": [{ "name": "PAIRINGS", "class_name": "Pairing" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Pairing"] }],
+}

@@ -13,7 +13,7 @@ You bring your own model: a cloud provider with your API key, or a local server 
 | --- | --- |
 | Browser agent, side panel, model providers | Works; inherited from Nanobrowser |
 | Connecting a Telegram bot with your own bot token | Works |
-| Connecting by QR code | Planned |
+| Connecting by QR code | Built; the [pairing service](worker/README.md) is not running yet, so releases don't offer it |
 | Tasks and their results over Telegram | Works |
 | Progress over Telegram | Works |
 | Screenshots over Telegram, when you ask for one | Works |

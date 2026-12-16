@@ -1,0 +1,19 @@
+{
+  "name": "tabsprite-pairing",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "packageManager": "pnpm@10.34.7",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "test": "node --test src/*.test.ts",
+    "deploy": "wrangler deploy",
+    "webhook": "node src/webhook.ts"
+  },
+  "devDependencies": {
+    "wrangler": "4.173.1"
+  }
+}

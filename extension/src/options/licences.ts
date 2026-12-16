@@ -15,5 +15,6 @@ export const LICENCES: Array<{ name: string; licence: string; url: string }> = [
   { name: 'react-markdown', licence: 'MIT', url: 'https://github.com/remarkjs/react-markdown' },
   { name: 'rehype-sanitize', licence: 'MIT', url: 'https://github.com/rehypejs/rehype-sanitize' },
   { name: 'remark-gfm', licence: 'MIT', url: 'https://github.com/remarkjs/remark-gfm' },
+  { name: 'uqr', licence: 'MIT', url: 'https://github.com/unjs/uqr' },
   { name: 'zod', licence: 'MIT', url: 'https://github.com/colinhacks/zod' },
 ];

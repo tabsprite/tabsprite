@@ -11,7 +11,7 @@ TabSprite is a fork of [Nanobrowser](https://github.com/nanobrowser/nanobrowser)
 ## Layout
 
 - `extension/` - The Nanobrowser fork, imported with `git subtree`: the whole Chrome extension, including our Telegram module
-- `worker/` - Our Cloudflare Worker for QR pairing (planned)
+- `worker/` - Our Cloudflare Worker for QR pairing. `worker/README.md` says how it works and how to deploy it
 - `AGENTS.md` - This file; `CLAUDE.md` links to it
 - `assets/` - The sources of the icon and logo; the PNG files in `extension/public/` are rendered from them
 - `.github/` - Our CI and the release workflow. GitHub runs workflows only from the repository root, so upstream's in `extension/.github/` do nothing here
@@ -67,6 +67,7 @@ Files in `src/telegram/`:
 
 - `index.ts` - Wiring in the worker: listeners, the settings page's requests, sending
 - `bridge.ts` - Owner check, pairing, commands, tasks and their results, presses on buttons, answers to questions
+- `pairing.ts` - The browser's side of QR pairing. The settings page offers it only in a build with `VITE_PAIRING_URL`, and nothing is connected until the user confirms the account
 - `poller.ts` - Receiving, the worker's side: alarm, offset, deduplication
 - `long-poll.ts` - Receiving, the offscreen document's side
 - `bot-api.ts` - API client
@@ -75,7 +76,7 @@ Files in `src/telegram/`:
 - `render.ts` - Events to messages; which cards get buttons, and what each button answers
 - `store.ts` - The stored state and the settings page's request types. Only the worker writes it
 
-The virtual connection is not in `RunManager.connections`: those are the open panels, which get selections and handed-back messages. `pairing.ts` (QR pairing) is planned. `worker/` is a Cloudflare Worker that hands over the bot token during QR pairing and does nothing else.
+The virtual connection is not in `RunManager.connections`: those are the open panels, which get selections and handed-back messages. `worker/` hands over the bot token during QR pairing and does nothing else.
 
 **Import rule:** `src/telegram/` uses the public methods of `RunManager` and the protocol types. It never imports `src/agent/` or `src/browser-control/`. `src/options/` still must not import `src/extension/`.
 
@@ -117,7 +118,7 @@ pnpm lint         # includes the import rules
 pnpm prettier     # formats extension/
 ```
 
-Before calling a change done, run `pnpm prettier`, `pnpm lint`, `pnpm type-check` and `pnpm test`, and say which ones you ran. `pnpm autorun <check>` runs the browser checks; use it when a change touches what they cover.
+Before calling a change done, run `pnpm prettier`, `pnpm lint`, `pnpm type-check` and `pnpm test`, and say which ones you ran. For a change in `worker/`, run `pnpm test` there. `pnpm autorun <check>` runs the browser checks; use it when a change touches what they cover.
 
 ## Releases
 

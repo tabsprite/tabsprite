@@ -1,6 +1,7 @@
 // What the Telegram remote control keeps: one object under `na.telegram` in chrome.storage.local. Only the worker writes
 // it; the settings page reads it and asks the worker for changes. Like the model keys, the token is stored unencrypted.
 import { createStorage } from '@src/store/storage';
+import type { QrView } from './pairing';
 
 export const TELEGRAM_KEY = 'na.telegram';
 
@@ -85,6 +86,12 @@ export const isPairing = (state: TelegramState, now = Date.now()): boolean =>
 export const TELEGRAM_REQUEST = 'na.telegram';
 
 export type TelegramRequest =
-  { op: 'connect'; token: string } | { op: 'new-code' } | { op: 'retry' } | { op: 'disconnect' };
+  | { op: 'connect'; token: string }
+  | { op: 'new-code' }
+  | { op: 'retry' }
+  | { op: 'disconnect' }
+  /** Shows a QR code, looks whether it was scanned, connects the account that did, or gives it up. */
+  | { op: 'qr-start' | 'qr-poll' | 'qr-confirm' | 'qr-cancel' };
 
-export type TelegramReply = { ok: true } | { ok: false; error: 'token' | 'network' | 'failed' };
+export type TelegramReply =
+  { ok: true; qr?: QrView } | { ok: false; error: 'token' | 'network' | 'service' | 'failed' };

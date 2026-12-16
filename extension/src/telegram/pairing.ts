@@ -5,8 +5,7 @@ import { isToken, botIdOf } from './bot-api';
 import type { TelegramState } from './store';
 
 /** The pairing service. A build can name its own, or none (empty): the settings page then only offers the bot token. */
-export const PAIRING_URL: string =
-  import.meta.env.VITE_PAIRING_URL ?? 'https://tabsprite-pairing.tabsprite.workers.dev';
+export const PAIRING_URL: string = import.meta.env.VITE_PAIRING_URL ?? 'https://pair.tabsprite.com';
 
 const KEY = 'na.telegram.qr';
 const VALID_MS = 10 * 60_000;

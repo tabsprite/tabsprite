@@ -18,6 +18,8 @@ A nonce works once. Telegram reports later changes of a token or an owner the sa
 
 You need a Cloudflare account (the free plan is enough), Node.js 24 and pnpm, and a bot with **Bot Management Mode** turned on in the [@BotFather](https://t.me/BotFather) Mini App. Use a bot that does nothing else: this service takes over its webhook.
 
+`wrangler.jsonc` names TabSprite's own domain in `routes`. To run your own service, put a domain of yours there, or remove the line to use only the `workers.dev` address.
+
 Run these in `worker/`:
 
 ```bash

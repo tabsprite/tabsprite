@@ -4,6 +4,9 @@
   "name": "tabsprite-pairing",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
+  // TabSprite's own address. To run your own service, put your domain here or remove the line.
+  "routes": [{ "pattern": "pair.tabsprite.com", "custom_domain": true }],
+  // Also keeps the workers.dev address, which version 0.2.0 of the extension uses.
   "workers_dev": true,
   "preview_urls": false,
   // Requests carry bot tokens, so nothing is logged.

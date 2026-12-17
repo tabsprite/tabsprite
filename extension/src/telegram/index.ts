@@ -3,7 +3,17 @@
 import { settingsStorage } from '@src/store/settings';
 import type { RunManager } from '@src/extension/run-manager';
 import { setLanguage, t } from '@src/ui/i18n';
-import { TelegramError, answerPress, editMessage, getMe, isToken, redact, sendMessage, sendPhoto } from './bot-api';
+import {
+  TelegramError,
+  answerPress,
+  editMessage,
+  getMe,
+  isToken,
+  redact,
+  sendMessage,
+  sendPhoto,
+  setBotPhoto,
+} from './bot-api';
 import type { Button } from './bot-api';
 import { Bridge } from './bridge';
 import { claimed, dropQr, pollQr, startQr } from './pairing';
@@ -50,6 +60,16 @@ async function openTab(): Promise<number> {
     return window!.tabs![0].id!;
   }
   return (await chrome.tabs.create({ ...page, active: false })).id!;
+}
+
+/** Gives a bot made with the QR code our logo: Telegram creates it without a picture. It works without one too. */
+async function addLogo(token: string): Promise<void> {
+  try {
+    const logo = await fetch(chrome.runtime.getURL('telegram-avatar.jpg'));
+    await setBotPhoto(token, await logo.blob());
+  } catch (error) {
+    console.warn('[telegram] the bot has no logo:', redact(String(error), token));
+  }
 }
 
 const applyLanguage = async () => setLanguage((await settingsStorage.get()).uiLanguage);
@@ -162,6 +182,7 @@ export function startTelegram(manager: RunManager): void {
         await applyLanguage();
         // It arrives only if Telegram lets a new bot write first. Otherwise the owner presses Start.
         void say(t('telegram.paired'));
+        void addLogo(claim.token);
         return reply;
       }
       case 'new-code':

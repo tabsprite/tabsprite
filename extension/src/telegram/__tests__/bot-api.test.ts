@@ -1,5 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { TelegramError, call, editMessage, getUpdates, isToken, redact, sendMessage, sendPhoto } from '../bot-api';
+import {
+  TelegramError,
+  call,
+  editMessage,
+  getUpdates,
+  isToken,
+  redact,
+  sendMessage,
+  sendPhoto,
+  setBotPhoto,
+} from '../bot-api';
 import { TOKEN } from './fakes';
 
 const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -57,6 +67,17 @@ describe('the Bot API client', () => {
     expect(init.headers).toBeUndefined();
     expect([form.get('chat_id'), form.get('caption'), form.get('parse_mode')]).toEqual(['42', '<b>Title</b>', null]);
     expect((form.get('photo') as File).type).toBe('image/jpeg');
+  });
+
+  it('uploads the profile photo of the bot as a new file', async () => {
+    const fetch = vi.fn(async () => answer({ ok: true, result: true }));
+    vi.stubGlobal('fetch', fetch);
+    await setBotPhoto(TOKEN, new Blob(['x'], { type: 'image/jpeg' }));
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    const form = init.body as FormData;
+    expect(url).toMatch(/\/setMyProfilePhoto$/);
+    expect(JSON.parse(form.get('photo') as string)).toEqual({ type: 'static', photo: 'attach://avatar' });
+    expect((form.get('avatar') as File).type).toBe('image/jpeg');
   });
 
   it('never shows the token in an error', async () => {

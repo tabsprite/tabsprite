@@ -179,6 +179,14 @@ export async function sendPhoto(
   await persist(() => call(token, 'sendPhoto', form, { timeoutMs: 60_000 }), wait);
 }
 
+/** Gives the bot a profile photo, which must be a JPEG. */
+export async function setBotPhoto(token: string, photo: Blob, wait = sleep): Promise<void> {
+  const form = new FormData();
+  form.set('photo', JSON.stringify({ type: 'static', photo: 'attach://avatar' }));
+  form.set('avatar', photo, 'avatar.jpg');
+  await persist(() => call(token, 'setMyProfilePhoto', form, { timeoutMs: 60_000 }), wait);
+}
+
 /** Replaces a message's text; its buttons go. */
 export async function editMessage(
   token: string,

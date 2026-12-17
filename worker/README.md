@@ -59,7 +59,7 @@ VITE_PAIRING_URL=https://tabsprite-pairing.<your subdomain>.workers.dev pnpm bui
 ## If the manager bot's token leaks
 
 1. Revoke it in @BotFather (`/revoke`), store the new one with `wrangler secret put MANAGER_TOKEN`, and run `pnpm run webhook` again.
-2. Treat the token of every bot created through it as leaked. Tell users to disconnect in Settings → Telegram control, revoke their bot's token in @BotFather, and connect again.
+2. Treat the token of every bot created through it as leaked. Tell users to disconnect in Settings → Telegram, revoke their bot's token in @BotFather, and connect again.
 
 ## Develop
 

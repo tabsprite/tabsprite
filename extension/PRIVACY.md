@@ -46,7 +46,7 @@ How these providers handle your data is governed by their own privacy policies. 
 
 ## What is sent to Telegram
 
-Nothing, unless you connect a Telegram bot in Settings → Telegram control. Then your browser talks directly to Telegram's Bot API (`api.telegram.org`), with no server of ours in between. Only connecting with a QR code uses one, as described below.
+Nothing, unless you connect a Telegram bot in Settings → Telegram. Then your browser talks directly to Telegram's Bot API (`api.telegram.org`), with no server of ours in between. Only connecting with a QR code uses one, as described below.
 
 - **Received from Telegram:** the messages sent to your bot. Only those of the one account you paired are used. They become tasks, or answers to the agent's questions, so they are also sent to your model provider.
 - **Sent to Telegram:** the agent's answers, which can contain content of the pages it worked on; short status messages; the steps of a task, with the sites it opens, the buttons and fields it uses, the keys it presses and what it looks for on a page, but not what it types or full addresses; and, when the agent waits for you, its question, or the action it wants to take: the button or field, the site, the address a form goes to, and the agent's purpose. A screenshot of the task's page, with its title and site, is sent only when you send `/shot`. Password fields and other values hidden from the agent are painted over; everything else on the page is visible in it.

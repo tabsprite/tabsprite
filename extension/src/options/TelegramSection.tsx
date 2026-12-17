@@ -1,4 +1,4 @@
-// Settings → Telegram control: connects the user's own bot with its token, pairs it with their Telegram account, and
+// Settings → Telegram: connects the user's own bot with its token, pairs it with their Telegram account, and
 // disconnects it. The worker makes every change; this page reads the stored state and never shows the token.
 import { useCallback, useEffect, useState } from 'react';
 import { encode } from 'uqr';

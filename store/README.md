@@ -183,7 +183,7 @@ The password field above is a Google Gemini API key.
 3. Open any web page and the side panel. Ask: "Summarize this page".
 4. On a page with a form, ask it to fill in and send it. It asks before it submits.
 
-Optional, needs a phone with Telegram: Settings > Telegram control > Connect with a QR code.
+Optional, needs a phone with Telegram: Settings > Telegram > Connect with a QR code.
 ```
 
 At most 500 characters. The username field says `Google Gemini API key`, and the key goes into the password field, never into this file. Use a key from a project of its own, without billing: Google's limits count per project. Delete the key after the review.

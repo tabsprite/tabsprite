@@ -56,7 +56,7 @@ Then open `chrome://extensions`, turn on **Developer mode**, choose **Load unpac
 
 ## Connect Telegram
 
-1. In TabSprite, open **Settings → Telegram control** and choose **Connect with a QR code**.
+1. In TabSprite, open **Settings → Telegram** and choose **Connect with a QR code**.
 2. Scan the code with your phone. Telegram offers to create a bot for you: keep the suggested username and confirm.
 3. Back on the computer, check that the account shown is yours and choose **Yes, connect it**. The bot now obeys your account only. If it doesn't write to you, open it and press **Start**.
 
@@ -65,7 +65,7 @@ The code goes through TabSprite's [pairing service](worker/README.md), which han
 ### Without the pairing service
 
 1. In Telegram, open [@BotFather](https://t.me/BotFather), send `/newbot` and follow its steps.
-2. In TabSprite, open **Settings → Telegram control**, choose **Use a bot token instead**, paste the token BotFather gave you and choose **Connect**.
+2. In TabSprite, open **Settings → Telegram**, choose **Use a bot token instead**, paste the token BotFather gave you and choose **Connect**.
 3. Open the link it shows and press **Start**, or send the bot the `/start` message from the page. The bot now obeys your account only.
 
 ### Use it
@@ -90,7 +90,7 @@ The agent acts in your browser with your logins.
 - **Keep Ask mode on**, the default. It asks before a change it detects, such as submitting, sending, deleting or uploading. Detection is best effort, so watch what it does.
 - **"Allow" on a site turns those questions off for that site**, in Ask mode too.
 - Payments, passwords and granting access to an account are steps the agent hands to you.
-- **With Telegram connected, whoever can use your Telegram account can use this browser.** Turn on Telegram's two-step verification. Bot chats are not end-to-end encrypted. If you lose your phone, choose Disconnect in Settings → Telegram control.
+- **With Telegram connected, whoever can use your Telegram account can use this browser.** Turn on Telegram's two-step verification. Bot chats are not end-to-end encrypted. If you lose your phone, choose Disconnect in Settings → Telegram.
 - The pages it works on are sent to the model provider you choose. With a local model they stay on your computer.
 
 [extension/PRIVACY.md](extension/PRIVACY.md) says what data leaves your browser and where it goes.

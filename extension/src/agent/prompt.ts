@@ -70,6 +70,10 @@ function toolGuide(tools: string[]): string {
   if (has('find'))
     lines.push('- find locates elements by role, name or text in the latest observation, without a full outline.');
   if (has('read')) lines.push('- read returns a page or an element as Markdown, for reading text.');
+  if (has('screenshot'))
+    lines.push(
+      '- screenshot captures an image for you to inspect; the user does not receive the image in your reply, so describe what you see and never say the screenshot is shown above or attached.',
+    );
   if (has('fill_form')) lines.push('- fill_form sets several fields in order and can activate a submit control.');
   if (has('ask_user'))
     lines.push(

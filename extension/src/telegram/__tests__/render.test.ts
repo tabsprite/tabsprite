@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { DisplayEntry, OpenPrompt } from '@src/ui/protocol';
-import { answerFor, answerOf, cardMessage, closedCard, readButton, resultText, splitMessage, lastTab } from '../render';
+import {
+  answerFor,
+  answerOf,
+  asksForScreenshot,
+  cardMessage,
+  closedCard,
+  lastTab,
+  readButton,
+  resultText,
+  splitMessage,
+} from '../render';
 
 const user = (text: string): DisplayEntry => ({ kind: 'user', id: text, text, at: '' });
 const agent = (text: string, ...tools: string[]): DisplayEntry => ({
@@ -60,7 +70,15 @@ describe('the result', () => {
     expect(resultText('capped', 'limit', 'Half done')).toMatchObject({
       text: expect.stringMatching(/step limit[^]*Half done$/),
     });
-    expect(resultText('stopped', undefined, 'x')).toBe('Stopped.');
+    expect(resultText('stopped', undefined, 'x', true)).toBe('Stopped.');
+    expect(resultText('done', undefined, '**Hero** section', true)).toEqual({
+      text: expect.stringMatching(/^Hero section\n\n.*Screenshots requested.*send \/shot\.$/),
+      entities: [{ type: 'bold', offset: 0, length: 4 }],
+    });
+    for (const phrase of ['帮我截屏', '帮我截个图', '截取页面截图', '擷取頁面畫面', 'take a screenshot please'])
+      expect(asksForScreenshot(phrase)).toBe(true);
+    expect(asksForScreenshot('summarise the page')).toBe(false);
+    expect(asksForScreenshot('查看报名截止日期')).toBe(false);
   });
 });
 

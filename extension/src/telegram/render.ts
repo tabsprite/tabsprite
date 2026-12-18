@@ -70,16 +70,26 @@ export function answerOf(entries: DisplayEntry[]): string {
   return parts.join('\n\n');
 }
 
+/** Whether a task message asks for a screenshot in words rather than with `/shot`. */
+export const asksForScreenshot = (text: string): boolean =>
+  /截.{0,2}[屏图圖]|擷圖|擷取.{0,4}畫面|\bscreen\s*shot\b/i.test(text);
+
 /** The message that ends a task: the agent's answer, with a line before it when the run did not finish. */
-export function resultText(status: RunStatus, reason: string | undefined, answer: string): string | Formatted {
+export function resultText(
+  status: RunStatus,
+  reason: string | undefined,
+  answer: string,
+  shot = false,
+): string | Formatted {
   if (status === 'stopped') return t('telegram.stopped');
   if (status === 'interrupted') return t('telegram.interrupted');
   const { text, entities } = fromMarkdown(answer);
-  if (status === 'done') return text ? { text, entities } : t('telegram.done');
+  const after = shot ? `\n\n${t('telegram.shot.aiOnly')}` : '';
+  if (status === 'done') return text ? { text: text + after, entities } : t('telegram.done') + after;
   const line = status === 'capped' ? t('telegram.capped') : t('telegram.failed');
-  if (!text) return [line, reason].filter(Boolean).join('\n\n');
+  if (!text) return [line, reason].filter(Boolean).join('\n\n') + after;
   const before = `${line}\n\n`;
-  return { text: before + text, entities: entities.map(e => ({ ...e, offset: e.offset + before.length })) };
+  return { text: before + text + after, entities: entities.map(e => ({ ...e, offset: e.offset + before.length })) };
 }
 
 /** Page or model text in a card: one line without control, invisible or direction characters, cut at `max`. */

@@ -534,6 +534,25 @@ describe('progress', () => {
 });
 
 describe('/shot', () => {
+  it('points to /shot when a task asks for a screenshot in words, and not when the AI only takes one for itself', async () => {
+    const s = setup();
+    await s.tell('open toney.pro');
+    s.emit('c1', { type: 'tool_execution_end', messageId: 'm', row: row('screenshot', {}) });
+    s.end('c1', 'done', 'Hero section');
+    await s.settle();
+    expect(s.said.at(-1)).toBe('Hero section');
+
+    await s.tell('帮我截个图看看');
+    s.end('c1', 'done', 'Hero section');
+    await s.settle();
+    expect(s.said.at(-1)).toMatch(/^Hero section\n\n.*send \/shot\.$/);
+
+    await s.tell('read the heading');
+    s.end('c1', 'done', 'About');
+    await s.settle();
+    expect(s.said.at(-1)).toBe('About');
+  });
+
   it('sends the page once, named by its title and site', async () => {
     const s = setup();
     await s.tell('/shot');

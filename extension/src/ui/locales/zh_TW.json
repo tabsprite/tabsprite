@@ -499,6 +499,7 @@
   "telegram.shot.none": "還沒有可以擷取的頁面。請先傳一個任務給我。",
   "telegram.shot.waiting": "頁面正在等待回答，在那之前無法擷取畫面。",
   "telegram.shot.failed": "這個頁面擷取失敗。Chrome 內建的頁面和你封鎖的網站無法擷取。",
+  "telegram.shot.aiOnly": "提示：以自然語言要求的截圖僅供 AI 查看頁面，並由 AI 告訴你它看到了什麼。如需取得截圖，請傳送 /shot。",
   "telegram.card.answer": "直接傳一則訊息就是回答。",
   "telegram.card.allowed": "✅ 已允許",
   "telegram.card.denied": "❌ 已拒絕",

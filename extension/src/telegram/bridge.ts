@@ -11,6 +11,7 @@ import { Progress } from './progress';
 import {
   answerFor,
   answerOf,
+  asksForScreenshot,
   cardMessage,
   closedCard,
   hasEnded,
@@ -139,6 +140,8 @@ class Lane {
   #task: RemoteTask | null = null;
   /** The agent's replies in the run going on. */
   #entries: DisplayEntry[] = [];
+  /** Whether the run was asked for a screenshot in words rather than with `/shot`. */
+  #shot = false;
   /** Messages waiting for the run to take them. */
   #queued = 0;
   /** A message is on its way to the RunManager, so a run that ends now is not the one it belongs to. */
@@ -187,6 +190,8 @@ class Lane {
     if (this.#task !== task) return;
     if (!snapshot) return this.#report('interrupted');
     this.#entries = snapshot.entries;
+    const asked = snapshot.entries.findLast(e => e.kind === 'user');
+    this.#shot = asked?.kind === 'user' && asksForScreenshot(asked.text);
     if (snapshot.status === 'interrupted') return this.#interrupted();
     if (hasEnded(snapshot.status)) return this.#report(snapshot.status, snapshot.reason);
     for (const prompt of snapshot.prompts) this.#onEvent({ type: 'prompt_open', prompt, seq: 0, conversationId });
@@ -366,7 +371,10 @@ class Lane {
         return;
       case 'message_end':
         // What was said before a new message does not answer it, also when its run fails before it starts.
-        if (event.entry.kind === 'user') this.#entries = [];
+        if (event.entry.kind === 'user') {
+          this.#entries = [];
+          this.#shot ||= asksForScreenshot(event.entry.text);
+        }
         if (event.entry.kind === 'assistant') this.#entries.push(event.entry);
         return;
       case 'queue':
@@ -423,12 +431,14 @@ class Lane {
   async #report(status: RunStatus, reason?: string): Promise<void> {
     const task = this.#task;
     const progress = this.#progress;
+    const shot = this.#shot;
+    this.#shot = false;
     // A run started at the computer is not reported.
     if (!task) return void progress?.finish(status);
     // A message still in the queue starts the next run, which has a result of its own.
     const more = this.#queued > 0 || this.#sending;
     if (!more) this.#task = null;
-    const result = this.#deliver(resultText(status, reason, answerOf(this.#entries)));
+    const result = this.#deliver(resultText(status, reason, answerOf(this.#entries), shot));
     void progress?.finish(status);
     const delivered = await result;
     if (delivered !== null && !more) await this.#clearStored(task);
@@ -455,6 +465,7 @@ class Lane {
     void this.#progress?.finish('stopped');
     this.#progress = null;
     this.#entries = [];
+    this.#shot = false;
     this.#queued = 0;
     for (const id of [...this.#cards.keys()]) void this.#closeCard(id, 'withdrawn');
   }

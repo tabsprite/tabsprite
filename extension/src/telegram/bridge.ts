@@ -3,7 +3,7 @@
 // dropped without an answer.
 import { t } from '@src/ui/i18n';
 import type { PanelConnection, RunManager } from '@src/extension/run-manager';
-import type { PanelEvent, PanelEventBody } from '@src/ui/protocol';
+import type { DisplayEntry, PanelEvent, PanelEventBody } from '@src/ui/protocol';
 import type { RunStatus } from '@src/store/types';
 import type { Button, TelegramUpdate } from './bot-api';
 import type { Formatted } from './markdown';
@@ -137,8 +137,8 @@ class Lane {
     sink: event => this.#onEvent(event),
   };
   #task: RemoteTask | null = null;
-  /** The agent's last words in the run going on. */
-  #answer = '';
+  /** The agent's replies in the run going on. */
+  #entries: DisplayEntry[] = [];
   /** Messages waiting for the run to take them. */
   #queued = 0;
   /** A message is on its way to the RunManager, so a run that ends now is not the one it belongs to. */
@@ -186,7 +186,7 @@ class Lane {
     const snapshot = await this.#snapshot(conversationId);
     if (this.#task !== task) return;
     if (!snapshot) return this.#report('interrupted');
-    this.#answer = answerOf(snapshot.entries);
+    this.#entries = snapshot.entries;
     if (snapshot.status === 'interrupted') return this.#interrupted();
     if (hasEnded(snapshot.status)) return this.#report(snapshot.status, snapshot.reason);
     for (const prompt of snapshot.prompts) this.#onEvent({ type: 'prompt_open', prompt, seq: 0, conversationId });
@@ -354,7 +354,7 @@ class Lane {
     if (!event.conversationId || event.conversationId !== this.#connection.conversationId) return;
     switch (event.type) {
       case 'agent_start':
-        this.#answer = '';
+        this.#entries = [];
         // A queued message began a run of its own.
         if (this.#task && this.#progress?.ended) {
           this.#progress = this.#newProgress();
@@ -366,8 +366,8 @@ class Lane {
         return;
       case 'message_end':
         // What was said before a new message does not answer it, also when its run fails before it starts.
-        if (event.entry.kind === 'user') this.#answer = '';
-        if (event.entry.kind === 'assistant' && event.entry.text.trim()) this.#answer = event.entry.text.trim();
+        if (event.entry.kind === 'user') this.#entries = [];
+        if (event.entry.kind === 'assistant') this.#entries.push(event.entry);
         return;
       case 'queue':
         this.#queued = event.items.length;
@@ -428,7 +428,7 @@ class Lane {
     // A message still in the queue starts the next run, which has a result of its own.
     const more = this.#queued > 0 || this.#sending;
     if (!more) this.#task = null;
-    const result = this.#deliver(resultText(status, reason, this.#answer));
+    const result = this.#deliver(resultText(status, reason, answerOf(this.#entries)));
     void progress?.finish(status);
     const delivered = await result;
     if (delivered !== null && !more) await this.#clearStored(task);
@@ -454,7 +454,7 @@ class Lane {
     this.#task = null;
     void this.#progress?.finish('stopped');
     this.#progress = null;
-    this.#answer = '';
+    this.#entries = [];
     this.#queued = 0;
     for (const id of [...this.#cards.keys()]) void this.#closeCard(id, 'withdrawn');
   }

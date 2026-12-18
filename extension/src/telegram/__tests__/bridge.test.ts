@@ -253,6 +253,28 @@ describe('a task', () => {
     expect(s.bridge.busy).toBe(false);
   });
 
+  it('keeps the full answer written before done’s summary instead of overwriting it', async () => {
+    const s = setup();
+    await s.tell('plan a road trip');
+    s.emit('c1', {
+      type: 'message_end',
+      entry: { kind: 'assistant', id: 'a0', text: 'Checking Google Maps…', at: '', tools: [row('navigate', {})] },
+    });
+    s.emit('c1', {
+      type: 'message_end',
+      entry: {
+        kind: 'assistant',
+        id: 'a1',
+        text: '| Day | Route |\n| --- | --- |\n| 12/21 | LA -> Joshua Tree |',
+        at: '',
+        tools: [row('done', {})],
+      },
+    });
+    s.end('c1', 'done', 'Verified all driving times.');
+    await s.settle();
+    expect(s.said.at(-1)).toBe('• 12/21: LA -> Joshua Tree\n\nVerified all driving times.');
+  });
+
   it('goes on in the same conversation and tab', async () => {
     const s = setup();
     await s.tell('one');

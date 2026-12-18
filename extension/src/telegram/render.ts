@@ -51,11 +51,23 @@ const ENDED: ReadonlySet<RunStatus> = new Set(['done', 'failed', 'stopped', 'cap
 /** Whether the run is over, or waits for a message to go on. */
 export const hasEnded = (status: RunStatus): boolean => ENDED.has(status);
 
-/** The agent's answer to the last message: its last words after it. */
+/**
+ * The agent's answer to the last message: its final replies (plain-text turns, a `done` turn's text, and `done`'s
+ * summary), leaving out narration written beside earlier tool calls.
+ */
 export function answerOf(entries: DisplayEntry[]): string {
   const asked = entries.findLastIndex(e => e.kind === 'user');
-  const answer = entries.slice(asked + 1).findLast(e => e.kind === 'assistant' && e.text.trim());
-  return answer?.kind === 'assistant' ? answer.text.trim() : '';
+  const replies = entries
+    .slice(asked + 1)
+    .filter((e): e is Extract<DisplayEntry, { kind: 'assistant' }> => e.kind === 'assistant' && !!e.text.trim());
+  const finals = replies.filter(e => !e.tools.length || e.tools.some(t => t.tool === 'done'));
+  if (!finals.length) return replies.at(-1)?.text.trim() ?? '';
+  const parts: string[] = [];
+  for (const reply of finals) {
+    const text = reply.text.trim();
+    if (!parts.includes(text)) parts.push(text);
+  }
+  return parts.join('\n\n');
 }
 
 /** The message that ends a task: the agent's answer, with a line before it when the run did not finish. */

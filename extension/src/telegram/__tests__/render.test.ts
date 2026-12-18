@@ -3,7 +3,13 @@ import type { DisplayEntry, OpenPrompt } from '@src/ui/protocol';
 import { answerFor, answerOf, cardMessage, closedCard, readButton, resultText, splitMessage, lastTab } from '../render';
 
 const user = (text: string): DisplayEntry => ({ kind: 'user', id: text, text, at: '' });
-const agent = (text: string): DisplayEntry => ({ kind: 'assistant', id: text, text, at: '', tools: [] });
+const agent = (text: string, ...tools: string[]): DisplayEntry => ({
+  kind: 'assistant',
+  id: text,
+  text,
+  at: '',
+  tools: tools.map(tool => ({ toolCallId: tool, tool, args: {}, status: 'done' })),
+});
 
 const texts = (...args: Parameters<typeof splitMessage>) => splitMessage(...args).map(p => p.text);
 
@@ -28,8 +34,22 @@ describe('splitMessage', () => {
 });
 
 describe('the result', () => {
-  it("is the agent's last words after the last message", () => {
-    expect(answerOf([user('1'), agent('old'), user('2'), agent('looking'), agent('new'), agent('')])).toBe('new');
+  it("keeps the final reply and done's summary, while leaving out mid-run tool narration", () => {
+    expect(answerOf([user('1'), agent('old'), user('2'), agent('looking', 'snapshot'), agent('new'), agent('')])).toBe(
+      'new',
+    );
+    expect(
+      answerOf([
+        user('plan'),
+        agent('checking maps', 'navigate'),
+        agent('Day 1: LA -> Joshua Tree', 'done'),
+        agent('Verified 14 days.'),
+      ]),
+    ).toBe('Day 1: LA -> Joshua Tree\n\nVerified 14 days.');
+    expect(
+      answerOf([user('plan'), agent('Day 1: LA -> Joshua Tree'), agent('', 'done'), agent('Verified 14 days.')]),
+    ).toBe('Day 1: LA -> Joshua Tree\n\nVerified 14 days.');
+    expect(answerOf([user('q'), agent('Same answer', 'done'), agent('Same answer')])).toBe('Same answer');
     expect(answerOf([user('1'), agent('old'), user('2')])).toBe('');
   });
 

@@ -51,17 +51,22 @@ const ENDED: ReadonlySet<RunStatus> = new Set(['done', 'failed', 'stopped', 'cap
 /** Whether the run is over, or waits for a message to go on. */
 export const hasEnded = (status: RunStatus): boolean => ENDED.has(status);
 
+/** Whether an assistant entry is a mid-run step with non-`done` tool calls, sent as soon as its turn finishes. */
+export const isMidStep = (entry: Extract<DisplayEntry, { kind: 'assistant' }>): boolean =>
+  entry.tools.length > 0 && !entry.tools.some(t => t.tool === 'done');
+
 /**
- * The agent's answer to the last message: its final replies (plain-text turns, a `done` turn's text, and `done`'s
- * summary), leaving out narration written beside earlier tool calls.
+ * The agent's final answer to the last message (plain-text turns, a `done` turn's text, and `done`'s summary). Earlier
+ * tool-calling turns are delivered as they finish.
  */
 export function answerOf(entries: DisplayEntry[]): string {
   const asked = entries.findLastIndex(e => e.kind === 'user');
-  const replies = entries
+  const finals = entries
     .slice(asked + 1)
-    .filter((e): e is Extract<DisplayEntry, { kind: 'assistant' }> => e.kind === 'assistant' && !!e.text.trim());
-  const finals = replies.filter(e => !e.tools.length || e.tools.some(t => t.tool === 'done'));
-  if (!finals.length) return replies.at(-1)?.text.trim() ?? '';
+    .filter(
+      (e): e is Extract<DisplayEntry, { kind: 'assistant' }> =>
+        e.kind === 'assistant' && !!e.text.trim() && !isMidStep(e),
+    );
   const parts: string[] = [];
   for (const reply of finals) {
     const text = reply.text.trim();

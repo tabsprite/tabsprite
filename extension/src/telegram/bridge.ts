@@ -6,6 +6,7 @@ import type { PanelConnection, RunManager } from '@src/extension/run-manager';
 import type { DisplayEntry, PanelEvent, PanelEventBody } from '@src/ui/protocol';
 import type { RunStatus } from '@src/store/types';
 import type { Button, TelegramUpdate } from './bot-api';
+import { fromMarkdown } from './markdown';
 import type { Formatted } from './markdown';
 import { Progress } from './progress';
 import {
@@ -16,6 +17,7 @@ import {
   closedCard,
   hasEnded,
   hostOf,
+  isMidStep,
   lastTab,
   plain,
   readButton,
@@ -375,7 +377,11 @@ class Lane {
           this.#entries = [];
           this.#shot ||= asksForScreenshot(event.entry.text);
         }
-        if (event.entry.kind === 'assistant') this.#entries.push(event.entry);
+        if (event.entry.kind === 'assistant') {
+          this.#entries.push(event.entry);
+          if (this.#task && isMidStep(event.entry) && event.entry.text.trim())
+            void this.#deliver(fromMarkdown(event.entry.text.trim()));
+        }
         return;
       case 'queue':
         this.#queued = event.items.length;

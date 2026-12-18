@@ -133,6 +133,35 @@ describe('the Bot API client', () => {
     expect(bodies[1]).not.toHaveProperty('reply_markup');
   });
 
+  it('sends messages and pictures into a thread, and falls back when the thread is gone', async () => {
+    const answers = [
+      answer({ ok: false, error_code: 400, description: "can't parse entities" }, 400),
+      answer({ ok: true, result: { message_id: 5 } }),
+      answer({ ok: false, error_code: 400, description: 'Bad Request: message thread not found' }, 400),
+      answer({ ok: true, result: { message_id: 6 } }),
+      answer({ ok: false, error_code: 400, description: 'Bad Request: message thread not found' }, 400),
+      answer({ ok: true, result: {} }),
+    ];
+    const fetch = vi.fn(async () => answers.shift()!);
+    vi.stubGlobal('fetch', fetch);
+    const entities = [{ type: 'bold' as const, offset: 0, length: 2 }];
+    expect((await sendMessage(TOKEN, 42, { text: 'hi', entities }, [], undefined, 81)).message_id).toBe(5);
+    expect((await sendMessage(TOKEN, 42, { text: 'hi', entities }, [], undefined, 99)).message_id).toBe(6);
+    await sendPhoto(TOKEN, 42, new Blob(['x'], { type: 'image/jpeg' }), 'cap', undefined, 99);
+    const calls = fetch.mock.calls as unknown as Array<[string, RequestInit]>;
+    const json = (i: number) => JSON.parse(calls[i][1].body as string);
+    // Refused formatting keeps the thread.
+    expect(json(0)).toMatchObject({ message_thread_id: 81, entities });
+    expect(json(1)).toMatchObject({ message_thread_id: 81 });
+    expect(json(1)).not.toHaveProperty('entities');
+    // A deleted thread falls back to the main chat, keeping formatting.
+    expect(json(2)).toMatchObject({ message_thread_id: 99, entities });
+    expect(json(3)).toMatchObject({ entities });
+    expect(json(3)).not.toHaveProperty('message_thread_id');
+    expect((calls[4][1].body as FormData).get('message_thread_id')).toBe('99');
+    expect((calls[5][1].body as FormData).get('message_thread_id')).toBeNull();
+  });
+
   it('knows the form of a token', () => {
     expect(isToken(TOKEN)).toBe(true);
     for (const wrong of ['', 'hello', '123456', `${TOKEN}/../x`, `123:${'A'.repeat(10)}`])

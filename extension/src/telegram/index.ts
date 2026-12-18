@@ -42,12 +42,13 @@ function deliver<T>(send: (token: string, owner: number) => Promise<T>): Promise
 }
 
 /** Sends a text, in parts when it is long; the buttons go under the last one. */
-const say = (text: string | Formatted, buttons?: Button[]): Promise<number | null> =>
+const say = (text: string | Formatted, buttons?: Button[], threadId?: number): Promise<number | null> =>
   deliver(async (token, owner) => {
     const parts = splitMessage(text);
     let messageId = 0;
     for (const [i, part] of parts.entries())
-      messageId = (await sendMessage(token, owner, part, i === parts.length - 1 ? buttons : [])).message_id;
+      messageId = (await sendMessage(token, owner, part, i === parts.length - 1 ? buttons : [], undefined, threadId))
+        .message_id;
     return messageId;
   });
 
@@ -81,9 +82,9 @@ export function startTelegram(manager: RunManager): void {
     edit: async (messageId, text) => {
       await deliver((token, owner) => editMessage(token, owner, messageId, text));
     },
-    photo: async (image, caption) =>
+    photo: async (image, caption, threadId) =>
       (await deliver(async (token, owner) => {
-        await sendPhoto(token, owner, image, caption);
+        await sendPhoto(token, owner, image, caption, undefined, threadId);
         return true;
       })) ?? false,
     answerPress: async (pressId, note) => {
@@ -102,7 +103,12 @@ export function startTelegram(manager: RunManager): void {
       try {
         await bridge.handle(update, state);
       } catch (error) {
-        void say(t('telegram.error'));
+        const from = update.callback_query?.from ?? update.message?.from;
+        const threadId =
+          state.owner && from?.id === state.owner.id
+            ? (update.callback_query?.message ?? update.message)?.message_thread_id
+            : undefined;
+        void say(t('telegram.error'), undefined, threadId);
         throw error;
       }
     },

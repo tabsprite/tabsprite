@@ -1,15 +1,21 @@
 // The message that says what a run is doing. It is sent once and then edited, so the phone does not buzz at every step.
 import type { RunStatus } from '@src/store/types';
 import type { ToolRow } from '@src/ui/protocol';
-import type { BridgeHooks } from './bridge';
 import { progressText, stepLine } from './render';
+import type { ThreadState } from './store';
 
 /** Telegram allows about one message a second in a chat, edits included, and the results need room too. */
 export const EDIT_EVERY_MS = 3_000;
 
 const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
-export class Progress {
+export interface ProgressHooks<S extends Pick<ThreadState, 'progress'> = ThreadState> {
+  say(text: string): Promise<number | null>;
+  edit(messageId: number, text: string): Promise<void>;
+  update(change: (state: S) => S): Promise<void>;
+}
+
+export class Progress<S extends Pick<ThreadState, 'progress'> = ThreadState> {
   #status: RunStatus = 'running';
   #steps: string[] = [];
   #startedAt = Date.now();
@@ -21,7 +27,7 @@ export class Progress {
 
   /** `messageId`: the message from before a worker restart. Without one, nothing is sent until `show`. */
   constructor(
-    readonly hooks: Pick<BridgeHooks, 'say' | 'edit' | 'update'>,
+    readonly hooks: ProgressHooks<S>,
     messageId?: number | null,
   ) {
     this.#message = messageId ? Promise.resolve(messageId) : null;

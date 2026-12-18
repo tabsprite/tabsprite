@@ -8,7 +8,16 @@ export const TELEGRAM_KEY = 'na.telegram';
 /** Why receiving stopped until the user acts: the token is not valid, or the bot is in use somewhere else. */
 export type TelegramProblem = 'unauthorized' | 'conflict';
 
-export interface TelegramState {
+export interface ThreadState {
+  /** The conversation the owner's messages go to; null starts a new one. */
+  conversationId: string | null;
+  /** A message whose result the owner has not been told yet. */
+  task: RemoteTask | null;
+  /** The message that still says a run is going on. Absent in a state stored before there was one. */
+  progress?: number | null;
+}
+
+export interface TelegramState extends ThreadState {
   token: string;
   bot: { id: number; username: string };
   /** The one Telegram user who may use the bot; null until pairing. */
@@ -21,12 +30,8 @@ export interface TelegramState {
   updatedAt: number;
   /** The updates handled last: Telegram can deliver one twice, and its IDs do not always go up. */
   recent: number[];
-  /** The conversation the owner's messages go to; null starts a new one. */
-  conversationId: string | null;
-  /** A message whose result the owner has not been told yet. */
-  task: RemoteTask | null;
-  /** The message that still says a run is going on. Absent in a state stored before there was one. */
-  progress?: number | null;
+  /** One conversation and task per Telegram thread, when the bot uses threads. */
+  threads?: Record<string, ThreadState>;
   problem: TelegramProblem | null;
 }
 
@@ -81,6 +86,33 @@ export function newPairing(now = Date.now()): NonNullable<TelegramState['pairing
 
 export const isPairing = (state: TelegramState, now = Date.now()): boolean =>
   !state.owner && !!state.pairing && state.pairing.expiresAt > now;
+
+const EMPTY_THREAD: ThreadState = { conversationId: null, task: null, progress: null };
+
+/** The conversation and task of one Telegram thread, or of the chat outside threads when `threadId` is omitted. */
+export function threadOf(state: TelegramState, threadId?: number): ThreadState {
+  if (threadId === undefined)
+    return { conversationId: state.conversationId, task: state.task, progress: state.progress ?? null };
+  return state.threads?.[String(threadId)] ?? EMPTY_THREAD;
+}
+
+/** Returns `state` with one thread's slice changed; empty thread entries are left out. */
+export function withThread(
+  state: TelegramState,
+  threadId: number | undefined,
+  change: (slice: ThreadState) => ThreadState,
+): TelegramState {
+  const next = change(threadOf(state, threadId));
+  if (threadId === undefined) return { ...state, ...next };
+  const key = String(threadId);
+  const threads = { ...state.threads };
+  if (!next.conversationId && !next.task && !next.progress) delete threads[key];
+  else threads[key] = next;
+  const rest = { ...state };
+  if (Object.keys(threads).length) rest.threads = threads;
+  else delete rest.threads;
+  return rest;
+}
 
 /** The settings page's requests to the worker, answered with a `TelegramReply`. */
 export const TELEGRAM_REQUEST = 'na.telegram';

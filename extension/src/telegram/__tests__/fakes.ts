@@ -25,16 +25,18 @@ interface MessageOptions {
   chat?: number;
   type?: string;
   id?: number;
+  thread?: number;
   bot?: boolean;
 }
 
 export const message = (
   text: string | undefined,
-  { from = OWNER, chat, type = 'private', id = 1, bot = false }: MessageOptions = {},
+  { from = OWNER, chat, type = 'private', id = 1, thread, bot = false }: MessageOptions = {},
 ): TelegramUpdate => ({
   update_id: id,
   message: {
     message_id: id,
+    ...(thread === undefined ? {} : { message_thread_id: thread }),
     from: { id: from, is_bot: bot, first_name: 'Sam', last_name: 'Lee' },
     chat: { id: chat ?? from, type },
     ...(text === undefined ? {} : { text }),
@@ -44,7 +46,12 @@ export const message = (
 /** A press on a button under the bot's message `messageId`. */
 export const press = (
   data: string,
-  { from = OWNER, chat, messageId = 1 }: { from?: number; chat?: number; messageId?: number } = {},
+  {
+    from = OWNER,
+    chat,
+    messageId = 1,
+    thread,
+  }: { from?: number; chat?: number; messageId?: number; thread?: number } = {},
 ): TelegramUpdate => ({
   update_id: 1,
   callback_query: {
@@ -52,6 +59,7 @@ export const press = (
     from: { id: from, is_bot: false, first_name: 'Sam' },
     message: {
       message_id: messageId,
+      ...(thread === undefined ? {} : { message_thread_id: thread }),
       from: { id: 123456, is_bot: true, first_name: 'Bot' },
       chat: { id: chat ?? from, type: 'private' },
       text: 'old card',

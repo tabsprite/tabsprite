@@ -14,8 +14,18 @@ describe('who is heard', () => {
 
   it("takes the owner's private messages", () => {
     expect(readUpdate(message(' buy milk '), paired)).toEqual({ kind: 'task', text: 'buy milk', messageId: 1 });
-    expect(readUpdate(message('/Stop@my_bot now'), paired)).toEqual({ kind: 'command', name: 'stop' });
-    expect(readUpdate(message(undefined), paired)).toEqual({ kind: 'unsupported' });
+    expect(readUpdate(message(' buy milk ', { thread: 81 }), paired)).toEqual({
+      kind: 'task',
+      text: 'buy milk',
+      messageId: 1,
+      threadId: 81,
+    });
+    expect(readUpdate(message('/Stop@my_bot now', { thread: 81 }), paired)).toEqual({
+      kind: 'command',
+      name: 'stop',
+      threadId: 81,
+    });
+    expect(readUpdate(message(undefined, { thread: 81 }), paired)).toEqual({ kind: 'unsupported', threadId: 81 });
   });
 
   it('drops everyone else, groups, and other kinds of updates', () => {
@@ -66,6 +76,7 @@ describe('who is heard', () => {
 function setup(initial: Partial<TelegramState> = {}) {
   let state = stateWith(initial);
   const said: string[] = [];
+  const sent: Array<{ text: string; threadId?: number }> = [];
   const commands: PanelCommand[] = [];
   const journal = new Journal();
   const running = new Set<string>();
@@ -80,6 +91,7 @@ function setup(initial: Partial<TelegramState> = {}) {
   let delivered = true;
   let subscribed: (() => void) | undefined;
   const photos: string[] = [];
+  const photoThreads: Array<number | undefined> = [];
   const capture = vi.fn(async (_id: string, _tab: number): Promise<Capture> => ({
     ok: true,
     image: new Blob(['x']),
@@ -97,7 +109,7 @@ function setup(initial: Partial<TelegramState> = {}) {
         entries: [],
         status: status.get(id) ?? 'idle',
         queue: [],
-        prompts,
+        prompts: prompts.filter(p => p.conversationId === id),
       }) as unknown as PanelEventBody,
     handle: async (connection: PanelConnection, command: PanelCommand) => {
       commands.push(command);
@@ -140,22 +152,22 @@ function setup(initial: Partial<TelegramState> = {}) {
         const answer = command.answer as string | { outcome: string };
         close(command.promptId, typeof answer === 'string' ? answer : answer.outcome);
       } else if (command.type === 'stop') {
-        for (const p of [...prompts]) close(p.id, 'withdrawn');
+        for (const p of prompts.filter(p => p.conversationId === command.conversationId)) close(p.id, 'withdrawn');
         end(command.conversationId, 'stopped');
       }
     },
   };
   const emit = (id: string, body: PanelEventBody) => journal.emit(id, body);
-  const ask = (kind: OpenPrompt['kind'], data: Record<string, unknown>) => {
-    const prompt = { id: 'p1', kind, conversationId: 'c1', data, openedAt: '' };
+  const ask = (kind: OpenPrompt['kind'], data: Record<string, unknown>, conversationId = 'c1', id = 'p1') => {
+    const prompt = { id, kind, conversationId, data, openedAt: '' };
     prompts.push(prompt);
-    emit('c1', { type: 'prompt_open', prompt });
+    emit(conversationId, { type: 'prompt_open', prompt });
   };
   const close = (id: string, outcome: string) => {
     const at = prompts.findIndex(p => p.id === id);
     if (at < 0) return;
-    prompts.splice(at, 1);
-    emit('c1', { type: 'prompt_closed', id, outcome });
+    const [prompt] = prompts.splice(at, 1);
+    emit(prompt.conversationId, { type: 'prompt_closed', id, outcome });
   };
   const end = (id: string, how: RunStatus, text = '', reason?: string) => {
     if (text) emit(id, { type: 'message_end', entry: { kind: 'assistant', id: 'a', text, at: '', tools: [] } });
@@ -163,13 +175,18 @@ function setup(initial: Partial<TelegramState> = {}) {
     running.delete(id);
   };
   const hooks = {
-    say: async (text: string | Formatted) => {
-      said.push(typeof text === 'string' ? text : text.text);
+    say: async (text: string | Formatted, _buttons?: unknown, threadId?: number) => {
+      const plain = typeof text === 'string' ? text : text.text;
+      said.push(plain);
+      sent.push({ text: plain, threadId });
       return delivered ? ++messageId : null;
     },
     edit: async (id: number, text: string) => void edits.push([id, text]),
-    photo: async (_: Blob, caption: string) => {
-      if (delivered) photos.push(caption);
+    photo: async (_: Blob, caption: string, threadId?: number) => {
+      if (delivered) {
+        photos.push(caption);
+        photoThreads.push(threadId);
+      }
       return delivered;
     },
     answerPress: async (_: string, note?: string) => void pressed.push(note),
@@ -180,6 +197,7 @@ function setup(initial: Partial<TelegramState> = {}) {
   return {
     bridge,
     said,
+    sent,
     commands,
     conversations,
     running,
@@ -197,15 +215,17 @@ function setup(initial: Partial<TelegramState> = {}) {
     returned,
     edits,
     photos,
+    photoThreads,
     capture,
     pressed,
     lastId: () => messageId,
     /** The owner writes now, after everything the bot sent, unless an earlier message ID is given. */
-    tell: (text: string, id = messageId + 1) => {
+    tell: (text: string, id = messageId + 1, thread?: number) => {
       messageId = Math.max(messageId, id);
-      return bridge.handle(message(text, { id }), state);
+      return bridge.handle(message(text, { id, thread }), state);
     },
-    press: (data: string, id = messageId) => bridge.handle(press(data, { messageId: id }), state),
+    press: (data: string, id = messageId, thread?: number) =>
+      bridge.handle(press(data, { messageId: id, thread }), state),
     settle: () => new Promise(resolve => setTimeout(resolve, 0)),
   };
 }
@@ -624,6 +644,94 @@ describe('after a worker restart', () => {
     const s = setup({ conversationId: 'c1' });
     await s.bridge.recover(s.state());
     expect([s.said, s.commands]).toEqual([[], []]);
+  });
+});
+
+describe('threads', () => {
+  it('gives each thread its own conversation and tab, and answers inside that thread', async () => {
+    const s = setup();
+    let nextTab = 9;
+    s.hooks.openTab.mockImplementation(async () => nextTab++);
+
+    await s.tell('find flights', undefined, 10);
+    await s.tell('check weather', undefined, 20);
+    expect(s.commands).toMatchObject([
+      { type: 'send', tabId: 9, conversationId: null, text: 'find flights' },
+      { type: 'send', tabId: 10, conversationId: null, text: 'check weather' },
+    ]);
+    expect(s.state().conversationId).toBeNull();
+    expect(s.state().threads).toMatchObject({
+      '10': { conversationId: 'c1', task: { conversationId: 'c1' } },
+      '20': { conversationId: 'c2', task: { conversationId: 'c2' } },
+    });
+
+    // A question in thread 10 is not answered by a message in thread 20.
+    s.ask('ask-input', { message: 'Which city?' }, 'c1', 'p1');
+    await s.tell('tomorrow', undefined, 20);
+    expect(s.commands.at(-1)).toMatchObject({ type: 'send', conversationId: 'c2', text: 'tomorrow' });
+    expect(s.prompts).toHaveLength(1);
+
+    await s.tell('Tokyo', undefined, 10);
+    expect(s.commands.at(-1)).toEqual({
+      type: 'answer',
+      promptId: 'p1',
+      answer: { outcome: 'continue', data: 'Tokyo' },
+    });
+
+    // Screenshots and commands stay in their own thread.
+    await s.tell('/shot', undefined, 10);
+    await s.settle();
+    expect(s.capture).toHaveBeenCalledWith('c1', 9);
+    expect(s.photoThreads).toEqual([10]);
+
+    await s.tell('/new', undefined, 10);
+    expect(s.running.has('c1')).toBe(false);
+    expect(s.running.has('c2')).toBe(true);
+    expect(s.bridge.busy).toBe(true);
+    expect(s.state().threads).not.toHaveProperty('10');
+
+    s.end('c2', 'done', 'Sunny');
+    // The queued message in thread 20 still owes its own run and result.
+    expect(s.bridge.busy).toBe(true);
+    s.emit('c2', { type: 'queue', items: [] });
+    s.emit('c2', { type: 'agent_start', runId: 'r2' });
+    s.running.add('c2');
+    s.end('c2', 'done', 'Rainy');
+    await s.settle();
+    expect(s.bridge.busy).toBe(false);
+    expect(s.sent).toEqual([
+      { text: 'Got it, working on it.', threadId: 10 },
+      { text: 'Got it, working on it.', threadId: 20 },
+      { text: expect.stringContaining('Which city?'), threadId: 10 },
+      { text: expect.stringMatching(/pass this on/), threadId: 20 },
+      { text: 'New conversation. What should I do?', threadId: 10 },
+      { text: 'Sunny', threadId: 20 },
+      { text: '⏳ Working…', threadId: 20 },
+      { text: 'Rainy', threadId: 20 },
+    ]);
+  });
+
+  it('recovers unfinished thread tasks after a worker restart, and stops all threads on disconnect', async () => {
+    const s = setup({
+      threads: {
+        '10': { conversationId: 'c1', task: { id: 't1', conversationId: 'c1' }, progress: 55 },
+        '20': { conversationId: 'c2', task: { id: 't2', conversationId: 'c2' } },
+      },
+    });
+    s.conversations.set('c1', { id: 'c1', mode: 'ask' });
+    s.conversations.set('c2', { id: 'c2', mode: 'ask' });
+    s.status.set('c1', 'interrupted');
+    s.status.set('c2', 'awaiting_user');
+    s.running.add('c2');
+
+    await s.bridge.recover(s.state());
+    await s.settle();
+    expect(s.edits).toEqual([[55, expect.stringContaining('Interrupted')]]);
+    expect(s.sent).toEqual([{ text: expect.stringMatching(/interrupted/), threadId: 10 }]);
+    expect(s.state().threads?.['10']).toEqual({ conversationId: 'c1', task: null, progress: null });
+
+    await s.bridge.close(s.state());
+    expect(s.running.size).toBe(0);
   });
 });
 

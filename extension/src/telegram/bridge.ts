@@ -22,16 +22,24 @@ import {
   rowsSince,
 } from './render';
 import type { Action } from './render';
-import { isPairing } from './store';
-import type { RemoteTask, TelegramState } from './store';
+import { isPairing, threadOf, withThread } from './store';
+import type { RemoteTask, TelegramState, ThreadState } from './store';
 
 export type Incoming =
   | { kind: 'drop' }
-  | { kind: 'pair'; owner: NonNullable<TelegramState['owner']> }
-  | { kind: 'command'; name: string }
-  | { kind: 'task'; text: string; messageId: number }
-  | { kind: 'press'; pressId: string; action: Action; promptId: string; messageId: number; text: string }
-  | { kind: 'unsupported' };
+  | { kind: 'pair'; owner: NonNullable<TelegramState['owner']>; threadId?: number }
+  | { kind: 'command'; name: string; threadId?: number }
+  | { kind: 'task'; text: string; messageId: number; threadId?: number }
+  | {
+      kind: 'press';
+      pressId: string;
+      action: Action;
+      promptId: string;
+      messageId: number;
+      text: string;
+      threadId?: number;
+    }
+  | { kind: 'unsupported'; threadId?: number };
 
 /** What an update is: the owner check comes first, and nothing else about a stranger's message is looked at. */
 export function readUpdate(update: TelegramUpdate, state: TelegramState, now = Date.now()): Incoming {
@@ -44,29 +52,35 @@ export function readUpdate(update: TelegramUpdate, state: TelegramState, now = D
   const text = message.text?.trim() ?? '';
   if (!state.owner) {
     if (!isPairing(state, now) || text !== `/start ${state.pairing!.code}`) return { kind: 'drop' };
-    return { kind: 'pair', owner: { id: from.id, name: [from.first_name, from.last_name].filter(Boolean).join(' ') } };
+    const thread = message.message_thread_id !== undefined ? { threadId: message.message_thread_id } : {};
+    return {
+      kind: 'pair',
+      owner: { id: from.id, name: [from.first_name, from.last_name].filter(Boolean).join(' ') },
+      ...thread,
+    };
   }
   if (from.id !== state.owner.id) return { kind: 'drop' };
+  const thread = message.message_thread_id !== undefined ? { threadId: message.message_thread_id } : {};
   if (press) {
     const button = readButton(press.data);
     return button
-      ? { kind: 'press', pressId: press.id, ...button, messageId: message.message_id, text }
+      ? { kind: 'press', pressId: press.id, ...button, messageId: message.message_id, text, ...thread }
       : { kind: 'drop' };
   }
-  if (!text) return { kind: 'unsupported' };
+  if (!text) return { kind: 'unsupported', ...thread };
   const command = /^\/([a-z_]+)(?:@\w+)?(?:\s|$)/i.exec(text);
   return command
-    ? { kind: 'command', name: command[1].toLowerCase() }
-    : { kind: 'task', text, messageId: message.message_id };
+    ? { kind: 'command', name: command[1].toLowerCase(), ...thread }
+    : { kind: 'task', text, messageId: message.message_id, ...thread };
 }
 
 export interface BridgeHooks {
   /** Sends the owner a message, with buttons under it. Its ID, or null when it could not be delivered. */
-  say(text: string | Formatted, buttons?: Button[]): Promise<number | null>;
+  say(text: string | Formatted, buttons?: Button[], threadId?: number): Promise<number | null>;
   /** Replaces a sent message and takes its buttons away. */
   edit(messageId: number, text: string): Promise<void>;
   /** Sends the owner a picture. Whether it was delivered. */
-  photo(image: Blob, caption: string): Promise<boolean>;
+  photo(image: Blob, caption: string, threadId?: number): Promise<boolean>;
   /** Tells Telegram that a pressed button was handled, with a short note. */
   answerPress(pressId: string, note?: string): Promise<void>;
   update(change: (state: TelegramState) => TelegramState): Promise<void>;
@@ -91,8 +105,9 @@ type Manager = Pick<RunManager, 'handle' | 'snapshot' | 'isRunning' | 'capture'>
 };
 type Snapshot = Extract<PanelEventBody, { type: 'snapshot' }>;
 
-export class Bridge {
-  /** The bridge's side panel. It is in no tab's view, so it is not among the RunManager's open panels. */
+/** One Telegram thread (or the chat outside threads, when `threadId` is undefined) and the conversation it follows. */
+class Lane {
+  /** The lane's side panel. It is in no tab's view, so it is not among the RunManager's open panels. */
   readonly #connection: PanelConnection = {
     tabId: null,
     conversationId: null,
@@ -115,42 +130,21 @@ export class Bridge {
   constructor(
     readonly manager: Manager,
     readonly hooks: BridgeHooks,
+    readonly threadId?: number,
   ) {}
 
-  /** Whether the owner still waits for a result. */
   get busy(): boolean {
     return this.#task !== null;
   }
 
-  async handle(update: TelegramUpdate, state: TelegramState): Promise<void> {
-    const incoming = readUpdate(update, state);
-    switch (incoming.kind) {
-      case 'drop':
-        return;
-      case 'pair':
-        await this.hooks.update(s => ({ ...s, owner: incoming.owner, pairing: null }));
-        this.#say(t('telegram.paired'));
-        return;
-      case 'unsupported':
-        this.#say(t('telegram.textOnly'));
-        return;
-      case 'command':
-        return this.#command(incoming.name, state);
-      case 'task':
-        return this.#run(incoming.text, incoming.messageId, state);
-      case 'press':
-        return this.#press(incoming, state);
-    }
+  hasCard(promptId: string): boolean {
+    return this.#cards.has(promptId);
   }
 
-  /**
-   * Worker start: a message that had no result yet is followed again. A run the worker was killed in is marked as
-   * interrupted by the RunManager's restore, before or after this.
-   */
-  async recover(state: TelegramState): Promise<void> {
+  async recover(state: ThreadState): Promise<void> {
     const task = state.task;
     if (this.#task) return;
-    const progress = new Progress(this.hooks, state.progress);
+    const progress = this.#newProgress(state.progress);
     if (!task) {
       // The result was delivered, but the worker stopped before this message said so.
       if (!state.progress) return;
@@ -175,15 +169,14 @@ export class Bridge {
     for (const prompt of snapshot.prompts) this.#onEvent({ type: 'prompt_open', prompt, seq: 0, conversationId });
   }
 
-  /** The bot is disconnected: its task stops, and nothing more is sent. */
-  async close(state: TelegramState): Promise<void> {
+  async close(state: ThreadState): Promise<void> {
     const working = this.#task !== null;
     this.#leave();
     if (working && state.conversationId)
       await this.manager.handle(this.#connection, { type: 'stop', conversationId: state.conversationId });
   }
 
-  async #command(name: string, state: TelegramState): Promise<void> {
+  async command(name: string, state: ThreadState): Promise<void> {
     const conversationId = state.conversationId;
     const running = !!conversationId && this.manager.isRunning(conversationId);
     if (name === 'stop') {
@@ -196,10 +189,10 @@ export class Bridge {
       void this.#progress?.finish('stopped');
       this.#say(running || waiting ? t('telegram.stopped') : t('telegram.nothingRunning'));
     } else if (name === 'new') {
-      // The old conversation can no longer be reached from the phone, so it does not go on alone.
+      // The old conversation can no longer be reached from this thread, so it does not go on alone.
       this.#leave();
       if (running) await this.manager.handle(this.#connection, { type: 'stop', conversationId });
-      await this.hooks.update(s => ({ ...s, conversationId: null, task: null }));
+      await this.#update(s => ({ ...s, conversationId: null, task: null }));
       this.#say(t('telegram.newChat'));
     } else if (name === 'shot') {
       // What was started at the computer stays there.
@@ -228,7 +221,7 @@ export class Bridge {
       const shot = await this.manager.capture(conversationId, tabId);
       if (!shot.ok) return this.#say(t(`telegram.shot.${shot.why}`));
       const caption = [plain(shot.title, 200), hostOf(shot.url)].filter(Boolean).join('\n');
-      if (!(await this.hooks.photo(shot.image, caption))) this.#say(t('telegram.shot.failed'));
+      if (!(await this.hooks.photo(shot.image, caption, this.threadId))) this.#say(t('telegram.shot.failed'));
     } catch (error) {
       console.error('[telegram] screenshot failed', error);
       this.#say(t('telegram.shot.failed'));
@@ -236,7 +229,7 @@ export class Bridge {
   }
 
   /** A button is worth something only while its card is open, and only the answers that card offers here. */
-  async #press(press: Extract<Incoming, { kind: 'press' }>, state: TelegramState): Promise<void> {
+  async press(press: Extract<Incoming, { kind: 'press' }>, state: ThreadState): Promise<void> {
     const snapshot = state.conversationId ? await this.#snapshot(state.conversationId) : null;
     const prompt = snapshot?.prompts.find(p => p.id === press.promptId);
     const answer = prompt && answerFor(press.action, prompt);
@@ -269,7 +262,7 @@ export class Bridge {
     return true;
   }
 
-  async #run(text: string, messageId: number, state: TelegramState): Promise<void> {
+  async run(text: string, messageId: number, state: ThreadState): Promise<void> {
     const snapshot = state.conversationId ? await this.#snapshot(state.conversationId) : null;
     const conversationId = snapshot?.conversation?.id ?? null;
     const running = !!conversationId && this.manager.isRunning(conversationId);
@@ -290,10 +283,10 @@ export class Bridge {
     }
     const task: RemoteTask = { id: crypto.randomUUID(), conversationId };
     this.#task = task;
-    if (!running || !this.#progress || this.#progress.ended) this.#progress = new Progress(this.hooks);
+    if (!running || !this.#progress || this.#progress.ended) this.#progress = this.#newProgress();
     const progress = this.#progress;
     this.#refused = false;
-    await this.hooks.update(s => ({ ...s, task }));
+    await this.#update(s => ({ ...s, task }));
     this.#sending = true;
     try {
       await this.manager.handle(this.#connection, {
@@ -317,7 +310,7 @@ export class Bridge {
     }
     if (this.#refused) return this.#finish();
     const now = this.#connection.conversationId;
-    await this.hooks.update(s => ({
+    await this.#update(s => ({
       ...s,
       conversationId: now,
       task: s.task?.id === task.id ? { ...task, conversationId: now } : s.task,
@@ -341,7 +334,7 @@ export class Bridge {
         this.#answer = '';
         // A queued message began a run of its own.
         if (this.#task && this.#progress?.ended) {
-          this.#progress = new Progress(this.hooks);
+          this.#progress = this.#newProgress();
           this.#progress.show();
         }
         return;
@@ -361,7 +354,7 @@ export class Bridge {
       case 'prompt_open':
         if (this.#task && !this.#cards.has(event.prompt.id)) {
           const card = cardMessage(event.prompt);
-          this.#cards.set(event.prompt.id, { ...card, sent: this.hooks.say(card.text, card.buttons) });
+          this.#cards.set(event.prompt.id, { ...card, sent: this.#deliver(card.text, card.buttons) });
         }
         return;
       case 'prompt_closed':
@@ -376,7 +369,7 @@ export class Bridge {
         // Deleted at the computer.
         if (!event.conversation) {
           this.#leave();
-          void this.hooks.update(s => ({ ...s, conversationId: null, task: null }));
+          void this.#update(s => ({ ...s, conversationId: null, task: null }));
         }
         return;
     }
@@ -412,7 +405,7 @@ export class Bridge {
     // A message still in the queue starts the next run, which has a result of its own.
     const more = this.#queued > 0 || this.#sending;
     if (!more) this.#task = null;
-    const result = this.hooks.say(resultText(status, reason, this.#answer));
+    const result = this.#deliver(resultText(status, reason, this.#answer));
     void progress?.finish(status);
     const delivered = await result;
     if (delivered !== null && !more) await this.#clearStored(task);
@@ -426,7 +419,7 @@ export class Bridge {
   }
 
   #clearStored(task: RemoteTask): Promise<void> {
-    return this.hooks.update(s => (s.task?.id === task.id ? { ...s, task: null } : s));
+    return this.#update(s => (s.task?.id === task.id ? { ...s, task: null } : s));
   }
 
   /** Stops following the conversation. */
@@ -448,7 +441,97 @@ export class Bridge {
     return snapshot.conversation ? snapshot : null;
   }
 
+  #newProgress(messageId?: number | null): Progress {
+    return new Progress(
+      {
+        say: text => this.#deliver(text),
+        edit: (id, text) => this.hooks.edit(id, text),
+        update: change => this.#update(change),
+      },
+      messageId,
+    );
+  }
+
+  #update(change: (slice: ThreadState) => ThreadState): Promise<void> {
+    return this.hooks.update(s => withThread(s, this.threadId, change));
+  }
+
+  #deliver(text: string | Formatted, buttons?: Button[]): Promise<number | null> {
+    return this.hooks.say(text, buttons, this.threadId);
+  }
+
   #say(text: string): void {
-    void this.hooks.say(text);
+    void this.#deliver(text);
+  }
+}
+
+export class Bridge {
+  readonly #lanes = new Map<number | undefined, Lane>();
+
+  constructor(
+    readonly manager: Manager,
+    readonly hooks: BridgeHooks,
+  ) {}
+
+  /** Whether the owner still waits for a result in any thread. */
+  get busy(): boolean {
+    return [...this.#lanes.values()].some(lane => lane.busy);
+  }
+
+  async handle(update: TelegramUpdate, state: TelegramState): Promise<void> {
+    const incoming = readUpdate(update, state);
+    switch (incoming.kind) {
+      case 'drop':
+        return;
+      case 'pair':
+        await this.hooks.update(s => ({ ...s, owner: incoming.owner, pairing: null }));
+        void this.hooks.say(t('telegram.paired'), undefined, incoming.threadId);
+        return;
+      case 'unsupported':
+        void this.hooks.say(t('telegram.textOnly'), undefined, incoming.threadId);
+        return;
+      case 'command':
+        return this.#lane(incoming.threadId).command(incoming.name, threadOf(state, incoming.threadId));
+      case 'task':
+        return this.#lane(incoming.threadId).run(incoming.text, incoming.messageId, threadOf(state, incoming.threadId));
+      case 'press': {
+        const owner = [...this.#lanes.values()].find(lane => lane.hasCard(incoming.promptId));
+        const lane = owner ?? this.#lane(incoming.threadId);
+        return lane.press(incoming, threadOf(state, lane.threadId));
+      }
+    }
+  }
+
+  /**
+   * Worker start: every thread with a message that had no result yet is followed again. A run the worker was killed in
+   * is marked as interrupted by the RunManager's restore, before or after this.
+   */
+  async recover(state: TelegramState): Promise<void> {
+    const ids: Array<number | undefined> = [
+      undefined,
+      ...Object.keys(state.threads ?? {})
+        .map(Number)
+        .filter(Number.isInteger),
+    ];
+    for (const id of ids) {
+      const slice = threadOf(state, id);
+      if (slice.task || slice.progress) await this.#lane(id).recover(slice);
+    }
+  }
+
+  /** The bot is disconnected: its tasks stop, and nothing more is sent. */
+  async close(state: TelegramState): Promise<void> {
+    const lanes = [...this.#lanes.values()];
+    this.#lanes.clear();
+    for (const lane of lanes) await lane.close(threadOf(state, lane.threadId));
+  }
+
+  #lane(threadId?: number): Lane {
+    let lane = this.#lanes.get(threadId);
+    if (!lane) {
+      lane = new Lane(this.manager, this.hooks, threadId);
+      this.#lanes.set(threadId, lane);
+    }
+    return lane;
   }
 }

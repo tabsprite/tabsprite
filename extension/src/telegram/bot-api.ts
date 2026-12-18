@@ -13,6 +13,7 @@ export interface TelegramUser {
 
 export interface TelegramMessage {
   message_id: number;
+  message_thread_id?: number;
   from?: TelegramUser;
   chat: { id: number; type: string };
   text?: string;
@@ -141,8 +142,8 @@ async function persist<T>(send: () => Promise<T>, wait: typeof sleep): Promise<T
 const plainText = (text: string) => ({ text, link_preview_options: { is_disabled: true } });
 
 /**
- * Sends one message, with a row of buttons under it if given. One whose formatting Telegram refuses is sent without it:
- * the owner waits for what it says.
+ * Sends one message, with a row of buttons under it if given. One whose formatting Telegram refuses is sent without it,
+ * and one whose thread was deleted goes to the main chat: the owner waits for what it says.
  */
 export async function sendMessage(
   token: string,
@@ -150,18 +151,24 @@ export async function sendMessage(
   message: string | Formatted,
   buttons: Button[] = [],
   wait = sleep,
+  threadId?: number,
 ): Promise<TelegramMessage> {
   const keyboard = buttons.length
     ? { reply_markup: { inline_keyboard: [buttons.map(b => ({ text: b.text, callback_data: b.data }))] } }
     : {};
   const { text, entities } = typeof message === 'string' ? { text: message, entities: [] } : message;
-  const send = (marks: { entities?: Entity[] }): Promise<TelegramMessage> =>
-    persist(() => call(token, 'sendMessage', { chat_id: chatId, ...plainText(text), ...marks, ...keyboard }), wait);
-  if (!entities.length) return send({});
-  return send({ entities }).catch(error => {
+  const send = (extra: { entities?: Entity[]; message_thread_id?: number }): Promise<TelegramMessage> =>
+    persist(() => call(token, 'sendMessage', { chat_id: chatId, ...plainText(text), ...extra, ...keyboard }), wait);
+  const thread = threadId !== undefined ? { message_thread_id: threadId } : {};
+  try {
+    return await send({ ...thread, ...(entities.length ? { entities } : {}) });
+  } catch (error) {
     if ((error as TelegramError).code !== 400) throw error;
-    return send({});
-  });
+    if (threadId !== undefined && /thread/i.test((error as Error).message))
+      return sendMessage(token, chatId, message, buttons, wait);
+    if (!entities.length) throw error;
+    return send(thread);
+  }
 }
 
 /** Sends a picture with a plain caption, 1024 characters at most. */
@@ -171,12 +178,21 @@ export async function sendPhoto(
   photo: Blob,
   caption: string,
   wait = sleep,
+  threadId?: number,
 ): Promise<void> {
-  const form = new FormData();
-  form.set('chat_id', String(chatId));
-  form.set('caption', caption);
-  form.set('photo', photo, 'screenshot.jpg');
-  await persist(() => call(token, 'sendPhoto', form, { timeoutMs: 60_000 }), wait);
+  const send = (inThread?: number) => {
+    const form = new FormData();
+    form.set('chat_id', String(chatId));
+    if (inThread !== undefined) form.set('message_thread_id', String(inThread));
+    form.set('caption', caption);
+    form.set('photo', photo, 'screenshot.jpg');
+    return persist(() => call(token, 'sendPhoto', form, { timeoutMs: 60_000 }), wait);
+  };
+  await send(threadId).catch(error => {
+    if (threadId === undefined || (error as TelegramError).code !== 400 || !/thread/i.test((error as Error).message))
+      throw error;
+    return send();
+  });
 }
 
 /** Gives the bot a profile photo, which must be a JPEG. */

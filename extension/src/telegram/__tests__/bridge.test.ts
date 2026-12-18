@@ -3,9 +3,12 @@ import type { PanelConnection } from '@src/extension/run-manager';
 import type { Capture } from '@src/extension/capture';
 import { Journal } from '@src/extension/journal';
 import type { OpenPrompt, PanelCommand, PanelEventBody, ToolRow } from '@src/ui/protocol';
-import type { Conversation, QueuedMessage, RunStatus } from '@src/store/types';
+import type { ProviderConfig } from '@src/store/settings';
+import type { Conversation, LivePair, QueuedMessage, RunStatus } from '@src/store/types';
+import type { Keyboard } from '../bot-api';
 import { Bridge, containsCardNumber, readUpdate } from '../bridge';
 import type { Formatted } from '../markdown';
+import { modelKey } from '../model';
 import type { TelegramState } from '../store';
 import { OWNER, message, press, stateWith } from './fakes';
 
@@ -80,10 +83,15 @@ describe('who is heard', () => {
 });
 
 /** A RunManager in miniature: it keeps the order of events the real one has. */
-function setup(initial: Partial<TelegramState> = {}) {
+function setup(initial: Partial<TelegramState> = {}, configuredProviders: ProviderConfig[] = []) {
   let state = stateWith(initial);
+  const providers = configuredProviders;
+  let defaultModel: LivePair['model'] | null = null;
+  let defaultReasoning: LivePair['reasoning'] = 'medium';
+  const live = new Map<string, LivePair>();
   const said: string[] = [];
   const sent: Array<{ text: string; threadId?: number }> = [];
+  const keyboards: Array<Keyboard | undefined> = [];
   const commands: PanelCommand[] = [];
   const journal = new Journal();
   const running = new Set<string>();
@@ -117,6 +125,7 @@ function setup(initial: Partial<TelegramState> = {}) {
         status: status.get(id) ?? 'idle',
         queue: [],
         prompts: prompts.filter(p => p.conversationId === id),
+        ...(live.has(id) ? { live: live.get(id) } : {}),
       }) as unknown as PanelEventBody,
     handle: async (connection: PanelConnection, command: PanelCommand) => {
       commands.push(command);
@@ -149,12 +158,17 @@ function setup(initial: Partial<TelegramState> = {}) {
           connection.tabId = command.tabId;
           follow(id);
         }
+        if (command.model) live.set(id, { model: command.model, reasoning: command.reasoning });
         if (running.has(id)) emit(id, { type: 'queue', items: [{ id: 'q', text: command.text }] as never });
         else {
           running.add(id);
           emit(id, { type: 'message_end', entry: { kind: 'user', id: 'u', text: command.text, at: '' } });
           emit(id, { type: 'run_status', status: 'running' });
         }
+      } else if (command.type === 'set-model') {
+        live.set(command.conversationId, { model: command.model, reasoning: command.reasoning });
+        defaultModel = command.model;
+        defaultReasoning = command.reasoning;
       } else if (command.type === 'answer') {
         const answer = command.answer as string | { outcome: string };
         close(command.promptId, typeof answer === 'string' ? answer : answer.outcome);
@@ -182,10 +196,11 @@ function setup(initial: Partial<TelegramState> = {}) {
     running.delete(id);
   };
   const hooks = {
-    say: async (text: string | Formatted, _buttons?: unknown, threadId?: number) => {
+    say: async (text: string | Formatted, buttons?: Keyboard, threadId?: number) => {
       const plain = typeof text === 'string' ? text : text.text;
       said.push(plain);
       sent.push({ text: plain, threadId });
+      keyboards.push(buttons);
       return delivered ? ++messageId : null;
     },
     edit: async (id: number, text: string) => void edits.push([id, text]),
@@ -199,12 +214,18 @@ function setup(initial: Partial<TelegramState> = {}) {
     answerPress: async (_: string, note?: string) => void pressed.push(note),
     update: async (change: (s: TelegramState) => TelegramState) => void (state = change(state)),
     openTab: vi.fn(async () => 9),
+    models: async () => ({ providers, settings: { defaultModel, reasoning: defaultReasoning } }),
+    setDefaultModel: async (pair: LivePair) => {
+      defaultModel = pair.model;
+      defaultReasoning = pair.reasoning;
+    },
   };
   const bridge = new Bridge(manager as never, hooks);
   return {
     bridge,
     said,
     sent,
+    keyboards,
     commands,
     conversations,
     running,
@@ -797,6 +818,55 @@ describe('threads', () => {
 
     await s.bridge.close(s.state());
     expect(s.running.size).toBe(0);
+  });
+});
+
+describe('/model', () => {
+  const PROVIDERS: ProviderConfig[] = [
+    {
+      id: 'p1',
+      kind: 'anthropic',
+      name: 'Anthropic',
+      models: [{ name: 'claude-sonnet-4-5' }, { name: 'claude-haiku-4-5', tested: { reasons: false, at: '' } }],
+    },
+    {
+      id: 'p2',
+      kind: 'gemini',
+      name: 'Google',
+      models: [{ name: 'gemini-2.5-pro' }],
+    },
+  ];
+
+  it('switches the model and reasoning effort by buttons and by query, per thread', async () => {
+    const s = setup({}, PROVIDERS);
+    await s.tell('/model', undefined, 10);
+    await s.settle();
+    expect(s.sent.at(-1)?.text).toContain('Model: Anthropic · claude-sonnet-4-5');
+    expect(s.sent.at(-1)?.text).toContain('Reasoning effort: Medium');
+
+    const geminiKey = modelKey({ providerId: 'p2', model: 'gemini-2.5-pro' });
+    const cardId = s.lastId();
+    await s.press(`model:${geminiKey}`, cardId, 10);
+    await s.press('effort:high', cardId, 10);
+    expect(s.edits.at(-1)?.[1]).toContain('Model: Google · gemini-2.5-pro');
+    expect(s.edits.at(-1)?.[1]).toContain('Reasoning effort: High');
+
+    // Starts the thread's first conversation on the chosen model and effort.
+    await s.tell('check weather', undefined, 10);
+    expect(s.commands.at(-1)).toMatchObject({
+      type: 'send',
+      model: { providerId: 'p2', model: 'gemini-2.5-pro' },
+      reasoning: 'high',
+    });
+
+    // Switching on an existing conversation sends `set-model` to the RunManager.
+    await s.tell('/model sonnet low', undefined, 10);
+    expect(s.commands.at(-1)).toEqual({
+      type: 'set-model',
+      conversationId: 'c1',
+      model: { providerId: 'p1', model: 'claude-sonnet-4-5' },
+      reasoning: 'low',
+    });
   });
 });
 

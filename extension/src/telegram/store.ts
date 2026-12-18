@@ -1,6 +1,7 @@
 // What the Telegram remote control keeps: one object under `na.telegram` in chrome.storage.local. Only the worker writes
 // it; the settings page reads it and asks the worker for changes. Like the model keys, the token is stored unencrypted.
 import { createStorage } from '@src/store/storage';
+import type { LivePair } from '@src/store/types';
 import type { QrView } from './pairing';
 
 export const TELEGRAM_KEY = 'na.telegram';
@@ -15,6 +16,8 @@ export interface ThreadState {
   task: RemoteTask | null;
   /** The message that still says a run is going on. Absent in a state stored before there was one. */
   progress?: number | null;
+  /** The model chosen with `/model` before this thread has a conversation of its own. */
+  pair?: LivePair | null;
 }
 
 export interface TelegramState extends ThreadState {
@@ -87,12 +90,18 @@ export function newPairing(now = Date.now()): NonNullable<TelegramState['pairing
 export const isPairing = (state: TelegramState, now = Date.now()): boolean =>
   !state.owner && !!state.pairing && state.pairing.expiresAt > now;
 
-const EMPTY_THREAD: ThreadState = { conversationId: null, task: null, progress: null };
+const EMPTY_THREAD: ThreadState = { conversationId: null, task: null, progress: null, pair: null };
 
 /** The conversation and task of one Telegram thread, or of the chat outside threads when `threadId` is omitted. */
 export function threadOf(state: TelegramState, threadId?: number): ThreadState {
-  if (threadId === undefined)
-    return { conversationId: state.conversationId, task: state.task, progress: state.progress ?? null };
+  if (threadId === undefined) {
+    return {
+      conversationId: state.conversationId,
+      task: state.task,
+      progress: state.progress ?? null,
+      pair: state.pair ?? null,
+    };
+  }
   return state.threads?.[String(threadId)] ?? EMPTY_THREAD;
 }
 
@@ -106,7 +115,7 @@ export function withThread(
   if (threadId === undefined) return { ...state, ...next };
   const key = String(threadId);
   const threads = { ...state.threads };
-  if (!next.conversationId && !next.task && !next.progress) delete threads[key];
+  if (!next.conversationId && !next.task && !next.progress && !next.pair) delete threads[key];
   else threads[key] = next;
   const rest = { ...state };
   if (Object.keys(threads).length) rest.threads = threads;

@@ -39,6 +39,9 @@ export interface Button {
   data: string;
 }
 
+/** One row of buttons, or several rows stacked under a message. */
+export type Keyboard = Button[] | Button[][];
+
 export class TelegramError extends Error {
   constructor(
     /** Telegram's error code; 0 when there was no answer from it. */
@@ -141,21 +144,26 @@ async function persist<T>(send: () => Promise<T>, wait: typeof sleep): Promise<T
  */
 const plainText = (text: string) => ({ text, link_preview_options: { is_disabled: true } });
 
+function markup(buttons: Keyboard) {
+  const rows = !buttons.length ? [] : Array.isArray(buttons[0]) ? (buttons as Button[][]) : [buttons as Button[]];
+  return rows.length
+    ? { reply_markup: { inline_keyboard: rows.map(row => row.map(b => ({ text: b.text, callback_data: b.data }))) } }
+    : {};
+}
+
 /**
- * Sends one message, with a row of buttons under it if given. One whose formatting Telegram refuses is sent without it,
- * and one whose thread was deleted goes to the main chat: the owner waits for what it says.
+ * Sends one message, with buttons under it if given. One whose formatting Telegram refuses is sent without it, and one
+ * whose thread was deleted goes to the main chat: the owner waits for what it says.
  */
 export async function sendMessage(
   token: string,
   chatId: number,
   message: string | Formatted,
-  buttons: Button[] = [],
+  buttons: Keyboard = [],
   wait = sleep,
   threadId?: number,
 ): Promise<TelegramMessage> {
-  const keyboard = buttons.length
-    ? { reply_markup: { inline_keyboard: [buttons.map(b => ({ text: b.text, callback_data: b.data }))] } }
-    : {};
+  const keyboard = markup(buttons);
   const { text, entities } = typeof message === 'string' ? { text: message, entities: [] } : message;
   const send = (extra: { entities?: Entity[]; message_thread_id?: number }): Promise<TelegramMessage> =>
     persist(() => call(token, 'sendMessage', { chat_id: chatId, ...plainText(text), ...extra, ...keyboard }), wait);
@@ -203,16 +211,23 @@ export async function setBotPhoto(token: string, photo: Blob, wait = sleep): Pro
   await persist(() => call(token, 'setMyProfilePhoto', form, { timeoutMs: 60_000 }), wait);
 }
 
-/** Replaces a message's text; its buttons go. */
+/** Replaces a message's text, and replaces or clears its buttons. */
 export async function editMessage(
   token: string,
   chatId: number,
   messageId: number,
   text: string,
   wait = sleep,
+  buttons: Keyboard = [],
 ): Promise<void> {
   await persist(
-    () => call(token, 'editMessageText', { chat_id: chatId, message_id: messageId, ...plainText(text) }),
+    () =>
+      call(token, 'editMessageText', {
+        chat_id: chatId,
+        message_id: messageId,
+        ...plainText(text),
+        ...markup(buttons),
+      }),
     wait,
   );
 }

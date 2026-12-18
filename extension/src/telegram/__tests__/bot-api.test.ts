@@ -120,17 +120,27 @@ describe('the Bot API client', () => {
     expect(fetch).toHaveBeenCalledTimes(3);
   });
 
-  it('puts buttons under a message, and takes them away with an edit', async () => {
+  it('puts buttons under a message, and replaces or takes them away with an edit', async () => {
     const fetch = vi.fn(async () => answer({ ok: true, result: { message_id: 5 } }));
     vi.stubGlobal('fetch', fetch);
     expect((await sendMessage(TOKEN, 42, 'Send?', [{ text: 'Allow', data: 'allow:p' }])).message_id).toBe(5);
     await editMessage(TOKEN, 42, 5, 'Allowed');
+    await editMessage(TOKEN, 42, 5, 'Pick', undefined, [
+      [{ text: 'M1', data: 'model:00000001' }],
+      [{ text: 'High', data: 'effort:high' }],
+    ]);
     const bodies = (fetch.mock.calls as unknown as [string, RequestInit][]).map(([, i]) =>
       JSON.parse(i.body as string),
     );
     expect(bodies[0].reply_markup).toEqual({ inline_keyboard: [[{ text: 'Allow', callback_data: 'allow:p' }]] });
     expect(bodies[1]).toMatchObject({ chat_id: 42, message_id: 5, text: 'Allowed' });
     expect(bodies[1]).not.toHaveProperty('reply_markup');
+    expect(bodies[2].reply_markup).toEqual({
+      inline_keyboard: [
+        [{ text: 'M1', callback_data: 'model:00000001' }],
+        [{ text: 'High', callback_data: 'effort:high' }],
+      ],
+    });
   });
 
   it('sends messages and pictures into a thread, and falls back when the thread is gone', async () => {

@@ -3,11 +3,14 @@
 // dropped without an answer.
 import { t } from '@src/ui/i18n';
 import type { PanelConnection, RunManager } from '@src/extension/run-manager';
+import type { ProviderConfig, Settings } from '@src/store/settings';
 import type { DisplayEntry, PanelEvent, PanelEventBody } from '@src/ui/protocol';
-import type { RunStatus } from '@src/store/types';
-import type { Button, TelegramUpdate } from './bot-api';
+import type { LivePair, RunStatus } from '@src/store/types';
+import type { Button, Keyboard, TelegramUpdate } from './bot-api';
 import { fromMarkdown } from './markdown';
 import type { Formatted } from './markdown';
+import { applyModelPress, currentPair, modelCard, readModelPress, resolveModelCommand } from './model';
+import type { ModelPress } from './model';
 import { Progress } from './progress';
 import {
   answerFor,
@@ -31,7 +34,7 @@ import type { RemoteTask, TelegramState, ThreadState } from './store';
 export type Incoming =
   | { kind: 'drop' }
   | { kind: 'pair'; owner: NonNullable<TelegramState['owner']>; threadId?: number }
-  | { kind: 'command'; name: string; threadId?: number }
+  | { kind: 'command'; name: string; args?: string; threadId?: number }
   | { kind: 'task'; text: string; messageId: number; threadId?: number }
   | {
       kind: 'press';
@@ -42,6 +45,7 @@ export type Incoming =
       text: string;
       threadId?: number;
     }
+  | { kind: 'model-press'; pressId: string; press: ModelPress; messageId: number; threadId?: number }
   | { kind: 'unsupported'; threadId?: number };
 
 /**
@@ -89,22 +93,27 @@ export function readUpdate(update: TelegramUpdate, state: TelegramState, now = D
   const thread = message.message_thread_id !== undefined ? { threadId: message.message_thread_id } : {};
   if (press) {
     const button = readButton(press.data);
-    return button
-      ? { kind: 'press', pressId: press.id, ...button, messageId: message.message_id, text, ...thread }
+    if (button) return { kind: 'press', pressId: press.id, ...button, messageId: message.message_id, text, ...thread };
+    const model = readModelPress(press.data);
+    return model
+      ? { kind: 'model-press', pressId: press.id, press: model, messageId: message.message_id, ...thread }
       : { kind: 'drop' };
   }
   if (!text) return CONTENT.some(key => key in message) ? { kind: 'unsupported', ...thread } : { kind: 'drop' };
-  const command = /^\/([a-z_]+)(?:@\w+)?(?:\s|$)/i.exec(text);
-  return command
-    ? { kind: 'command', name: command[1].toLowerCase(), ...thread }
-    : { kind: 'task', text, messageId: message.message_id, ...thread };
+  const command = /^\/([a-z_]+)(?:@\w+)?(?:\s+([\s\S]*))?$/i.exec(text);
+  if (command) {
+    const name = command[1].toLowerCase();
+    const args = name === 'model' ? command[2]?.trim() : undefined;
+    return { kind: 'command', name, ...(args ? { args } : {}), ...thread };
+  }
+  return { kind: 'task', text, messageId: message.message_id, ...thread };
 }
 
 export interface BridgeHooks {
   /** Sends the owner a message, with buttons under it. Its ID, or null when it could not be delivered. */
-  say(text: string | Formatted, buttons?: Button[], threadId?: number): Promise<number | null>;
-  /** Replaces a sent message and takes its buttons away. */
-  edit(messageId: number, text: string): Promise<void>;
+  say(text: string | Formatted, buttons?: Keyboard, threadId?: number): Promise<number | null>;
+  /** Replaces a sent message, and replaces or removes its buttons. */
+  edit(messageId: number, text: string, buttons?: Keyboard): Promise<void>;
   /** Sends the owner a picture. Whether it was delivered. */
   photo(image: Blob, caption: string, threadId?: number): Promise<boolean>;
   /** Tells Telegram that a pressed button was handled, with a short note. */
@@ -112,6 +121,10 @@ export interface BridgeHooks {
   update(change: (state: TelegramState) => TelegramState): Promise<void>;
   /** Opens an empty tab in the background for a conversation that has none. */
   openTab(): Promise<number>;
+  /** Reads the configured providers and default model settings for `/model`. */
+  models?(): Promise<{ providers: ProviderConfig[]; settings: Pick<Settings, 'defaultModel' | 'reasoning'> }>;
+  /** Updates the default model and effort when `/model` is used before a conversation exists. */
+  setDefaultModel?(pair: LivePair): Promise<void>;
 }
 
 /** Whether a text holds a card number (13 to 19 digits that pass the check sum), as the side panel checks it. */
@@ -206,7 +219,7 @@ class Lane {
       await this.manager.handle(this.#connection, { type: 'stop', conversationId: state.conversationId });
   }
 
-  async command(name: string, state: ThreadState): Promise<void> {
+  async command(name: string, state: ThreadState, args?: string): Promise<void> {
     const conversationId = state.conversationId;
     const running = !!conversationId && this.manager.isRunning(conversationId);
     if (name === 'stop') {
@@ -222,13 +235,15 @@ class Lane {
       // The old conversation can no longer be reached from this thread, so it does not go on alone.
       this.#leave();
       if (running) await this.manager.handle(this.#connection, { type: 'stop', conversationId });
-      await this.#update(s => ({ ...s, conversationId: null, task: null }));
+      await this.#update(s => ({ ...s, conversationId: null, task: null, pair: null }));
       this.#say(t('telegram.newChat'));
     } else if (name === 'shot') {
       // What was started at the computer stays there.
       if (running && !this.#task) this.#say(t('telegram.status.computer'));
       // Not waited for: the page can be busy until the owner presses a button, and that press comes after this.
       else void this.#shoot(conversationId);
+    } else if (name === 'model') {
+      await this.#model(state, args);
     } else if (name === 'status') {
       if (this.#task && this.#progress) {
         const queued = this.#queued ? `\n\n${t('telegram.status.queued', { count: this.#queued })}` : '';
@@ -240,6 +255,62 @@ class Lane {
     } else {
       this.#say(t('telegram.help'));
     }
+  }
+
+  async #model(state: ThreadState, args?: string): Promise<void> {
+    const { providers, settings } = (await this.hooks.models?.()) ?? {
+      providers: [],
+      settings: { defaultModel: null, reasoning: 'medium' as const },
+    };
+    const snapshot = state.conversationId ? await this.#snapshot(state.conversationId) : null;
+    const conversationId = snapshot?.conversation?.id ?? null;
+    const running = !!conversationId && this.manager.isRunning(conversationId);
+    const live = snapshot?.live ?? (!conversationId ? state.pair : undefined);
+    const { changed, card } = resolveModelCommand(providers, settings, live, args, running);
+    if (changed) await this.#applyPair(conversationId, changed.pair);
+    const text = changed ? `${t('telegram.model.switched', { model: changed.label })}\n\n${card.text}` : card.text;
+    void this.#deliver(text, card.buttons);
+  }
+
+  async modelPress(press: Extract<Incoming, { kind: 'model-press' }>, state: ThreadState): Promise<void> {
+    const { providers, settings } = (await this.hooks.models?.()) ?? {
+      providers: [],
+      settings: { defaultModel: null, reasoning: 'medium' as const },
+    };
+    const snapshot = state.conversationId ? await this.#snapshot(state.conversationId) : null;
+    const conversationId = snapshot?.conversation?.id ?? null;
+    const running = !!conversationId && this.manager.isRunning(conversationId);
+    const live = snapshot?.live ?? (!conversationId ? state.pair : undefined);
+    const before = currentPair(providers, settings, live);
+    const applied = applyModelPress(providers, settings, live, press.press);
+    if (!applied) {
+      await this.hooks.answerPress(press.pressId, t('telegram.card.gone'));
+      return;
+    }
+    const unchanged =
+      before?.model.providerId === applied.pair.model.providerId &&
+      before.model.model === applied.pair.model.model &&
+      before.reasoning === applied.pair.reasoning;
+    await this.#applyPair(conversationId, applied.pair);
+    if (!unchanged) {
+      const card = modelCard(providers, settings, applied.pair, running);
+      await this.hooks.edit(press.messageId, card.text, card.buttons);
+    }
+    await this.hooks.answerPress(press.pressId, t('telegram.model.switched', { model: applied.label }));
+  }
+
+  async #applyPair(conversationId: string | null, pair: LivePair): Promise<void> {
+    if (conversationId) {
+      await this.manager.handle(this.#connection, {
+        type: 'set-model',
+        conversationId,
+        model: pair.model,
+        reasoning: pair.reasoning,
+      });
+      return;
+    }
+    await this.#update(s => ({ ...s, pair }));
+    await this.hooks.setDefaultModel?.(pair);
   }
 
   /** Sends a picture of the conversation's page. Only `/shot` asks for one. */
@@ -317,6 +388,7 @@ class Lane {
     const progress = this.#progress;
     this.#refused = false;
     await this.#update(s => ({ ...s, task }));
+    const draft = !conversationId ? state.pair : null;
     this.#sending = true;
     try {
       await this.manager.handle(this.#connection, {
@@ -328,9 +400,9 @@ class Lane {
         context: [],
         // Always Ask. Telegram has no way to change it.
         mode: 'ask',
-        // The conversation's own model, or the default one.
-        model: null,
-        reasoning: 'medium',
+        // The thread's chosen draft model, else the conversation's own model or the default one.
+        model: draft?.model ?? null,
+        reasoning: draft?.reasoning ?? 'medium',
       });
     } catch (error) {
       await this.#finish();
@@ -343,6 +415,7 @@ class Lane {
     await this.#update(s => ({
       ...s,
       conversationId: now,
+      pair: null,
       task: s.task?.id === task.id ? { ...task, conversationId: now } : s.task,
     }));
     // It may have ended already, with no model to run on for example.
@@ -496,7 +569,7 @@ class Lane {
     return this.hooks.update(s => withThread(s, this.threadId, change));
   }
 
-  #deliver(text: string | Formatted, buttons?: Button[]): Promise<number | null> {
+  #deliver(text: string | Formatted, buttons?: Keyboard): Promise<number | null> {
     return this.hooks.say(text, buttons, this.threadId);
   }
 
@@ -531,9 +604,11 @@ export class Bridge {
         void this.hooks.say(t('telegram.textOnly'), undefined, incoming.threadId);
         return;
       case 'command':
-        return this.#lane(incoming.threadId).command(incoming.name, threadOf(state, incoming.threadId));
+        return this.#lane(incoming.threadId).command(incoming.name, threadOf(state, incoming.threadId), incoming.args);
       case 'task':
         return this.#lane(incoming.threadId).run(incoming.text, incoming.messageId, threadOf(state, incoming.threadId));
+      case 'model-press':
+        return this.#lane(incoming.threadId).modelPress(incoming, threadOf(state, incoming.threadId));
       case 'press': {
         const owner = [...this.#lanes.values()].find(lane => lane.hasCard(incoming.promptId));
         const lane = owner ?? this.#lane(incoming.threadId);

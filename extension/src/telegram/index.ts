@@ -1,6 +1,6 @@
 // The Telegram remote control, as the worker starts it. Listeners are registered synchronously; everything else waits
 // for the stored state.
-import { settingsStorage } from '@src/store/settings';
+import { providersStorage, settingsStorage } from '@src/store/settings';
 import type { RunManager } from '@src/extension/run-manager';
 import { setLanguage, t } from '@src/ui/i18n';
 import {
@@ -14,7 +14,7 @@ import {
   sendPhoto,
   setBotPhoto,
 } from './bot-api';
-import type { Button } from './bot-api';
+import type { Keyboard } from './bot-api';
 import { Bridge } from './bridge';
 import { claimed, dropQr, pollQr, startQr } from './pairing';
 import { ALARM, Poller } from './poller';
@@ -42,7 +42,7 @@ function deliver<T>(send: (token: string, owner: number) => Promise<T>): Promise
 }
 
 /** Sends a text, in parts when it is long; the buttons go under the last one. */
-const say = (text: string | Formatted, buttons?: Button[], threadId?: number): Promise<number | null> =>
+const say = (text: string | Formatted, buttons?: Keyboard, threadId?: number): Promise<number | null> =>
   deliver(async (token, owner) => {
     const parts = splitMessage(text);
     let messageId = 0;
@@ -79,8 +79,15 @@ export function startTelegram(manager: RunManager): void {
   const bridge = new Bridge(manager, {
     say,
     openTab,
-    edit: async (messageId, text) => {
-      await deliver((token, owner) => editMessage(token, owner, messageId, text));
+    edit: async (messageId, text, buttons) => {
+      await deliver((token, owner) => editMessage(token, owner, messageId, text, undefined, buttons));
+    },
+    models: async () => {
+      const [providers, settings] = await Promise.all([providersStorage.get(), settingsStorage.get()]);
+      return { providers, settings };
+    },
+    setDefaultModel: async pair => {
+      await settingsStorage.set(s => ({ ...s, defaultModel: pair.model, reasoning: pair.reasoning }));
     },
     photo: async (image, caption, threadId) =>
       (await deliver(async (token, owner) => {

@@ -121,15 +121,20 @@ describe('a card', () => {
     canRemember: true,
   };
 
-  it('for a write says all that the side panel says, with Allow and Deny only', () => {
+  it('for a write says all that the side panel says, with Allow on this site only when allowed', () => {
     const { text, buttons } = cardMessage(prompt('write-card', write));
     for (const part of ['click button "Send"', 'mail.com', 'other.com', 'Send the reply', 'it submits a form'])
       expect(text).toContain(part);
     expect(buttons).toEqual([
       { text: 'Allow', data: `allow:${ID}` },
+      { text: 'Allow on this site', data: `always:${ID}` },
       { text: 'Deny', data: `deny:${ID}` },
     ]);
     for (const b of buttons) expect(new TextEncoder().encode(b.data).length).toBeLessThanOrEqual(64);
+
+    const alwaysAsks = cardMessage(prompt('write-card', { ...write, canRemember: false }));
+    expect(alwaysAsks.buttons.map(b => b.text)).toEqual(['Allow', 'Deny']);
+    expect(alwaysAsks.text).toContain('always ask');
   });
 
   it('cannot be faked by page text, or pushed out of one message', () => {
@@ -152,17 +157,21 @@ describe('a card', () => {
     ];
     for (const step of steps) {
       expect(cardMessage(step)).toMatchObject({ text: expect.stringContaining('at the computer'), buttons: [] });
-      for (const action of ['allow', 'deny', 'skip'] as const) expect(answerFor(action, step)).toBeUndefined();
+      for (const action of ['allow', 'always', 'deny', 'skip'] as const)
+        expect(answerFor(action, step)).toBeUndefined();
     }
   });
 
   it('takes only the answers it offers', () => {
     expect(answerFor('allow', prompt('write-card', write))).toBe('approve');
+    expect(answerFor('always', prompt('write-card', write))).toBe('approve-remember');
+    expect(answerFor('always', prompt('write-card', { ...write, canRemember: false }))).toBeUndefined();
     expect(answerFor('deny', prompt('write-card', write))).toBe('decline');
     expect(answerFor('skip', prompt('write-card', write))).toBeUndefined();
     expect(answerFor('skip', prompt('ask-input'))).toEqual({ outcome: 'cancel' });
     expect(answerFor('allow', prompt('ask-input'))).toBeUndefined();
     expect(readButton(`allow:${ID}`)).toEqual({ action: 'allow', promptId: ID });
+    expect(readButton(`always:${ID}`)).toEqual({ action: 'always', promptId: ID });
     for (const data of [undefined, '', 'allow', 'approve-remember:x', 'toString:x', 'allow:a b'])
       expect(readButton(data)).toBeNull();
   });

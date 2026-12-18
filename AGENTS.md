@@ -92,7 +92,7 @@ The virtual connection is not in `RunManager.connections`: those are the open pa
 Remote control hands every site the user is logged in to over to a chat window. These rules are not open for change without the maintainer's explicit approval.
 
 1. **Owner only.** Handle updates only from the paired owner's user ID, in a private chat. Drop everything else without a reply. Check `callback_query` senders the same way, and that the prompt is still open.
-2. **Remote conversations run in `ask` mode.** Telegram offers no way to switch to `auto` or to allow a site permanently.
+2. **Remote conversations run in `ask` mode.** Telegram offers no way to switch to `auto`; "Allow on this site" is offered only on write cards that allow remembering the site.
 3. **Payments, access grants, passwords and other secrets stay at the computer.** For `handover` and `ask-takeover` prompts, Telegram only says to go to the computer. Never add a remote button for them.
 4. **No bypasses.** Site rules, blocked sites and page-content boundaries apply to remote tasks as they do to local ones.
 5. **Tokens never leak.** Bot tokens appear in Bot API URLs, so strip them from every error and log. Never commit a token, and keep the Worker's secrets in `wrangler secret`.

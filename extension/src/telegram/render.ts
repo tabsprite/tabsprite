@@ -224,9 +224,10 @@ const WRITE_TITLES: Record<string, MessageKey> = {
 const isWrite = (prompt: OpenPrompt): boolean =>
   prompt.kind === 'write-card' && Object.hasOwn(WRITE_TITLES, String(prompt.data.category));
 
-/** The answers the buttons stand for. There is none that allows a site for good. */
+/** The answers the buttons stand for. "Allow on this site" is offered only when the card allows remembering the site. */
 const ANSWERS = {
   allow: { fits: isWrite, answer: 'approve' },
+  always: { fits: (prompt: OpenPrompt) => isWrite(prompt) && !!prompt.data.canRemember, answer: 'approve-remember' },
   deny: { fits: isWrite, answer: 'decline' },
   skip: { fits: (prompt: OpenPrompt) => prompt.kind === 'ask-input', answer: { outcome: 'cancel' } },
 } as const;
@@ -254,7 +255,9 @@ export interface CardMessage {
  */
 export function cardMessage(prompt: OpenPrompt): CardMessage {
   const d = prompt.data;
-  const site = plain(d.site) || t('card.noSite');
+  const rawSite = plain(d.site);
+  const site = rawSite || t('card.noSite');
+  const canRemember = !!d.canRemember;
   const button = (action: Action, key: MessageKey): Button => ({ text: t(key), data: `${action}:${prompt.id}` });
   if (isWrite(prompt)) {
     const lines = [
@@ -266,10 +269,15 @@ export function cardMessage(prompt: OpenPrompt): CardMessage {
       d.destinationHost && t('card.destinationHost', { host: plain(d.destinationHost) }),
       d.intent && t('card.agentPurpose', { purpose: plain(d.intent) }),
       t('card.reason', { reason: plain(d.reason) }),
+      !canRemember && rawSite && t('card.siteAsks'),
     ];
     return {
       text: lines.filter(line => typeof line === 'string').join('\n'),
-      buttons: [button('allow', 'card.allowOnce'), button('deny', 'card.decline')],
+      buttons: [
+        button('allow', 'card.allowOnce'),
+        ...(canRemember ? [button('always', 'card.alwaysAllow')] : []),
+        button('deny', 'card.decline'),
+      ],
     };
   }
   if (prompt.kind === 'ask-input') {

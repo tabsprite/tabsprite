@@ -360,10 +360,18 @@ describe('a task', () => {
 });
 
 describe('a write', () => {
-  const WRITE = { category: 'submit', action: 'click', target: 'button "Send"', site: 'a.com', reason: 'r' };
+  const WRITE = {
+    category: 'submit',
+    action: 'click',
+    target: 'button "Send"',
+    site: 'a.com',
+    reason: 'r',
+    canRemember: true,
+  };
 
   it.each([
     ['allow', 'approve', 'Allowed'],
+    ['always', 'approve-remember', 'Allowed'],
     ['deny', 'decline', 'Denied'],
   ])('is decided with the %s button', async (action, answer, outcome) => {
     const s = setup();

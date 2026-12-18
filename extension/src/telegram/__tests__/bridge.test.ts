@@ -25,7 +25,14 @@ describe('who is heard', () => {
       name: 'stop',
       threadId: 81,
     });
-    expect(readUpdate(message(undefined, { thread: 81 }), paired)).toEqual({ kind: 'unsupported', threadId: 81 });
+    expect(readUpdate(message(undefined, { thread: 81 }), paired)).toEqual({ kind: 'drop' });
+    const photo = message(undefined, { thread: 81 });
+    Object.assign(photo.message!, { photo: [] });
+    expect(readUpdate(photo, paired)).toEqual({ kind: 'unsupported', threadId: 81 });
+    // Opening a new thread sends a service message first; it gets no answer.
+    const opened = message(undefined, { thread: 81 });
+    Object.assign(opened.message!, { forum_topic_created: { name: 'Flights', icon_color: 0 } });
+    expect(readUpdate(opened, paired)).toEqual({ kind: 'drop' });
   });
 
   it('drops everyone else, groups, and other kinds of updates', () => {

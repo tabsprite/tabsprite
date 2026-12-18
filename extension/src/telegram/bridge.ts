@@ -41,6 +41,29 @@ export type Incoming =
     }
   | { kind: 'unsupported'; threadId?: number };
 
+/**
+ * What a user can send besides text. Anything else without text is a service message, such as the `forum_topic_created`
+ * that comes when the owner opens a new thread, and gets no answer.
+ */
+const CONTENT = [
+  'photo',
+  'video',
+  'video_note',
+  'animation',
+  'audio',
+  'voice',
+  'document',
+  'sticker',
+  'contact',
+  'location',
+  'venue',
+  'poll',
+  'dice',
+  'story',
+  'paid_media',
+  'checklist',
+];
+
 /** What an update is: the owner check comes first, and nothing else about a stranger's message is looked at. */
 export function readUpdate(update: TelegramUpdate, state: TelegramState, now = Date.now()): Incoming {
   const press = update.callback_query;
@@ -67,7 +90,7 @@ export function readUpdate(update: TelegramUpdate, state: TelegramState, now = D
       ? { kind: 'press', pressId: press.id, ...button, messageId: message.message_id, text, ...thread }
       : { kind: 'drop' };
   }
-  if (!text) return { kind: 'unsupported', ...thread };
+  if (!text) return CONTENT.some(key => key in message) ? { kind: 'unsupported', ...thread } : { kind: 'drop' };
   const command = /^\/([a-z_]+)(?:@\w+)?(?:\s|$)/i.exec(text);
   return command
     ? { kind: 'command', name: command[1].toLowerCase(), ...thread }

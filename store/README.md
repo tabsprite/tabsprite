@@ -31,7 +31,7 @@ WHAT IT DOES
 • Saves the tasks you repeat as shortcuts
 
 FROM YOUR PHONE
-Connect your own Telegram bot by scanning a QR code. Send a task, watch its progress, answer the agent's questions, and get the result in the chat. Send /shot to see the page. Only your Telegram account can use the bot. Chrome must be open and the computer awake.
+Connect your own Telegram bot by scanning a QR code. Send a task, watch its progress, answer the agent's questions, and get the result in the chat. Each Telegram thread keeps its own conversation. Send /model to switch models or adjust reasoning effort where supported. Send /shot to see the page. Only your Telegram account can use the bot. Chrome must be open and the computer awake.
 
 YOU STAY IN CONTROL
 • In Ask mode, the default, it asks before a change it detects, such as submitting, sending, deleting or uploading
@@ -63,7 +63,7 @@ TabSprite 是在你自己的 Chrome 里工作的 AI 智能体。在侧边栏里�
 • 把常做的任务存成快捷指令
 
 用手机发任务
-扫码即可连接你自己的 Telegram bot。发送任务、查看进度、回答它的提问，结果直接发回聊天。发送 /shot 可以看到当前网页。只有你的 Telegram 账号能使用这个 bot。Chrome 必须开着，电脑不能休眠。
+扫码即可连接你自己的 Telegram bot。发送任务、查看进度、回答它的提问，结果直接发回聊天。每个 Telegram 话题都有独立的对话记录。发送 /model 可以切换模型，或为支持的模型调整推理强度。发送 /shot 可以看到当前网页。只有你的 Telegram 账号能使用这个 bot。Chrome 必须开着，电脑不能休眠。
 
 由你掌控
 • 默认的“询问”模式下，检测到提交、发送、删除、上传等更改时，它会先问你
@@ -95,7 +95,7 @@ TabSprite 是在你自己的 Chrome 裡工作的 AI 代理程式。在側邊面�
 • 把常做的任務存成捷徑
 
 用手機傳任務
-掃碼即可連接你自己的 Telegram bot。傳送任務、查看進度、回答它的提問，結果直接傳回聊天。傳送 /shot 可以看到目前的網頁。只有你的 Telegram 帳號能使用這個 bot。Chrome 必須開著，電腦不能休眠。
+掃碼即可連接你自己的 Telegram bot。傳送任務、查看進度、回答它的提問，結果直接傳回聊天。每個 Telegram 話題都有獨立的對話紀錄。傳送 /model 可以切換模型，或為支援的模型調整推理強度。傳送 /shot 可以看到目前的網頁。只有你的 Telegram 帳號能使用這個 bot。Chrome 必須開著，電腦不能休眠。
 
 由你掌控
 • 預設的「詢問」模式下，偵測到提交、傳送、刪除、上傳等變更時，它會先問你
@@ -160,6 +160,8 @@ Tick these. The store counts data that leaves the browser, also when it goes to 
 | Personal communications | If a task is about email or messages, their text goes to the model provider. Telegram messages to the bot. |
 | Web history | The addresses and titles of a task's tabs go to the model provider. |
 | Website content | The text and pictures of the pages of a task. |
+
+When the user sends `/model`, the reply to Telegram includes configured model names, provider names when needed, and reasoning effort settings where supported. The menu excludes API keys.
 
 Don't tick: health information, financial and payment information, location, user activity. TabSprite does not set out to collect these, and hides payment-card fields from the model. A page the user gives it can still contain them, as website content.
 

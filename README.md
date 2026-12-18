@@ -70,7 +70,11 @@ The code goes through TabSprite's [pairing service](worker/README.md), which han
 
 ### Use it
 
-Send the bot a task in plain words. The answer comes back with its bold text, links and code; a link shows its site, and a table becomes a list. One message shows the last steps and is updated as the task goes on. `/status` tells what the task is doing, `/shot` sends a screenshot of its page, `/stop` stops it, `/new` starts a new conversation. Tasks run in a background tab, always in Ask mode:
+Send the bot a task in plain words. If your bot has threads enabled, each thread keeps its own conversation. The answer comes back with its bold text, links and code; a link shows its site, and a table becomes a list. One message shows the last steps and is updated as the task goes on. `/status` tells what the task is doing, `/shot` sends a screenshot of its page, `/stop` stops it, `/new` starts a new conversation.
+
+Send `/model` to choose a model you configured in Settings or adjust reasoning effort if the model supports it. If a task is running, the change takes effect on the next task. The menu shows model names, provider names when needed, and reasoning settings in Telegram.
+
+Tasks run in a background tab, always in Ask mode.
 
 - Before it submits, sends, deletes or uploads something, the bot says what and where, with **Allow**, **Allow on this site** (unless the site is set to always ask) and **Deny** buttons.
 - When the agent has a question, your next message is the answer. Don't send passwords, codes or card numbers.

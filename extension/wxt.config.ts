@@ -12,16 +12,20 @@ import { permissionLists } from './src/ui/manifest-permissions';
 const autorun = !!process.env.WXT_AUTORUN_URL;
 const productPermissions = !autorun || !!process.env.WXT_PRODUCT_PERMISSIONS;
 
-// What chrome://extensions shows for a local build, such as "0.2.2-dev.3 (5442fc6)": the last release, the commits since
-// and the current one. WXT takes the version, 0.2.2, from its start. Builds in CI, releases among them, and builds
-// without git have the version in package.json and no such name.
+// What chrome://extensions shows for a local build, such as "0.2.2-dev.3 (5442fc6, 12-16 09:32:19)": the last release,
+// the commits since, the current one and when it was built. WXT takes the version, 0.2.2, from its start. Builds in CI,
+// releases among them, and builds without git have the version in package.json and no such name.
 function devVersionName(): string | undefined {
   if (process.env.CI) return undefined;
   try {
     const args = ['describe', '--tags', '--long', '--dirty', '--match', 'v*'];
     const described = execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
     const [, version, commits, commit, dirty] = /^v(.+)-(\d+)-g([0-9a-f]+)(-dirty)?$/.exec(described) ?? [];
-    return version && `${version}-dev.${commits} (${commit}${dirty ? ', modified' : ''})`;
+    if (!version) return undefined;
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const built = `${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    return `${version}-dev.${commits} (${commit}${dirty ? ', modified' : ''}, ${built})`;
   } catch {
     return undefined;
   }

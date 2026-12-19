@@ -4,8 +4,7 @@ TabSprite is an open-source Chrome extension with an AI agent that works in your
 
 You bring your own model: a cloud provider with your API key, or a local server such as Ollama or LM Studio.
 
-> [!IMPORTANT]
-> **Early development.** The browser agent works from the side panel, and tasks work over Telegram. There is no release in the Chrome Web Store.
+[Install TabSprite from the Chrome Web Store](https://chrome.google.com/webstore/detail/ifkajnghfflmanbonidhmaihaifheggp)
 
 ## Status
 
@@ -23,16 +22,20 @@ You bring your own model: a cloud provider with your API key, or a local server 
 
 You need Chrome 125 or later on a computer.
 
-1. Open [Releases](https://github.com/tabsprite/tabsprite/releases) and download `tabsprite-<version>.zip` from the newest one. The "Source code" files there cannot be installed as they are. If no release is listed yet, [build it from source](#build-from-source).
+[Install TabSprite from the Chrome Web Store](https://chrome.google.com/webstore/detail/ifkajnghfflmanbonidhmaihaifheggp). The current store version (0.2.2) is unlisted, so use this direct link. Chrome updates store installations automatically.
+
+The welcome page helps you connect a model. Read [Stay safe](#stay-safe) before the first task.
+
+### Install manually from GitHub
+
+1. Open [Releases](https://github.com/tabsprite/tabsprite/releases) and download `tabsprite-<version>.zip` from the newest one. The "Source code" files there cannot be installed as they are.
 2. Unzip it and move the `TabSprite` folder somewhere it can stay, such as your Documents folder. Chrome runs the extension from there, so don't delete it.
 3. Open `chrome://extensions` and turn on **Developer mode**.
 4. Choose **Load unpacked** and pick the `TabSprite` folder, the one that holds `manifest.json`.
 
-The welcome page helps you connect a model. Read [Stay safe](#stay-safe) before the first task.
-
 ### Update
 
-Chrome does not update an extension installed this way.
+For a manual installation, update the unpacked extension yourself.
 
 1. Download and unzip the new version.
 2. Replace the old `TabSprite` folder with the new one, **in the same place and with the same name**. In another place Chrome treats it as a new extension, without your settings and chats.

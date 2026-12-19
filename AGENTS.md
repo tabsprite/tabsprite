@@ -124,6 +124,8 @@ Before calling a change done, run `pnpm prettier`, `pnpm lint`, `pnpm type-check
 The tag decides both the commit and the version. `.github/workflows/release.yml` checks and builds it, and puts the zip in a **draft** GitHub release; the maintainer publishes the draft.
 
 - Versions are TabSprite's own, from `0.1.0`, and say nothing about upstream's. A fix raises the last number; a feature or a larger upstream merge raises the middle one.
+- Use numeric tags (`vX.Y.Z`) for both regular releases and test builds. The workflow creates a regular draft by default, including for `0.x`.
+- For a regular release, leave **Set as a pre-release** unchecked and select **Set as the latest release** when publishing. For a test build, explicitly mark the draft as a pre-release and keep the previous regular release as Latest.
 - Don't change `version` in `extension/package.json`: the workflow sets it from the tag. A local build takes its version from the last tag, and `chrome://extensions` shows what it was made from and when, such as `0.2.2-dev.3 (5442fc6, 12-16 09:32:19)`.
 - `WHATS_NEW` in `src/ui/whats-new.ts` is keyed by version and its entries are upstream's. Before releasing a version it has an entry for, replace or remove that entry.
 - Never move or reuse a tag. If a draft is bad, delete it, fix the problem and tag the next version.
@@ -138,7 +140,8 @@ To release:
    git push origin v0.1.0
    ```
 
-3. When the workflow is done, install the zip from the draft release, edit the notes and publish.
+3. When the workflow is done, install the zip from the draft release, edit the notes, check the release flags and publish.
+4. Once the Chrome Web Store update is live, verify the install link in `README.md` and update any version or visibility notes there.
 
 ## Working rules
 

@@ -1,5 +1,3 @@
-> **Early development.** The browser agent works from the side panel and over Telegram, through a bot of your own.
-
 **Download `tabsprite-{{version}}.zip` below.** The "Source code" files cannot be installed as they are.
 
 - **Install:** unzip it, open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and pick the `TabSprite` folder. Keep that folder: Chrome runs the extension from it.

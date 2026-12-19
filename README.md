@@ -13,9 +13,11 @@
   <a href="LICENSE">Apache 2.0</a>
 </p>
 
-**“When will my order arrive?”** Ask in Chrome's side panel at your desk, or send the same question over Telegram on your way home. TabSprite can check the store in the Chrome profile where you're already signed in and send the delivery date back to you.
+TabSprite is a lightweight, open-source AI agent that runs right inside Chrome. Built on [Nanobrowser](https://github.com/nanobrowser/nanobrowser), it uses the model you choose and works on sites where you're already signed in.
 
-TabSprite is an open-source Chrome extension for browser automation, based on [Nanobrowser](https://github.com/nanobrowser/nanobrowser). You choose the AI model. To use it from your phone, leave Chrome open and your computer awake.
+**“When will my order arrive?”** Ask in Chrome's side panel at your desk, or send the same question over Telegram on your way home. TabSprite can look up your order and reply with the delivery date.
+
+To use TabSprite from your phone, leave Chrome open and your computer awake.
 
 ## See it in action
 

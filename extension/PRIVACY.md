@@ -2,7 +2,7 @@
 
 ## Introduction
 
-[TabSprite](https://github.com/tabsprite/tabsprite) is an open-source AI web automation extension for Chrome and Edge. This Privacy Policy explains how it handles your data.
+[TabSprite](https://github.com/tabsprite/tabsprite) is a lightweight, open-source AI agent that runs inside Chrome. This Privacy Policy explains how it handles your data.
 
 ## Open source
 
@@ -89,4 +89,4 @@ We may update this policy. Changes are published in the GitHub repository.
 
 Questions or concerns? Write to [support@tabsprite.com](mailto:support@tabsprite.com), or open an issue in the [GitHub repository](https://github.com/tabsprite/tabsprite/issues). Issues are public: do not put private information in them.
 
-Last updated: December 18, 2026
+Last updated: December 19, 2026

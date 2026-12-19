@@ -173,7 +173,7 @@ User activity stays unticked because the extension has no code that records the 
 
 ## Distribution
 
-Free, all regions. Start as **Unlisted**, and make it public after it has worked for a few people from the store.
+Free, all regions. Visibility is **Public**.
 
 ## Test instructions
 

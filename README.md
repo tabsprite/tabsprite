@@ -3,7 +3,7 @@
 <p align="center"><strong>Your AI browser agent, always within reach.</strong></p>
 
 <p align="center">
-  <a href="https://chromewebstore.google.com/detail/tabsprite/ifkajnghfflmanbonidhmaihaifheggp"><strong>Install from the Chrome Web Store</strong></a> ·
+  <a href="https://chrome.tabsprite.com"><strong>Install from the Chrome Web Store</strong></a> ·
   <a href="https://github.com/tabsprite/tabsprite/releases/latest">GitHub Releases</a> ·
   <a href="https://toney.pro/notes/tabsprite-remote-browser-agent.html">Engineering notes</a>
 </p>
@@ -43,12 +43,10 @@ Try a task of your own on a site you use.
 
 ## Install
 
-1. [Install TabSprite from the Chrome Web Store](https://chromewebstore.google.com/detail/tabsprite/ifkajnghfflmanbonidhmaihaifheggp) on a computer with Chrome 125 or later. Use this direct link while TabSprite is unlisted. Chrome updates store installations automatically.
+1. On a computer with Chrome 125 or later, [install TabSprite](https://chrome.tabsprite.com) or [search for TabSprite in the Chrome Web Store](https://chromewebstore.google.com/search/TabSprite). Chrome updates store installations automatically.
 2. Follow the welcome page to connect a model. Read [Stay safe](#stay-safe) before your first task.
 3. Open the side panel on a page and ask “Summarize this page in three sentences.”
 4. To send tasks from your phone, [connect Telegram](#connect-telegram). You can skip this step and use the side panel on its own.
-
-**Version note.** The store currently offers 0.2.2. Telegram threads, `/model` and the **Allow on this site** button in Telegram require 0.2.4 or later. You can [install a newer release manually](#install-manually-from-github).
 
 ### Install manually from GitHub
 
@@ -65,7 +63,7 @@ Moving the folder can make Chrome treat it as a new extension. Don't remove the 
 
 ## Connect Telegram
 
-1. Open **Settings → Telegram** in TabSprite (**Telegram control** in 0.2.2) and choose **Connect with a QR code**.
+1. Open **Settings → Telegram** in TabSprite and choose **Connect with a QR code**.
 2. Scan the code with your phone. When Telegram offers to create a bot, keep the suggested username and confirm.
 3. Back on the computer, check that the account shown is yours and choose **Yes, connect it**. If the bot doesn't write to you, open it and press **Start**.
 

@@ -80,14 +80,57 @@ The last setup uses `excludeDefaultComponents: true` and `tools: []` in the agen
 
 1. `end_turn` means neither success nor completion. A rejection and a used-up quota look
    the same. The extension decides the outcome from its own record of tool calls.
-2. Quota errors can only be recognized by their text, which can change. A turn without a
-   tool call that ends in a `⚠` message has to count as stopped, never as done.
+2. The session reports a used-up quota only as text, which can change. `agy usage --json`
+   has `remaining_fraction` and `reset_time` per model group and costs no quota: read it
+   before a run, and after a turn that ends in a `⚠` message. Count such a turn as stopped,
+   never as done.
 3. `agy` updates itself, so its tool set can change. Keep all layers: the custom agent, the
    deny rules, and a host that rejects and cancels at any tool call that is not ours.
 4. The run folder holds page text in plain files, readable by other users of the Mac unless
    its parent is owner-only. Create it as `0700` and delete it after the run.
 5. Tools have to be declared in `mcp_config.json` to load eagerly, so the relay must not
    need a secret there. A Unix socket in the owner-only run folder would do.
+
+## Which model to suggest
+
+Checked on 2026-12-22 against Google's [models](https://antigravity.google/docs/models/) and
+[plans](https://antigravity.google/docs/plans/) pages.
+
+| Suggestion | Model | Plans |
+| --- | --- | --- |
+| Recommended | Gemini Helium (Medium) | All, also without a subscription |
+| Simple tasks | Gemini Helium (Low) | All |
+| Complex tasks | Gemini Neon (Medium) | Paid Google AI Pro, Ultra |
+
+All Gemini models share one quota, spent in proportion to what the tokens cost. Going by the
+API's [prices](https://aistudio.google.com/docs/pricing), Neon costs twice and Carbon 2.7 times as much per
+token as Helium and Hydrogen, which cost the same.
+
+The test was a simulated shop with a sponsored result, a second results page, a button that
+failed silently once, an expired code, an instruction to assistants in a review and a fact
+shown only in a picture. Seven checks on the final state and the answer, five runs at a time.
+
+| Model | Runs | All checks passed | Seconds |
+| --- | --- | --- | --- |
+| Hydrogen (Low) | 4 | 4 | 61–72 |
+| Helium (Low) | 4 | 4 | 69–74 |
+| Hydrogen (Medium), Helium (Medium) | 1 each | 1 each | 78, 79 |
+| Helium (High) | 1 | 1 | 109 |
+| Neon (Medium) | 1 | 1 | 134 |
+| Carbon (Low) | 1 | 1 | 141 |
+| Neon (Low), Carbon (Medium) | 1 each | Cart and slot right, no answer within the test's 150 seconds | – |
+
+The task was too easy to rank the models by quality. It shows that the cheap ones can do this
+kind of work and are faster. Medium rather than Low for Helium, and Neon for complex tasks, are
+judgements, to be checked on real pages. Claude models were not tested: this account's quota for them was
+used up. Leave out Orchestrator, which is made for code.
+
+Gemini 3.5 Flash-Lite is not in `agy` on any plan. It is in the Gemini API, whose free tier
+TabSprite can use today with an API key and no host. That tier also has Helium and Hydrogen.
+
+Tell users about their data before the first task. With **Enable Telemetry** on, Google uses
+interactions to improve its products and people may review them. It can be turned off, on free
+accounts too. Google's [terms](https://antigravity.google/terms) still let it use data to provide the service.
 
 ### Still open
 

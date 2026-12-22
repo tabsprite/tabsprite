@@ -41,6 +41,7 @@
   "chatgpt.failedStream": "ChatGPT 中止了回應。測試已暫停，未自動重試。",
   "chatgpt.failed": "檢查未完成。未切換到其他模型。",
   "chatgpt.empty": "此帳號沒有可選的模型。",
+  "chatgpt.whatsNew": "可以用 ChatGPT 訂閱執行任務，側邊面板和 Telegram 都支援（實驗功能，僅限 Apple 晶片 Mac）。請在「設定 → ChatGPT 訂閱」中設定。",
   "chatgpt.ready": "這些模型已加入側邊面板的模型選單和 Telegram 的 /model。",
   "chatgpt.manage": "管理",
   "chatgpt.role.recommended": "推薦",

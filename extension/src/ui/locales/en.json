@@ -41,6 +41,7 @@
   "chatgpt.failedStream": "ChatGPT stopped the response. The test was paused without a retry.",
   "chatgpt.failed": "The check did not complete. No other model was used.",
   "chatgpt.empty": "This account has no listed models.",
+  "chatgpt.whatsNew": "Run tasks on your ChatGPT plan, from the side panel or Telegram (experimental, for Macs with Apple silicon). Set it up in Settings → ChatGPT plan.",
   "chatgpt.ready": "These models are now in the model menu of the side panel and in /model on Telegram.",
   "chatgpt.manage": "Manage",
   "chatgpt.role.recommended": "Recommended",

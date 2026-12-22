@@ -37,7 +37,7 @@ Try a task of your own on a site you use.
 
 - **Work in your own browser.** TabSprite reads pages, follows links, compares information across tabs and fills in forms using your existing sign-ins.
 - **Stay connected.** Pair your own Telegram bot to send tasks, follow progress, answer questions and get results on your phone.
-- **Choose your model.** Use a cloud provider with your API key or a local model through Ollama or LM Studio.
+- **Choose your model.** Use a cloud provider with your API key or a local model through Ollama or LM Studio. On a Mac with Apple silicon, you can also use your ChatGPT plan (experimental): **Settings → ChatGPT plan** has the download and the steps.
 - **Review changes.** In Ask mode, TabSprite asks before changes it detects, such as submitting a form. Detection is best effort. [Site permissions](#stay-safe) can change when it asks.
 - **Handle sensitive steps yourself.** Payments, sign-ins, passwords and account access requests go back to you at the computer.
 

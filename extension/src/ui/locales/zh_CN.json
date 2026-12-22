@@ -41,6 +41,7 @@
   "chatgpt.failedStream": "ChatGPT 中止了响应。测试已暂停，未自动重试。",
   "chatgpt.failed": "检查未完成。未切换到其他模型。",
   "chatgpt.empty": "此账号没有可选的模型。",
+  "chatgpt.whatsNew": "可以用 ChatGPT 订阅运行任务，侧边栏和 Telegram 都支持（实验功能，仅限 Apple 芯片 Mac）。请在「设置 → ChatGPT 订阅」中设置。",
   "chatgpt.ready": "这些模型已加入侧边栏的模型菜单和 Telegram 的 /model。",
   "chatgpt.manage": "管理",
   "chatgpt.role.recommended": "推荐",

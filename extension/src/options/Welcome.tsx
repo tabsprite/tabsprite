@@ -21,7 +21,7 @@ import { BrowserFeaturesRow } from './BrowserFeaturesCard';
 import { listProblem, testModel } from './model-test';
 import { FREE_GEMINI } from './free-start';
 import { FreeStartCard } from './FreeStart';
-import { PlanStartCard } from './PlanStart';
+import { PlanStartCard, useAppleSilicon } from './PlanStart';
 import { EdgeExtensionsIcon, ExtensionsIcon, Logo, PinIcon, SlantedPinIcon } from '@src/ui/icons';
 
 const STEPS: MessageKey[] = ['welcome.step.welcome', 'welcome.step.model', 'tips.title'];
@@ -167,10 +167,11 @@ function WelcomeStep() {
 }
 
 function ModelStep() {
+  const appleSilicon = useAppleSilicon();
   const [choice, setChoice] = useState<'free' | 'plan' | 'local' | 'cloud' | null>(null);
   const options: Array<{ id: 'free' | 'plan' | 'local' | 'cloud'; label: MessageKey; hint: MessageKey }> = [
     { id: 'free', label: 'free.title', hint: 'free.hint' },
-    { id: 'plan', label: 'plans.title', hint: 'plans.hint' },
+    ...(appleSilicon ? [{ id: 'plan', label: 'plans.title', hint: 'plans.hint' } as const] : []),
     { id: 'local', label: 'welcome.model.local', hint: 'welcome.model.localHint' },
     { id: 'cloud', label: 'welcome.model.cloud', hint: 'welcome.model.cloudHint' },
   ];

@@ -1,5 +1,6 @@
 // For those with a plan, or a Google account and no key: which of TabSprite's plan connections theirs works with, and
 // the way there.
+import { useEffect, useState } from 'react';
 import { Notice } from '@src/ui/components';
 import { t } from '@src/ui/i18n';
 import type { MessageKey } from '@src/ui/i18n';
@@ -10,6 +11,18 @@ const PLANS: Array<{ id: Plan; title: MessageKey; body: MessageKey }> = [
   { id: 'antigravity', title: 'plans.google', body: 'plans.googleBody' },
   { id: 'chatgpt', title: 'plans.chatgpt', body: 'plans.chatgptBody' },
 ];
+
+/**
+ * Whether this is a Mac with Apple silicon, the only computer the local host runs on. False until Chrome answers, and
+ * for an Intel build of Chrome under Rosetta; the plans' own sections in Settings are there either way.
+ */
+export function useAppleSilicon(): boolean {
+  const [yes, setYes] = useState(false);
+  useEffect(() => {
+    void chrome.runtime.getPlatformInfo().then(({ os, arch }) => setYes(os === 'mac' && arch.startsWith('arm')));
+  }, []);
+  return yes;
+}
 
 /** Opens the plan's section: here in Settings, in a tab of its own from the welcome page, which stays and goes on. */
 function PlanLink({ plan }: { plan: Plan }) {
@@ -42,6 +55,7 @@ export function PlanStartCard() {
 
 /** Under free start, for those who would rather sign in than make a key. */
 export function WithoutKey() {
+  if (!useAppleSilicon()) return null;
   return (
     <div className="flex flex-col gap-1 border-t border-nb-border pt-4 text-sm text-nb-muted">
       <p>

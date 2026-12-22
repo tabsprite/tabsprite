@@ -68,7 +68,7 @@ defineCheck({
       const coachMark = first.includes('Pin TabSprite to the toolbar');
       const welcomeImage = await chrome.tabs.captureVisibleTab(welcome.windowId, { format: 'png' });
       await page('click', { label: 'Next' });
-      await bodyWith('Pick a model: start free with Google Gemini');
+      await bodyWith('Pick a model: start free with a Google Gemini key');
       const offAtStart = (await page('read')).disabled ?? [];
       const nextWaits = offAtStart.includes('Next') && !offAtStart.includes('Set it later');
       await page('click', { label: 'Local' });

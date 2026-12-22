@@ -21,6 +21,7 @@ import { BrowserFeaturesRow } from './BrowserFeaturesCard';
 import { listProblem, testModel } from './model-test';
 import { FREE_GEMINI } from './free-start';
 import { FreeStartCard } from './FreeStart';
+import { PlanStartCard } from './PlanStart';
 import { EdgeExtensionsIcon, ExtensionsIcon, Logo, PinIcon, SlantedPinIcon } from '@src/ui/icons';
 
 const STEPS: MessageKey[] = ['welcome.step.welcome', 'welcome.step.model', 'tips.title'];
@@ -166,16 +167,17 @@ function WelcomeStep() {
 }
 
 function ModelStep() {
-  const [choice, setChoice] = useState<'free' | 'local' | 'cloud' | null>(null);
-  const options: Array<{ id: 'free' | 'local' | 'cloud'; label: MessageKey; hint: MessageKey }> = [
+  const [choice, setChoice] = useState<'free' | 'plan' | 'local' | 'cloud' | null>(null);
+  const options: Array<{ id: 'free' | 'plan' | 'local' | 'cloud'; label: MessageKey; hint: MessageKey }> = [
     { id: 'free', label: 'free.title', hint: 'free.hint' },
+    { id: 'plan', label: 'plans.title', hint: 'plans.hint' },
     { id: 'local', label: 'welcome.model.local', hint: 'welcome.model.localHint' },
     { id: 'cloud', label: 'welcome.model.cloud', hint: 'welcome.model.cloudHint' },
   ];
   return (
     <>
       <p>{t('welcome.model.intro')}</p>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label={t('welcome.step.model')}>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label={t('welcome.step.model')}>
         {options.map(o => (
           <button
             key={o.id}
@@ -189,7 +191,13 @@ function ModelStep() {
           </button>
         ))}
       </div>
-      {choice === 'free' ? <FreeStartCard /> : choice ? <ModelSetup key={choice} local={choice === 'local'} /> : null}
+      {choice === 'free' ? (
+        <FreeStartCard />
+      ) : choice === 'plan' ? (
+        <PlanStartCard />
+      ) : choice ? (
+        <ModelSetup key={choice} local={choice === 'local'} />
+      ) : null}
     </>
   );
 }

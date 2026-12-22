@@ -9,6 +9,7 @@ import { t } from '@src/ui/i18n';
 import { FREE_GEMINI, startFree } from './free-start';
 import type { FreeStart } from './free-start';
 import { KeyInput } from './ProvidersSection';
+import { WithoutKey } from './PlanStart';
 import { SettingsCard } from './SettingsCard';
 
 const KEY_PAGE = 'https://aistudio.google.com/apikey';
@@ -79,6 +80,7 @@ export function FreeStartCard() {
           </Notice>
         ) : null}
       </div>
+      <WithoutKey />
     </SettingsCard>
   );
 }

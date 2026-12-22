@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import { isSea } from 'node:sea';
+import { STORE_ID } from '../../packages/bridge-protocol/store.ts';
 import { messages } from '../../packages/local-host/messages.ts';
 import { actions, InstallerError, manage } from './installer.mts';
 
@@ -10,14 +11,14 @@ export function runInstaller(args: string[]) {
     const action = actions.find(name => name === args[0]);
     if (
       !action ||
-      args.length !== 2 ||
+      args.length > 2 ||
       !isSea() ||
       process.platform !== 'darwin' ||
       process.arch !== 'arm64' ||
       process.getuid?.() === 0
     )
       throw new InstallerError('usage');
-    const result = manage(action, args[1], {
+    const result = manage(action, args[1] ?? STORE_ID, {
       home: homedir(),
       source: process.execPath,
       verify: binary =>

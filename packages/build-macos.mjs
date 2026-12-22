@@ -1,7 +1,7 @@
 // Package only. Registering the manifest in Chrome is a separate, opt-in step.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { HOST } from './bridge-protocol/index.ts';
 import { manifest } from '../installers/macos/installer.mts';
@@ -30,7 +30,8 @@ async function officialNode() {
     writeFileSync(archive, Buffer.from(await response.arrayBuffer()));
     if (digest() !== SHA256) throw new Error('The downloaded Node archive does not match its checksum.');
   }
-  run('/usr/bin/tar', ['-xzf', archive, '-C', cache, NODE + '/bin/node']);
+  run('/usr/bin/tar', ['-xzf', archive, '-C', cache, NODE + '/bin/node', NODE + '/LICENSE']);
+  copyFileSync(join(cache, NODE, 'LICENSE'), resolve('dist/NODE_LICENSE'));
   return join(cache, NODE, 'bin', 'node');
 }
 
@@ -45,7 +46,19 @@ writeFileSync(
   }),
 );
 run(node, ['--build-sea', config]);
-run('/usr/bin/codesign', ['--force', '--sign', '-', binary]);
+// The hardened runtime and entitlements of a release, so a local build behaves like one.
+run('/usr/bin/codesign', [
+  '--force',
+  '--sign',
+  '-',
+  '--identifier',
+  HOST,
+  '--options',
+  'runtime',
+  '--entitlements',
+  resolve('../installers/macos/entitlements.plist'),
+  binary,
+]);
 run('/usr/bin/codesign', ['--verify', binary]);
 // An in-place manifest, for running the build output without installing it.
-if (id) writeFileSync(resolve('dist', HOST + '.json'), manifest(binary, id));
+if (id) writeFileSync(resolve('dist', HOST + '.json'), manifest(binary, [id]));

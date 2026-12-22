@@ -1,8 +1,7 @@
-// Invoked from Terminal only. Chrome never supplies a path or an installer operation.
+// Invoked from the macOS package or Terminal only. Chrome never supplies a path or an installer operation.
 import {
   chmodSync,
   copyFileSync,
-  linkSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -17,6 +16,9 @@ import { HOST } from '../../packages/bridge-protocol/index.ts';
 
 const filename = HOST + '.json';
 const executable = 'tabsprite-host';
+// Copied here by the package, which embeds Node and other projects' code.
+const licences = 'THIRD_PARTY_LICENSES.txt';
+const valid = (id: string) => /^[a-p]{32}$/.test(id);
 export const actions = ['--install', '--check', '--uninstall'] as const;
 type Action = (typeof actions)[number];
 type Failure = 'usage' | 'conflict' | 'missing' | 'signature';
@@ -29,8 +31,8 @@ export class InstallerError extends Error {
   }
 }
 
-export function manifest(path: string, id: string) {
-  if (!isAbsolute(path) || !/^[a-p]{32}$/.test(id)) throw new InstallerError('usage');
+export function manifest(path: string, ids: string[]) {
+  if (!isAbsolute(path) || !ids.length || !ids.every(valid)) throw new InstallerError('usage');
   return (
     JSON.stringify(
       {
@@ -38,7 +40,7 @@ export function manifest(path: string, id: string) {
         description: 'TabSprite ChatGPT host',
         path,
         type: 'stdio',
-        allowed_origins: ['chrome-extension://' + id + '/'],
+        allowed_origins: ids.map(id => 'chrome-extension://' + id + '/'),
       },
       null,
       2,
@@ -64,11 +66,17 @@ function ensure(root: string, components: string[], create: boolean) {
   return path;
 }
 
-function matches(path: string, expected: string) {
-  if (!present(path)) return false;
-  if (lstatSync(path).size !== Buffer.byteLength(expected) || readFileSync(path, 'utf8') !== expected)
-    throw new InstallerError('conflict');
-  return true;
+// The extension IDs in a manifest of ours. Anything this installer would not have written is left alone.
+function registered(file: string, path: string): string[] {
+  if (!present(file)) return [];
+  try {
+    const text = readFileSync(file, 'utf8');
+    const ids = JSON.parse(text).allowed_origins.map((origin: string) => origin.slice(19, -1));
+    if (text === manifest(path, ids)) return ids;
+  } catch {
+    // Not ours either.
+  }
+  throw new InstallerError('conflict');
 }
 
 interface Environment {
@@ -79,53 +87,58 @@ interface Environment {
 
 export function manage(action: Action, id: string, { home, source, verify }: Environment) {
   const install = action === '--install';
-  if (!actions.includes(action) || !/^[a-p]{32}$/.test(id) || !isAbsolute(home)) throw new InstallerError('usage');
+  if (!actions.includes(action) || !valid(id) || !isAbsolute(home)) throw new InstallerError('usage');
   const support = ensure(home, ['Library', 'Application Support'], install);
   const hosts = ensure(support, ['Google', 'Chrome', 'NativeMessagingHosts'], install);
-  const registration = join(hosts, filename);
   const directory = join(support, 'TabSprite', 'NativeHost');
   const path = join(directory, executable);
-  const expected = manifest(path, id);
-  const registered = matches(registration, expected);
+  const registration = join(hosts, filename);
+  const inChrome = registered(registration, path);
   ensure(support, ['TabSprite', 'NativeHost'], install);
   const sidecar = join(directory, filename);
-  const managed = matches(sidecar, expected);
+  const managed = registered(sidecar, path);
   const installed = present(path);
-  if (!managed && installed) throw new InstallerError('conflict');
+  if (!managed.length && installed) throw new InstallerError('conflict');
 
   if (action === '--check') {
-    if (!registered || !managed || !installed) throw new InstallerError('missing');
+    if (!inChrome.includes(id) || !managed.includes(id) || !installed) throw new InstallerError('missing');
     if (!(lstatSync(path).mode & 0o100) || !verify(path)) throw new InstallerError('signature');
     return 'checked';
   }
-  if (action === '--uninstall') {
-    // Unregister first. Keep the separate ChatGPT account store and any unrelated files.
-    if (registered) unlinkSync(registration);
+
+  const others = managed.filter(other => other !== id);
+  if (!install && !others.length) {
+    // The last extension is gone. Unregister first. Keep the separate ChatGPT account store and any unrelated files.
+    if (inChrome.length) unlinkSync(registration);
     if (installed) unlinkSync(path);
-    if (managed) unlinkSync(sidecar);
+    if (managed.length) unlinkSync(sidecar);
+    if (present(join(directory, licences))) unlinkSync(join(directory, licences));
     return 'removed';
   }
 
-  // Stage on the destination volume. Existing Chrome launches see either complete
-  // executable. The registration and caller restriction stay unchanged on upgrade.
+  // Stage on the destination volume. Existing Chrome launches see either complete executable, and each manifest
+  // changes in one rename, only when its IDs do.
+  const ids = !install ? others : managed.includes(id) ? managed : [...managed, id];
   const stage = mkdtempSync(join(directory, '.install-'));
   const candidate = join(stage, executable);
   const config = join(stage, filename);
-  const chrome = join(stage, 'registration.json');
+  const write = (file: string, current: string[]) => {
+    if (current.join() === ids.join()) return;
+    writeFileSync(config, manifest(path, ids), { mode: 0o600, flag: 'wx' });
+    renameSync(config, file);
+  };
   try {
-    copyFileSync(source, candidate);
-    chmodSync(candidate, 0o700);
-    if (!verify(candidate)) throw new InstallerError('signature');
-    writeFileSync(config, expected, { mode: 0o600, flag: 'wx' });
-    writeFileSync(chrome, expected, { mode: 0o600, flag: 'wx' });
-    // Exclusive links keep a concurrent first install from replacing a different ID.
-    if (!managed) linkSync(config, sidecar);
-    if (installed) renameSync(candidate, path);
-    else linkSync(candidate, path);
-    if (!registered) linkSync(chrome, registration);
-    return installed ? 'updated' : 'installed';
+    if (install) {
+      copyFileSync(source, candidate);
+      chmodSync(candidate, 0o700);
+      if (!verify(candidate)) throw new InstallerError('signature');
+    }
+    write(sidecar, managed);
+    if (install) renameSync(candidate, path);
+    write(registration, inChrome);
+    return !install ? 'removed' : installed ? 'updated' : 'installed';
   } finally {
-    for (const file of [candidate, config, chrome]) {
+    for (const file of [candidate, config]) {
       if (lstatSync(file, { throwIfNoEntry: false })) unlinkSync(file);
     }
     rmdirSync(stage);

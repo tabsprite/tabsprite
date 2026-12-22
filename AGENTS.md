@@ -12,7 +12,7 @@ TabSprite is a fork of [Nanobrowser](https://github.com/nanobrowser/nanobrowser)
 
 - `extension/` - The Nanobrowser fork, imported with `git subtree`: the whole Chrome extension, including our Telegram module
 - `packages/` - The experimental ChatGPT plan host and the protocol it shares with the extension. `packages/README.md` says how to build and install it
-- `installers/` - Installs the host for Chrome
+- `installers/` - Installs the host for Chrome, and makes the macOS package people download
 - `docs/subscriptions/` - The design of the subscription work
 - `worker/` - Our Cloudflare Worker for QR pairing. `worker/README.md` says how it works and how to deploy it
 - `AGENTS.md` - This file; `CLAUDE.md` links to it
@@ -139,6 +139,8 @@ The tag decides both the commit and the version. `.github/workflows/release.yml`
 - For a regular release, leave **Set as a pre-release** unchecked and select **Set as the latest release** when publishing. For a test build, explicitly mark the draft as a pre-release and keep the previous regular release as Latest.
 - Don't change `version` in `extension/package.json`: the workflow sets it from the tag. A local build takes its version from the last tag, and `chrome://extensions` shows what it was made from and when, such as `0.2.2-dev.3 (5442fc6, 12-16 09:32:19)`.
 - `WHATS_NEW` in `src/ui/whats-new.ts` is keyed by version and its entries are upstream's. Before releasing a version it has an entry for, replace or remove that entry.
+- The workflow also signs, notarizes and attaches the ChatGPT plan's host, `TabSprite-Host-macOS.pkg`. Settings links to that name in the latest release, so every release needs it, and the workflow fails without these repository secrets: `MACOS_CERTIFICATES` (a base64 `.p12` with the **Developer ID Application** and **Developer ID Installer** certificates and their keys), `MACOS_CERTIFICATES_PASSWORD`, `MACOS_NOTARY_KEY` (the text of an App Store Connect API key's `.p8`), `MACOS_NOTARY_KEY_ID` and `MACOS_NOTARY_ISSUER`.
+- Raise `version` in `packages/package.json` when the host changes: Settings shows it.
 - Never move or reuse a tag. If a draft is bad, delete it, fix the problem and tag the next version.
 
 To release:
@@ -151,7 +153,7 @@ To release:
    git push origin v0.1.0
    ```
 
-3. When the workflow is done, install the zip from the draft release, edit the notes, check the release flags and publish.
+3. When the workflow is done, install the zip and the package from the draft release, edit the notes, check the release flags and publish.
 4. Once the Chrome Web Store update is live, verify the install link in `README.md` and update any version or visibility notes there.
 
 ## Working rules

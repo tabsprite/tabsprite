@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Field, Notice, Select } from '@src/ui/components';
 import { planRoles } from '@src/llm/plan';
-import { CHATGPT_PORT } from '@src/ui/chatgpt';
+import { CHATGPT_PORT, HOST_PACKAGE } from '@src/ui/chatgpt';
 import type { PlanCommand, PlanReply } from '@src/ui/chatgpt';
 import { t } from '@src/ui/i18n';
 import type { MessageKey } from '@src/ui/i18n';
+import { STORE_ID } from '../../../packages/bridge-protocol/store';
 import { SettingsCard } from './SettingsCard';
 
 type Status = Extract<PlanReply, { type: 'status' }>['status'];
@@ -125,16 +126,6 @@ export function ChatGPTSection() {
           {t('chatgpt.ok')}
         </Button>
       </dialog>
-      <details className="rounded-lg border border-nb-border p-3 text-sm">
-        <summary className="cursor-pointer font-medium">{t('chatgpt.install')}</summary>
-        <p className="mt-3 text-nb-muted">{t('chatgpt.steps')}</p>
-        <code className="mt-2 block select-all break-all">
-          pnpm --dir packages install && pnpm --dir packages run macos
-        </code>
-        <code className="mt-1 block select-all break-all">
-          packages/dist/tabsprite-host --install {chrome.runtime.id}
-        </code>
-      </details>
       {hostVersion && <Notice tone="ok">{t('chatgpt.connected', { version: hostVersion })}</Notice>}
       <Notice>
         {t('chatgpt.credits')}{' '}
@@ -194,6 +185,22 @@ export function ChatGPTSection() {
           ? t('chatgpt.waiting')
           : notice && <Notice tone={notice === 'chatgpt.passed' ? 'ok' : 'warn'}>{t(notice)}</Notice>}
       </div>
+      {/* Below the buttons and the notice that points here; open until a host answers. */}
+      <details open={!hostVersion} className="rounded-lg border border-nb-border p-3 text-sm">
+        <summary className="cursor-pointer font-medium">{t('chatgpt.install')}</summary>
+        <p className="my-3 text-nb-muted">{t('chatgpt.steps')}</p>
+        <a href={HOST_PACKAGE} className="text-nb-link underline">
+          {t('chatgpt.download')}
+        </a>
+        {chrome.runtime.id !== STORE_ID && (
+          <>
+            <p className="mt-3 text-nb-muted">{t('chatgpt.unpacked')}</p>
+            <code className="mt-2 block select-all break-all">
+              {`"$HOME/Library/Application Support/TabSprite/NativeHost/tabsprite-host" --install ${chrome.runtime.id}`}
+            </code>
+          </>
+        )}
+      </details>
     </SettingsCard>
   );
 }

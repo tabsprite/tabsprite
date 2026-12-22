@@ -1,0 +1,6 @@
+#!/bin/sh
+# Runs as the user, from the package's own folder. The host copies itself into place and registers with Chrome.
+set -e
+here=$(cd "$(dirname "$0")" && pwd)
+"$here/tabsprite-host" --install
+cp "$here/THIRD_PARTY_LICENSES.txt" "$HOME/Library/Application Support/TabSprite/NativeHost/"

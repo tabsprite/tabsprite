@@ -1,0 +1,108 @@
+// Puts the built host in an installer package. With the MACOS_* variables it is signed with a Developer ID and
+// notarized; without them it opens only on the Mac that built it. Run it after `pnpm run macos`.
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { HOST } from '../../packages/bridge-protocol/index.ts';
+
+const here = import.meta.dirname;
+const packages = resolve(here, '../../packages');
+const dist = join(packages, 'dist');
+const { version } = JSON.parse(readFileSync(join(packages, 'package.json'), 'utf8'));
+const run = (command, ...args) => execFileSync(command, args, { stdio: 'inherit' });
+
+const names = [
+  'MACOS_APPLICATION',
+  'MACOS_INSTALLER',
+  'MACOS_NOTARY_KEY',
+  'MACOS_NOTARY_KEY_ID',
+  'MACOS_NOTARY_ISSUER',
+];
+const [application, installer, key, keyId, issuer] = names.map(name => process.env[name]);
+const signed = names.some(name => process.env[name]);
+const missing = names.filter(name => !process.env[name]);
+if (signed && missing.length) throw new Error('A signed package also needs ' + missing.join(', '));
+
+const stage = join(dist, 'pkg');
+const scripts = join(stage, 'scripts');
+rmSync(stage, { recursive: true, force: true });
+mkdirSync(scripts, { recursive: true });
+const host = join(scripts, 'tabsprite-host');
+copyFileSync(join(dist, 'tabsprite-host'), host);
+copyFileSync(join(here, 'postinstall'), join(scripts, 'postinstall'));
+const notices = [
+  ['Node.js', join(dist, 'NODE_LICENSE')],
+  ['zod', join(packages, 'node_modules/zod/LICENSE')],
+  ['TabSprite', resolve(here, '../../LICENSE')],
+  ['TabSprite notice', resolve(here, '../../NOTICE')],
+];
+writeFileSync(
+  join(scripts, 'THIRD_PARTY_LICENSES.txt'),
+  notices.map(([name, file]) => `===== ${name} =====\n\n${readFileSync(file, 'utf8').trim()}\n`).join('\n'),
+);
+if (signed) {
+  const entitlements = join(here, 'entitlements.plist');
+  run(
+    '/usr/bin/codesign',
+    ...['--force', '--timestamp', '--options', 'runtime', '--identifier', HOST],
+    ...['--entitlements', entitlements, '--sign', application, host],
+  );
+}
+run('/usr/bin/codesign', '--verify', '--strict', host);
+
+// No payload: the host's own installer puts it in place, with its checks. macOS keeps no receipt of it.
+const component = join(stage, 'host.pkg');
+run(
+  '/usr/bin/pkgbuild',
+  ...['--nopayload', '--scripts', scripts, '--identifier', HOST, '--version', version, component],
+);
+writeFileSync(
+  join(stage, 'distribution.xml'),
+  `<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+  <title>TabSprite</title>
+  <welcome file="welcome.html" />
+  <conclusion file="conclusion.html" />
+  <options customize="never" require-scripts="false" hostArchitectures="arm64" />
+  <domains enable_anywhere="false" enable_currentUserHome="true" enable_localSystem="false" />
+  <volume-check><allowed-os-versions><os-version min="13.5" /></allowed-os-versions></volume-check>
+  <choices-outline><line choice="host" /></choices-outline>
+  <choice id="host" title="TabSprite"><pkg-ref id="${HOST}" /></choice>
+  <pkg-ref id="${HOST}" version="${version}">host.pkg</pkg-ref>
+</installer-gui-script>
+`,
+);
+const resources = join(stage, 'resources');
+cpSync(join(here, 'resources'), resources, { recursive: true });
+const output = join(dist, 'TabSprite-Host-macOS.pkg');
+rmSync(output, { force: true });
+run(
+  '/usr/bin/productbuild',
+  ...['--distribution', join(stage, 'distribution.xml'), '--package-path', stage, '--resources', resources],
+  ...(signed ? ['--sign', installer, '--timestamp'] : []),
+  output,
+);
+if (signed) {
+  const credentials = ['--key', key, '--key-id', keyId, '--issuer', issuer];
+  // notarytool exits 0 for a refused package too, so read the verdict.
+  const args = [
+    'notarytool',
+    'submit',
+    output,
+    ...credentials,
+    '--wait',
+    '--timeout',
+    '30m',
+    '--output-format',
+    'json',
+  ];
+  const verdict = JSON.parse(execFileSync('/usr/bin/xcrun', args, { encoding: 'utf8' }));
+  if (verdict.status !== 'Accepted') {
+    run('/usr/bin/xcrun', 'notarytool', 'log', verdict.id, ...credentials);
+    throw new Error('Notarization: ' + verdict.status);
+  }
+  run('/usr/bin/xcrun', 'stapler', 'staple', output);
+  run('/usr/sbin/spctl', '--assess', '--type', 'install', '--verbose=2', output);
+}
+rmSync(stage, { recursive: true });
+console.log((signed ? 'Signed and notarized ' : 'UNSIGNED, for this Mac only: ') + output);

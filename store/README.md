@@ -143,7 +143,7 @@ TabSprite is an AI agent that carries out the user's tasks in the user's own bro
 | `downloads` (optional) | Saves files the agent made, such as a table, to the user's Downloads folder. Asked for only when the user allows it. |
 | `downloads.open` (optional) | Opens a file the agent saved when the user clicks Open on it. Asked for only when the user allows it. |
 
-The permission table gains this row once the ChatGPT plan connection ships. Do not release it before the helper has an installer.
+The permission table gains this row once the ChatGPT plan connection ships. Do not release it before the signed helper package is in the latest GitHub release, where Settings links to.
 
 | Permission | Reason |
 | --- | --- |

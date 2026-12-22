@@ -87,12 +87,30 @@ test('rejects malformed IDs and refuses to replace or remove another registratio
   }
   assert.equal(existsSync(hosts), false);
   manage('--install', id, env);
-  for (const action of ['--check', '--install', '--uninstall'] as const)
-    assert.throws(() => manage(action, other, env), { reason: 'conflict' });
   writeFileSync(registration, 'manual installation');
   for (const action of ['--check', '--install', '--uninstall'] as const)
     assert.throws(() => manage(action, id, env), { reason: 'conflict' });
   assert.equal(readFileSync(registration, 'utf8'), 'manual installation');
+});
+
+test('serves several extension IDs, and stays until the last one is removed', t => {
+  const { env, binary, folder, hosts, registration } = fixture(t);
+  const origins = () => JSON.parse(readFileSync(registration, 'utf8')).allowed_origins;
+  manage('--install', id, env);
+  assert.throws(() => manage('--check', other, env), { reason: 'missing' });
+  assert.equal(manage('--uninstall', other, env), 'removed');
+  assert.equal(manage('--check', id, env), 'checked');
+  assert.equal(manage('--install', other, env), 'updated');
+  assert.deepEqual(origins(), ['chrome-extension://' + id + '/', 'chrome-extension://' + other + '/']);
+  assert.deepEqual(readFileSync(join(folder, name)), readFileSync(registration));
+  assert.equal(manage('--check', id, env), 'checked');
+  assert.equal(manage('--check', other, env), 'checked');
+  assert.equal(manage('--uninstall', id, env), 'removed');
+  assert.deepEqual(origins(), ['chrome-extension://' + other + '/']);
+  assert.equal(existsSync(binary), true);
+  writeFileSync(join(folder, 'THIRD_PARTY_LICENSES.txt'), 'texts');
+  assert.equal(manage('--uninstall', other, env), 'removed');
+  assert.deepEqual([...readdirSync(folder), ...readdirSync(hosts)], []);
 });
 
 test('repairs a missing registration but refuses symbolic links and unmanaged executables', t => {

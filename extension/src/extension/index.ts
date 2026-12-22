@@ -9,6 +9,7 @@ import { analyticsReady, listenForSwitches, recordInstall } from './analytics';
 import { setUninstallPage } from './uninstall';
 import { startTelegram } from '@src/telegram';
 import { listenForChatGPT } from './native-host';
+import { listenForAntigravity } from './native-host/antigravity';
 import { openWhatsNew } from '@src/store/whats-new';
 import { WHATS_NEW, releaseOf } from '@src/ui/whats-new';
 import { DATA_REQUEST } from '@src/ui/protocol';
@@ -18,6 +19,7 @@ listenForPanels(runManager);
 listenForSelections(runManager);
 startTelegram(runManager);
 listenForChatGPT();
+listenForAntigravity();
 // The watchdog alarm only wakes the worker; starting it is what restores an unfinished run.
 // The welcome page and the first shortcut on install. Unattended check builds are installed on every run, so they
 // skip both.

@@ -5,6 +5,7 @@ import { runInstaller } from '../../installers/macos/cli.mts';
 import { HOST } from '../bridge-protocol/index.ts';
 import { Vault } from './storage.ts';
 import { Accounts } from './accounts.ts';
+import { Antigravity, route } from './antigravity.ts';
 import { handler } from './transport.ts';
 import { serve } from './port.ts';
 import { frames, encode } from './framing.ts';
@@ -29,7 +30,7 @@ async function main() {
       new Promise<void>((resolve, reject) => {
         process.stdout.write(encode(frame), error => (error ? reject(error) : resolve()));
       }),
-    handler(new Accounts(vault)),
+    route(new Antigravity(homedir()), handler(new Accounts(vault))),
   );
 }
 

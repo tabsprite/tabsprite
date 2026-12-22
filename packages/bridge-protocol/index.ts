@@ -13,6 +13,10 @@ export const id = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/);
 export const issuedClient = z.string().regex(/^oaiapp_[a-zA-Z0-9_-]{1,200}$/);
 const label = z.string().trim().min(1).max(128);
 const account = z.strictObject({ accountRef: id, accountLabel: label, canInfer: z.boolean() });
+const cli = z.union([
+  z.strictObject({ installed: z.literal(false) }),
+  z.strictObject({ installed: z.literal(true), version: label, signedIn: z.boolean() }),
+]);
 export const results = {
   'auth.status': z.union([
     z.strictObject({ signedIn: z.literal(false) }),
@@ -30,6 +34,9 @@ export const results = {
       }),
     ),
   }),
+  'antigravity.status': cli,
+  'antigravity.install': cli,
+  'antigravity.signIn': cli,
 };
 export type Result = { [K in keyof typeof results]: z.infer<(typeof results)[K]> };
 
@@ -72,7 +79,16 @@ export const turn = z.strictObject({
 });
 export type Turn = z.infer<typeof turn>;
 const target = z.strictObject({ accountRef: id });
-export const capabilities = ['auth.status', 'auth.signIn', 'auth.signOut', 'models.list', 'responses.stream'] as const;
+export const capabilities = [
+  'auth.status',
+  'auth.signIn',
+  'auth.signOut',
+  'models.list',
+  'responses.stream',
+  'antigravity.status',
+  'antigravity.install',
+  'antigravity.signIn',
+] as const;
 export type Capability = (typeof capabilities)[number];
 const methods = z
   .array(z.enum(capabilities))
@@ -85,8 +101,13 @@ export const operation = z.discriminatedUnion('method', [
   request.extend({ method: z.literal('auth.signOut'), params: target }),
   request.extend({ method: z.literal('models.list'), params: target }),
   request.extend({ method: z.literal('responses.stream'), params: target.extend({ body: turn }) }),
+  // No parameters: neither a path, an address nor a command can come from Chrome.
+  request.extend({ method: z.literal('antigravity.status'), params: z.strictObject({}) }),
+  request.extend({ method: z.literal('antigravity.install'), params: z.strictObject({}) }),
+  request.extend({ method: z.literal('antigravity.signIn'), params: z.strictObject({}) }),
 ]);
 export type Operation = z.infer<typeof operation>;
+export type PlanOperation = Exclude<Operation, { method: `antigravity.${string}` }>;
 export const hello = z.strictObject({
   type: z.literal('hello'),
   requestId: id,

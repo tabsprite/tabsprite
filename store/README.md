@@ -147,7 +147,7 @@ The permission table gains this row once the ChatGPT plan connection ships. Do n
 
 | Permission | Reason |
 | --- | --- |
-| `nativeMessaging` (optional) | Connects to the TabSprite helper the user installs on their Mac, which signs in to ChatGPT, keeps the credentials outside Chrome and passes a task's requests to OpenAI when the user chose a ChatGPT plan model. Asked for only when the user clicks **Connect local host**. |
+| `nativeMessaging` (optional) | Connects to the TabSprite helper the user installs on their Mac, which signs in to ChatGPT, keeps the credentials outside Chrome and passes a task's requests to OpenAI when the user chose a ChatGPT plan model. The helper can also install Google's Antigravity CLI and start its sign-in when the user asks. Asked for only when the user clicks **Connect local host** or **Check this Mac**. |
 
 Then include OpenAI account identity and local registration identifiers under personally identifiable information, and the host-held session credentials under authentication information. The content of tasks run on the plan goes to OpenAI through the helper, as it does to any other model provider.
 

@@ -1,6 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
 import { BridgeError, RESOURCE, turn, Events } from '../bridge-protocol/index.ts';
+import type { PlanOperation } from '../bridge-protocol/index.ts';
 import type { Handler, Send } from './port.ts';
 import type { Accounts } from './accounts.ts';
 import { log, word } from './log.ts';
@@ -66,7 +67,7 @@ async function forward(response: Response, send: Send, signal: AbortSignal) {
 export function handler(
   accounts: Pick<Accounts, 'access' | 'signIn' | 'signOut' | 'status'>,
   request: typeof fetch = fetch,
-): Handler {
+): Handler<PlanOperation> {
   return async (op, signal, send) => {
     const ref = op.params.accountRef;
     switch (op.method) {

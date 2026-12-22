@@ -104,6 +104,13 @@ protocol.
    ones and Luna for simple ones. When ChatGPT refuses a request, for example
    at a usage limit, the task stops. TabSprite never changes to another model.
 
+## Antigravity (proof of concept)
+
+**Settings → Antigravity** lets the host install Google's `agy` in `~/.local/bin`
+and start its Google sign-in. No task runs on it yet. Removing the host leaves
+`agy` and its sign-in in place. See the
+[proof of concept](../docs/subscriptions/antigravity-poc.md).
+
 ## Removal
 
 1. Choose **Sign out** in the ChatGPT plan section while the host is still

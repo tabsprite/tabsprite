@@ -1,0 +1,151 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempDisposableSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test, type TestContext } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
+import { clientFrame } from '../../bridge-protocol/index.ts';
+import { Antigravity, route } from '../antigravity.ts';
+
+// Stands in for Google's program: signed in once `session` exists, and a sign-in creates it, fails or waits.
+const AGY = `#!/bin/sh
+# signed
+[ -n "$GEMINI_API_KEY" ] && exit 9
+case "$*" in
+  --version) echo 1.2.3 ;;
+  "login --status") [ -f "$HOME/session" ] || exit 1; echo "Signed in as someone@example.test" ;;
+  login)
+    echo x >> "$HOME/logins"
+    [ -f "$HOME/refuse" ] && exit 1
+    if [ -f "$HOME/wait" ]; then echo $$ > "$HOME/pid"; exec sleep 60; fi
+    touch "$HOME/session" ;;
+esac
+`;
+const signal = () => AbortSignal.timeout(20_000);
+
+function fixture(t: TestContext, { program = AGY, corrupt = false } = {}) {
+  const dir = mkdtempDisposableSync(join(tmpdir(), 'TabSprite agy 文-'));
+  t.after(() => dir.remove());
+  const home = join(dir.path, 'home');
+  mkdirSync(home);
+  writeFileSync(join(dir.path, 'antigravity'), program);
+  execFileSync('/usr/bin/tar', ['-czf', join(dir.path, 'a.tar.gz'), '-C', dir.path, 'antigravity']);
+  const archive = readFileSync(join(dir.path, 'a.tar.gz'));
+  const manifest = {
+    version: '1.2.3',
+    url: 'https://storage.googleapis.com/antigravity-public/cli.tar.gz',
+    sha512: createHash('sha512').update(archive).digest('hex'),
+  };
+  if (corrupt) archive[archive.length - 1] ^= 1;
+  const requests: string[] = [];
+  const agy = new Antigravity(home, {
+    others: [join(home, 'other/agy')],
+    verify: async path => readFileSync(path, 'utf8').includes('# signed'),
+    request: async url => {
+      requests.push(String(url));
+      return String(url).endsWith('.json') ? Response.json(manifest) : new Response(archive);
+    },
+  });
+  const bin = join(home, '.local/bin');
+  const put = (path: string, text: string) => {
+    mkdirSync(join(path, '..'), { recursive: true });
+    writeFileSync(path, text);
+    chmodSync(path, 0o755);
+  };
+  return { agy, home, bin, target: join(bin, 'agy'), requests, manifest, put };
+}
+
+test('installs a verified agy once, then signs in without returning the account', async t => {
+  const { agy, home, bin, requests } = fixture(t);
+  assert.deepEqual(await agy.status(signal()), { installed: false });
+  assert.deepEqual(await agy.install(signal()), { installed: true, version: '1.2.3', signedIn: false });
+  assert.deepEqual(readdirSync(bin), ['agy']);
+  assert.equal(requests.length, 2);
+  await agy.install(signal());
+  assert.equal(requests.length, 2);
+  const signedIn = { installed: true, version: '1.2.3', signedIn: true };
+  assert.deepEqual(await agy.signIn(signal()), signedIn);
+  // An existing session is left alone.
+  assert.deepEqual(await agy.signIn(signal()), signedIn);
+  assert.equal(readFileSync(join(home, 'logins'), 'utf8'), 'x\n');
+});
+
+test('uses a copy from elsewhere, and keeps API keys in the environment from it', async t => {
+  const { agy, home, target, requests, put } = fixture(t);
+  put(join(home, 'other/agy'), AGY);
+  process.env.GEMINI_API_KEY = 'x';
+  t.after(() => delete process.env.GEMINI_API_KEY);
+  assert.deepEqual(await agy.install(signal()), { installed: true, version: '1.2.3', signedIn: false });
+  assert.equal(existsSync(target), false);
+  assert.equal(requests.length, 0);
+});
+
+test('refuses a damaged or unsigned download and leaves nothing behind', async t => {
+  for (const options of [{ corrupt: true }, { program: '#!/bin/sh\n' }]) {
+    const { agy, bin } = fixture(t, options);
+    await assert.rejects(agy.install(signal()), { code: 'forbidden' });
+    assert.deepEqual(readdirSync(bin), []);
+  }
+});
+
+test('never runs or replaces another program called agy, or downloads from another host', async t => {
+  const { agy, target, requests, manifest, put } = fixture(t);
+  put(target, 'something else');
+  assert.deepEqual(await agy.status(signal()), { installed: false });
+  await assert.rejects(agy.install(signal()), { code: 'forbidden' });
+  assert.equal(readFileSync(target, 'utf8'), 'something else');
+  assert.equal(requests.length, 0);
+  const second = fixture(t);
+  second.manifest.url = manifest.url.replace('googleapis.com', 'googleapis.com.example.test');
+  await assert.rejects(second.agy.install(signal()));
+  assert.equal(second.requests.length, 1);
+});
+
+test('reports a refused sign-in, and stops agy when the user cancels', async t => {
+  const { agy, home, target, put } = fixture(t);
+  await assert.rejects(agy.signIn(signal()), { code: 'unavailable' });
+  put(target, AGY);
+  writeFileSync(join(home, 'refuse'), '');
+  await assert.rejects(agy.signIn(signal()), { code: 'auth_denied' });
+  execFileSync('/bin/mv', [join(home, 'refuse'), join(home, 'wait')]);
+  const controller = new AbortController();
+  const pending = assert.rejects(agy.signIn(controller.signal), { name: 'AbortError' });
+  const file = join(home, 'pid');
+  while (!existsSync(file) || !readFileSync(file, 'utf8').trim()) await delay(20, undefined, { signal: signal() });
+  controller.abort();
+  await pending;
+  const pid = Number(readFileSync(file, 'utf8'));
+  const running = () => {
+    try {
+      return process.kill(pid, 0);
+    } catch {
+      return false;
+    }
+  };
+  for (let i = 0; i < 100 && running(); i++) await delay(20);
+  assert.equal(running(), false);
+});
+
+test('takes no path, address or command from Chrome, and leaves the plan operations to their handler', async t => {
+  const { agy } = fixture(t);
+  const base = { type: 'request', requestId: 'a' };
+  for (const method of ['antigravity.status', 'antigravity.install', 'antigravity.signIn']) {
+    assert.equal(clientFrame.safeParse({ ...base, method, params: {} }).success, true);
+    assert.equal(clientFrame.safeParse({ ...base, method, params: { path: '/tmp/agy' } }).success, false);
+  }
+  const handle = route(agy, async op => op.method);
+  const send = async () => {};
+  const op = { type: 'request', requestId: 'a', params: {} } as const;
+  assert.equal(await handle({ ...op, method: 'auth.status' }, signal(), send), 'auth.status');
+  assert.deepEqual(await handle({ ...op, method: 'antigravity.status' }, signal(), send), { installed: false });
+});

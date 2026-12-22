@@ -54,6 +54,8 @@ Any future integration must delegate the session to the user's own `agy`. Never 
 it as inference for TabSprite's agent. Reconsider only with a separate design for a
 run-scoped tool gateway, enforced tool isolation, approval, cancellation and verification
 of outcomes. A successful process exit cannot clear outstanding verification work.
+Update of 2026-12-22: a [proof of concept](antigravity-poc.md) lets the host install `agy`
+and start its sign-in. Running tasks on it stays on hold.
 
 **Claude subscriptions (Stage E).** [Anthropic's Agent SDK guidance](https://code.claude.com/docs/en/agent-sdk/overview#get-started)
 requires prior approval to offer claude.ai sign-in or subscription limits through a

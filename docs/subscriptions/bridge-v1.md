@@ -1,7 +1,8 @@
 # Native messaging protocol v1
 
 [ADR 0001](adr-0001-local-host.md) defines the trust boundary. The service worker is
-the client. The local host serves exactly five operations. Neither side can send
+the client. The local host serves five operations for the ChatGPT
+plan and three that [set up `agy`](#antigravity-setup). Neither side can send
 browser commands, credentials, arbitrary HTTP requests or delegated sessions.
 
 ## Framing and connection
@@ -112,8 +113,9 @@ type HostFrame = { requestId: string } & (
    On version mismatch send `version_mismatch` and close. Reject a second handshake
    or ordinary traffic before negotiation. Reject a method outside the negotiated
    set with `unsupported_capability` before any side effect. A change to required
-   fields, existing message semantics or the closed capability set needs a new
-   protocol version. Delegated agent and tool methods are outside v1.
+   fields or existing message semantics needs a new protocol version. A new
+   capability does not: a client names only the one it is about to use, and a host
+   that does not know it closes the connection before any side effect. Delegated agent and tool methods are outside v1.
 2. A request ID correlates one method, zero or more chunks and exactly one terminal
    `stream-end` or `error` while connected. IDs may interleave. Count chunks per ID
    from `seq: 0`, increment by one across channels and require `count` to match.
@@ -192,6 +194,13 @@ spent after all, the next attempt gets `refresh_token_reused`, a terminal error.
 Serialize sign-out with refresh so a late result cannot restore credentials.
 Clear unusable tokens on terminal refresh errors, including `refresh_token_reused`.
 Keep credentials through transient failures.
+
+## Antigravity setup
+
+`antigravity.status`, `antigravity.install` and `antigravity.signIn` take empty `params`
+and return `{ installed: false } | { installed: true; version: string; signedIn: boolean }`.
+No path, address, command or account detail crosses the bridge. See the
+[proof of concept](antigravity-poc.md).
 
 ## Data operations
 

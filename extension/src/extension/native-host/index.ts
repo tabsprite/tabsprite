@@ -4,12 +4,10 @@ import type { PlanCommand, PlanReply } from '@src/ui/chatgpt';
 import { BridgeError, id } from '../../../../packages/bridge-protocol/index';
 import { NativeHostClient } from './client';
 import { KEY, saveModels } from './provider';
+import { listen } from './listen';
 import { probe } from './probe';
 
 async function execute(cmd: PlanCommand, signal: AbortSignal): Promise<PlanReply> {
-  if (!(await chrome.permissions.contains({ permissions: ['nativeMessaging'] }))) throw new BridgeError('unavailable');
-  // A worker that started before the permission was granted can lack the function until the extension reloads.
-  if (typeof chrome.runtime.connectNative !== 'function') return { type: 'error', reason: 'reload' };
   const client = new NativeHostClient();
   const saved = id.optional().safeParse((await chrome.storage.local.get(KEY))[KEY]);
   if (!saved.success) throw new BridgeError('account_mismatch');
@@ -88,34 +86,5 @@ export function listenForChatGPT() {
     z.strictObject({ op: z.enum(['signOut', 'models']), accountRef: id }),
     z.strictObject({ op: z.literal('probe'), accountRef: id, model: z.string().min(1).max(128) }),
   ]);
-  const options = chrome.runtime.getURL('/options.html');
-  chrome.runtime.onConnect.addListener(port => {
-    if (port.name !== CHATGPT_PORT) return;
-    if (
-      port.sender?.id !== chrome.runtime.id ||
-      port.sender.url?.split('#')[0] !== options ||
-      (port.sender.frameId !== undefined && port.sender.frameId !== 0)
-    ) {
-      port.disconnect();
-      return;
-    }
-    const controller = new AbortController();
-    port.onDisconnect.addListener(() => controller.abort());
-    let started = false;
-    port.onMessage.addListener((value: unknown) => {
-      const parsed = command.safeParse(value);
-      if (started || !parsed.success) {
-        controller.abort();
-        port.disconnect();
-        return;
-      }
-      started = true;
-      void execute(parsed.data, controller.signal)
-        .catch(failure)
-        .then(reply => {
-          if (!controller.signal.aborted) port.postMessage(reply);
-        })
-        .catch(() => controller.abort());
-    });
-  });
+  listen(CHATGPT_PORT, command, execute, failure);
 }

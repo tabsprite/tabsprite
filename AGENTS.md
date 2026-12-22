@@ -31,13 +31,14 @@ One upstream rule is deliberately relaxed: "Nothing outside the extension can dr
 
 - **In scope:** connecting a Telegram bot (QR code, or a token pasted by hand), running tasks from Telegram, progress, confirmations, questions, screenshots on request, and the settings for these.
 - **Experimental:** tasks on a ChatGPT plan, macOS on Apple silicon only. Its tokens stay in the host, never in Chrome. A plan model is never replaced by another model on its own, and a refusal such as a usage limit ends the run without a retry.
+- **Proof of concept:** the host installs Google's `agy` and starts its sign-in. No task runs on it. Never read its credentials, and never use it as a model behind our own agent loop: Google's terms forbid both. See `docs/subscriptions/antigravity-poc.md`.
 - **Out of scope, don't add unless asked:** other chat apps, group chats, several users per bot, browsers other than Chrome, desktop or file system control, scheduled tasks, memory, skills, hosted models or cloud browsers, paid features, keeping the computer awake.
 
 ## Keep the fork easy to merge
 
 This constraint shapes most decisions here.
 
-- New code goes in `src/telegram/`, `src/options/TelegramSection.tsx` and `worker/`. ChatGPT plan code goes in `src/extension/native-host/`, `src/llm/chatgpt.ts`, `src/llm/plan.ts`, `src/ui/chatgpt.ts`, `src/options/ChatGPTSection.tsx`, `packages/` and `installers/`.
+- New code goes in `src/telegram/`, `src/options/TelegramSection.tsx` and `worker/`. ChatGPT plan code goes in `src/extension/native-host/`, `src/llm/chatgpt.ts`, `src/llm/plan.ts`, `src/ui/chatgpt.ts`, `src/options/ChatGPTSection.tsx`, `packages/` and `installers/`. Antigravity code goes beside it, in files named after it.
 - Upstream files get small hooks only, a few lines each.
 - Don't reformat, rename, move or refactor upstream files, and don't fix unrelated upstream problems along the way.
 - Don't change the agent loop, the browser control layer, the permission logic or the prompt cards. If a task seems to need that, stop and ask.
@@ -66,7 +67,7 @@ Telegram <-> src/telegram <-> RunManager.handle() / Journal <-> agent <-> browse
 | Protocol types | `src/ui/protocol.ts` | `PanelCommand`, `PanelEvent`, `OpenPrompt` |
 | Settings page | `SECTIONS` in `src/options/App.tsx` | The Telegram section |
 | Storage | `createStorage()` in `src/store/storage.ts` | The `na.telegram` key in `chrome.storage.local` |
-| ChatGPT worker wiring | `src/extension/index.ts` | Listen for the settings page's requests |
+| ChatGPT and Antigravity worker wiring | `src/extension/index.ts` | Listen for the settings page's requests |
 | ChatGPT provider | `createModel()` in `src/llm/providers.ts`, `resolveModel()` in `src/extension/models.ts` | The kind `chatgpt`, whose requests go through the host |
 | ChatGPT model choice | `usableModel()` in `src/store/settings.ts`, `pickModel()` in `src/side-panel/Composer.tsx` | A plan model has no fallback |
 | ChatGPT refusals | `#launch()` in `src/extension/run-manager.ts`, `unwrapError()` in `src/llm/errors.ts` | Hand the queue back; keep the reason's text |
@@ -161,7 +162,7 @@ To release:
 - One change per branch and pull request, with a diff limited to it.
 - Ask before adding a dependency or a manifest permission. The manifest already has what Telegram needs.
 - Unit test the pure parts of `src/telegram/` (parsing, owner check, deduplication, rendering, splitting long messages) with a fake Bot API. Tests never call the real Telegram API or need a real token.
-- User-facing text goes through the catalogues in `src/ui/locales/`, under `telegram.*` or `chatgpt.*`, in all three: `en`, `zh_CN`, `zh_TW`.
+- User-facing text goes through the catalogues in `src/ui/locales/`, under `telegram.*`, `chatgpt.*` or `antigravity.*`, in all three: `en`, `zh_CN`, `zh_TW`.
 - Check Bot API behaviour against the [official documentation](https://core.telegram.org/bots/api) rather than memory, managed bots above all: they are new.
 - Code, comments, commits and docs are in English. Commit messages use the present tense ("Add feature").
 - Don't add AI attribution to commits or pull requests: no `Co-Authored-By` lines for an assistant, no "Generated with" lines.

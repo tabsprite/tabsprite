@@ -17,6 +17,12 @@ import type { Capability, Operation, Result, Turn } from '../../../../packages/b
 type Params<K extends Capability> = Extract<Operation, { method: K }>['params'];
 /** How long a reply may stay silent: a model can reason for minutes before it says anything. */
 const SILENCE = 300_000;
+/** Operations that wait for the user or a download, a little longer than the host's own limits. */
+const UNARY: Partial<Record<Capability, number>> = {
+  'auth.signIn': 185_000,
+  'antigravity.signIn': 185_000,
+  'antigravity.install': 605_000,
+};
 // Without a known account the host may still return to a registration an unfinished sign-in left.
 const authorization = (url: string, returning: boolean) =>
   checkAuthorization(url, true) || (!returning && checkAuthorization(url, false));
@@ -95,7 +101,7 @@ export class NativeHostClient {
               throw new BridgeError('unsupported_capability');
             this.hostVersion = /^\d+\.\d+\.\d+$/.test(f.hostVersion) ? f.hostVersion : undefined;
             ready = true;
-            arm(method === 'auth.signIn' ? 185_000 : emit ? SILENCE : 60_000);
+            arm(emit ? SILENCE : (UNARY[method] ?? 60_000));
             port.postMessage(message.data);
             return;
           }

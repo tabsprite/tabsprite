@@ -5,10 +5,15 @@ import { describe, log } from './log.ts';
 import metadata from '../package.json' with { type: 'json' };
 
 export type Send = (channel: Exclude<Channel, 'result'>, data: string) => Promise<void>;
-export type Handler = (op: Operation, signal: AbortSignal, send: Send) => Promise<unknown>;
+export type Handler<O extends Operation = Operation> = (op: O, signal: AbortSignal, send: Send) => Promise<unknown>;
 
-// A task's turn can reason for minutes, and the user has to finish signing in.
-const TIMEOUTS: Partial<Record<Capability, number>> = { 'auth.signIn': 180_000, 'responses.stream': 600_000 };
+// A task's turn can reason for minutes, the user has to finish signing in, and a download can be slow.
+const TIMEOUTS: Partial<Record<Capability, number>> = {
+  'auth.signIn': 180_000,
+  'responses.stream': 600_000,
+  'antigravity.install': 600_000,
+  'antigravity.signIn': 180_000,
+};
 
 function failure(requestId: string, error: unknown): HostFrame {
   const code = error instanceof BridgeError ? error.code : 'internal_error';

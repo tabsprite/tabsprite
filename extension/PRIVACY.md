@@ -56,6 +56,10 @@ Chrome stores an opaque registration reference. The extension receives sign-in a
 
 Sign out in the ChatGPT plan section before uninstalling. The host attempts remote revocation and removes session credentials locally. It retains the registration mapping for later sign-in. Clearing browser data or uninstalling the extension leaves the host and its files in place. See the [host removal instructions](../packages/README.md#removal).
 
+## Experimental Antigravity setup
+
+Settings → Antigravity can set up Google's command line program `agy` on your Mac, through the same local program. When you click **Download and install agy**, the local program downloads it from Google, checks Google's signature and puts it in `~/.local/bin`. Like any download, this shows Google your IP address. When you click **Sign in with Google**, `agy` opens Google's sign-in page in your default browser and keeps the credentials itself. TabSprite does not read them. The extension learns only whether `agy` is installed, its version and whether it is signed in. No task runs on it, so nothing from your tasks or pages goes to it. `agy` is Google's program, under Google's terms and privacy policy, and stays on your Mac when you remove TabSprite.
+
 ## What is sent to Telegram
 
 Nothing, unless you connect a Telegram bot in Settings → Telegram. Then your browser talks directly to Telegram's Bot API (`api.telegram.org`), with no server of ours in between. Only connecting with a QR code uses one, as described below.

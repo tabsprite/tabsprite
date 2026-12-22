@@ -25,13 +25,13 @@ TabSprite is a fork of [Nanobrowser](https://github.com/nanobrowser/nanobrowser)
 
 Upstream's own guide is `extension/AGENTS.md`: its architecture, layer invariants, import rules and toolchain. Read it before changing code in `extension/`, and follow it, but don't edit it. Where the two disagree, this file wins, even though the other one is nearer the code.
 
-One upstream rule is deliberately relaxed: "Nothing outside the extension can drive the layer or the agent." The paired Telegram owner can, only through `src/telegram/` and only under the security rules below.
+One upstream rule is deliberately relaxed: "Nothing outside the extension can drive the layer or the agent." The paired Telegram owner can, only through `src/telegram/` and only under the security rules below. For a task the user started on an Antigravity model, Google's `agy` can call the agent's own tools, only through `src/extension/native-host/antigravity-run.ts`, for that one run.
 
 ## Scope
 
 - **In scope:** connecting a Telegram bot (QR code, or a token pasted by hand), running tasks from Telegram, progress, confirmations, questions, screenshots on request, and the settings for these.
 - **Experimental:** tasks on a ChatGPT plan, macOS on Apple silicon only. Its tokens stay in the host, never in Chrome. A plan model is never replaced by another model on its own, and a refusal such as a usage limit ends the run without a retry.
-- **Proof of concept:** the host installs Google's `agy` and starts its sign-in. No task runs on it. Never read its credentials, and never use it as a model behind our own agent loop: Google's terms forbid both. See `docs/subscriptions/antigravity-poc.md`.
+- **Experimental:** tasks on the user's Google account through Google's `agy`, on the same host. `agy` runs its own loop and gets only the tools of the run; every call takes the same path to the browser as our loop's, with the same approvals. Never read its credentials, and never use it as a model behind our own agent loop: Google's terms forbid both. It updates itself, so keep every layer that takes its own tools away, and check them again on a new version. The rules above for a plan's model hold here too. See `docs/subscriptions/antigravity-poc.md`.
 - **Out of scope, don't add unless asked:** other chat apps, group chats, several users per bot, browsers other than Chrome, desktop or file system control, scheduled tasks, memory, skills, hosted models or cloud browsers, paid features, keeping the computer awake.
 
 ## Keep the fork easy to merge
@@ -72,6 +72,7 @@ Telegram <-> src/telegram <-> RunManager.handle() / Journal <-> agent <-> browse
 | ChatGPT model choice | `usableModel()` in `src/store/settings.ts`, `pickModel()` in `src/side-panel/Composer.tsx` | A plan model has no fallback |
 | ChatGPT refusals | `#launch()` in `src/extension/run-manager.ts`, `unwrapError()` in `src/llm/errors.ts` | Hand the queue back; keep the reason's text |
 | ChatGPT in the menus | `src/side-panel/App.tsx`, `src/side-panel/ModelMenu.tsx`, `src/options/ProvidersSection.tsx` | Suggested models; the plan's row |
+| Antigravity runs | `#launch()` and `#compact()` in `src/extension/run-manager.ts`, `resolveModel()` in `src/extension/models.ts` | `DelegatedRun` in place of `AgentLoop`. It extends that class for the first turn, hand-overs, guards and unverified actions: after an upstream merge, check what changed there |
 | ChatGPT build | `wxt.config.ts`, `tsconfig.json`, `vitest.config.mts` | `../packages` resolves `zod` from the extension |
 | ChatGPT permission | `src/ui/manifest-permissions.ts` | `nativeMessaging`, optional |
 

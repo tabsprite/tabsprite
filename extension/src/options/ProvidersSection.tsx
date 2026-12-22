@@ -5,7 +5,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { listModels, MAX_CONTEXT_WINDOW, MIN_CONTEXT_WINDOW } from '@src/llm';
 import type { ConnectionResult, ModelList, ProviderKind } from '@src/llm';
-import { PLAN } from '@src/llm/plan';
+import { AGY } from '@src/llm/antigravity';
+import { isPlan, PLAN } from '@src/llm/plan';
 import type { ReasoningEffort } from '@src/llm/catalogue';
 import {
   autoWindow,
@@ -90,6 +91,7 @@ const VENDORS: ProviderKind[] = ['openai', 'anthropic', 'gemini', 'bedrock'];
 const CHOICES: Array<{ value: string; label: string }> = [
   ...VENDORS.map(kind => ({ value: kind, label: kindInfo(kind).label })),
   { value: PLAN, label: 'ChatGPT' },
+  { value: AGY, label: 'Antigravity' },
   ...PRESETS.map(p => ({ value: p.id, label: p.label })),
   ...KINDS.filter(k => !VENDORS.includes(k.kind)).map(k => ({ value: k.kind, label: k.label })),
 ];
@@ -129,8 +131,8 @@ export function ProvidersSection() {
   const settings = useStorage(settingsStorage, DEFAULT_SETTINGS);
 
   const add = async (choice: string) => {
-    // The plan has no key: it is set up in its own section, which adds it here.
-    if (choice === PLAN) return void (location.hash = PLAN);
+    // A plan has no key: it is set up in its own section, which adds it here.
+    if (isPlan(choice)) return void (location.hash = choice);
     const preset = PRESETS.find(p => p.id === choice);
     const kind = preset ? 'openai-compatible' : (choice as ProviderKind);
     const info = kindInfo(kind);
@@ -206,7 +208,7 @@ export function ProvidersSection() {
         {providers.length ? (
           <ul className="divide-y divide-nb-border border-y border-nb-border">
             {providers.map(p =>
-              p.id === PLAN ? <PlanItem key={p.id} provider={p} /> : <ProviderItem key={p.id} provider={p} />,
+              isPlan(p.id) ? <PlanItem key={p.id} provider={p} /> : <ProviderItem key={p.id} provider={p} />,
             )}
           </ul>
         ) : null}
@@ -281,7 +283,7 @@ function WindowField({ model, providers }: { model: ModelRef; providers: Provide
  */
 function AddProvider({ onAdd }: { onAdd: (choice: string) => void }) {
   const [choice, setChoice] = useState<string>(CHOICES[0].value);
-  const choices = CHOICES.map(c => (c.value === PLAN ? { ...c, label: t('chatgpt.title') } : c));
+  const choices = CHOICES.map(c => (isPlan(c.value) ? { ...c, label: t(`${c.value}.title`) } : c));
   return (
     <div className="mt-4 flex items-center gap-8 self-center">
       <ChoiceMenu label={t('models.addProvider')} choices={choices} value={choice} onChoose={setChoice} />
@@ -408,20 +410,21 @@ function Line({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** The ChatGPT plan in the list: its models, and a link to the section that manages it. */
+/** A plan in the list: its models, and a link to the section that manages it. */
 function PlanItem({ provider }: { provider: ProviderConfig }) {
+  const id = provider.id === AGY ? AGY : PLAN;
   return (
     <li className="flex flex-col gap-2 py-6">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">{t('chatgpt.title')}</span>
+        <span className="font-medium">{t(`${id}.title`)}</span>
         <span className="flex-1" />
-        <Button onClick={() => void (location.hash = PLAN)}>{t('chatgpt.manage')}</Button>
+        <Button onClick={() => void (location.hash = id)}>{t('chatgpt.manage')}</Button>
         <button
           type="button"
           aria-label={t('models.removeProvider')}
           title={t('models.removeProvider')}
           className={ICON_BUTTON}
-          onClick={() => void providersStorage.set(list => list.filter(p => p.id !== PLAN))}>
+          onClick={() => void providersStorage.set(list => list.filter(p => p.id !== id))}>
           <TrashIcon size={16} />
         </button>
       </div>

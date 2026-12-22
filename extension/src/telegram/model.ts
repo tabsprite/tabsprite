@@ -1,5 +1,5 @@
 // Choosing a model and reasoning effort from Telegram (`/model`), following the same rules as the side panel's picker.
-import { makePair, PLAN, planRoles } from '@src/llm';
+import { isPlan, makePair, planRoles } from '@src/llm';
 import type { PlanRole, ReasoningEffort, ReasoningSupport } from '@src/llm';
 import { capabilityOf, usableModel } from '@src/store/settings';
 import type { ProviderConfig, Settings } from '@src/store/settings';
@@ -39,7 +39,7 @@ export function listModels(providers: ProviderConfig[]): ListedModel[] {
   const activeProviders = providers.filter(p => p.models.some(m => !m.noToolCalling));
   const withProvider = activeProviders.length > 1;
   return activeProviders.flatMap(p => {
-    const roles = p.id === PLAN ? planRoles(p.models.map(m => m.name)) : undefined;
+    const roles = isPlan(p.id) ? planRoles(p.models.map(m => m.name)) : undefined;
     return p.models
       .filter(m => !m.noToolCalling)
       .map(m => {

@@ -193,3 +193,52 @@ it('cannot return a result if the SDK received completion but the port then fail
     ),
   ).rejects.toMatchObject({ code: 'unavailable' });
 });
+
+it('carries a task on agy both ways, and stops the clock while a call is open', async () => {
+  vi.useFakeTimers();
+  try {
+    const posted: Array<Record<string, unknown>> = [];
+    const disconnect = vi.fn();
+    let receive!: (data: unknown) => void;
+    const connectNative = () => ({
+      onMessage: { addListener: (fn: typeof receive) => (receive = fn) },
+      onDisconnect: { addListener: vi.fn() },
+      disconnect,
+      postMessage: (value: Record<string, unknown>) => void posted.push(value),
+    });
+    vi.stubGlobal('chrome', { runtime: { connectNative, getManifest: () => ({ version: '1' }) } });
+    const events: unknown[] = [];
+    const task = {
+      model: 'gemini-helium-low',
+      instructions: 'x',
+      tools: [{ name: 'a', description: '', parameters: {} }],
+    };
+    const port = new NativeHostClient().agent(task, new AbortController().signal, e => events.push(e));
+    let ended: unknown;
+    port.ended.catch(error => (ended = error.code));
+    // Sent before the host has answered: kept, and in order.
+    port.send({ type: 'prompt', parts: [{ text: 'go' }] });
+    const capabilities = ['antigravity.run'];
+    receive({ type: 'hello-ack', requestId: 'hello', protocol: 1, hostVersion: '0.5.0', capabilities });
+    expect(posted.map(p => p.type)).toEqual(['hello', 'request', 'agent-input']);
+    const { requestId } = posted[1];
+    let seq = 0;
+    const chunk = (data: string) => receive({ type: 'stream-chunk', channel: 'agent', requestId, seq: seq++, data });
+    const call = { type: 'call', callId: 'c', name: 'a', input: {} };
+    const text = JSON.stringify(call) + '\n';
+    chunk(text.slice(0, 9));
+    expect(events).toEqual([]);
+    chunk(text.slice(9));
+    expect(events).toEqual([call]);
+    // The user takes an hour to answer.
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(ended).toBeUndefined();
+    port.send({ type: 'result', callId: 'c', text: 'ok', isError: false });
+    await vi.advanceTimersByTimeAsync(301_000);
+    expect(ended).toBe('timeout');
+    expect(posted.at(-1)).toEqual({ type: 'cancel', requestId });
+    expect(disconnect).toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});

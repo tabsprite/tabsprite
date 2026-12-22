@@ -1,4 +1,5 @@
 // The ChatGPT plan as one of the configured providers: its entry in the providers, and the transport its runs use.
+import type { AGY } from '@src/llm/antigravity';
 import { PLAN, PlanError, planRoles } from '@src/llm/plan';
 import { planFetch } from '@src/llm/chatgpt';
 import { providersStorage, settingsStorage, usableModel } from '@src/store/settings';
@@ -13,35 +14,39 @@ import { NativeHostClient } from './client';
 export const KEY = 'tabsprite.chatgpt.registration';
 
 /**
- * Writes the models the account lists as the plan's provider, the suggested ones first. It is the default only when no
+ * Writes a plan's provider with the models its account lists, the suggested ones first. It is the default only when no
  * model is usable yet: a default the user has is never changed.
  */
-export async function saveModels(models: Result['models.list']['models']): Promise<void> {
-  const roles = planRoles(models.map(m => m.slug));
+export async function savePlan(id: typeof PLAN | typeof AGY, name: string, models: ModelEntry[]): Promise<void> {
+  const roles = planRoles(models.map(m => m.name));
   const order = [...roles.keys()];
-  const rank = (slug: string) => (roles.has(slug) ? order.indexOf(slug) : order.length);
-  const at = new Date().toISOString();
-  const listed = [...models].sort((a, b) => rank(a.slug) - rank(b.slug));
+  const rank = (model: string) => (roles.has(model) ? order.indexOf(model) : order.length);
+  const listed = [...models].sort((a, b) => rank(a.name) - rank(b.name));
   await providersStorage.set(list => {
-    const old = list.find(p => p.id === PLAN);
-    const entries: ModelEntry[] = listed.map(m => ({
-      ...old?.models.find(o => o.name === m.slug),
-      name: m.slug,
-      fromApi: {
-        at,
-        ...(m.context_window ? { contextWindow: m.context_window } : {}),
-        ...(m.efforts ? { reasons: m.efforts.length > 0, acceptsNone: m.efforts.includes('none') } : {}),
-      },
-    }));
-    const provider: ProviderConfig = { id: PLAN, kind: PLAN, name: 'ChatGPT', models: entries };
-    return old ? list.map(p => (p.id === PLAN ? provider : p)) : [...list, provider];
+    const old = list.find(p => p.id === id);
+    const entries = listed.map(m => ({ ...old?.models.find(o => o.name === m.name), ...m }));
+    const provider: ProviderConfig = { id, kind: id, name, models: entries };
+    return old ? list.map(p => (p.id === id ? provider : p)) : [...list, provider];
   });
-  const model = order[0] ?? listed[0]?.slug;
+  const model = order[0] ?? listed[0]?.name;
   const providers = await providersStorage.get();
   if (model)
     await settingsStorage.set(s =>
-      s.defaultModel || usableModel(providers) ? s : { ...s, defaultModel: { providerId: PLAN, model } },
+      s.defaultModel || usableModel(providers) ? s : { ...s, defaultModel: { providerId: id, model } },
     );
+}
+
+export async function saveModels(models: Result['models.list']['models']): Promise<void> {
+  const at = new Date().toISOString();
+  const entries = models.map(m => ({
+    name: m.slug,
+    fromApi: {
+      at,
+      ...(m.context_window ? { contextWindow: m.context_window } : {}),
+      ...(m.efforts ? { reasons: m.efforts.length > 0, acceptsNone: m.efforts.includes('none') } : {}),
+    },
+  }));
+  await savePlan(PLAN, 'ChatGPT', entries);
 }
 
 /** What the user reads when a plan request fails. None of these is retried, and none moves to another model. */

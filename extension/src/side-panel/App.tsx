@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncE
 import { capabilityOf, DEFAULT_SETTINGS, keysStorage, providersStorage, settingsStorage } from '@src/store/settings';
 import type { ProviderConfig } from '@src/store/settings';
 import type { LivePair, ModelRef, PermissionMode } from '@src/store/types';
-import { PLAN, planRoles } from '@src/llm/plan';
+import { isPlan, planRoles } from '@src/llm/plan';
 import { makePair } from '@src/llm/profiles';
 import type { ReasoningEffort } from '@src/llm/catalogue';
 import { useStorage } from '@src/ui/hooks';
@@ -189,7 +189,7 @@ export function App() {
   const models: ModelChoice[] = useMemo(
     () =>
       providers.flatMap(p => {
-        const roles = p.id === PLAN ? planRoles(p.models.map(m => m.name)) : undefined;
+        const roles = isPlan(p.id) ? planRoles(p.models.map(m => m.name)) : undefined;
         return p.models
           .filter(m => !m.noToolCalling)
           .map(m => {

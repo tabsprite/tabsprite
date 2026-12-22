@@ -11,8 +11,17 @@ import {
   operation,
   checkAuthorization,
   Events,
+  agentEvent,
 } from '../../../../packages/bridge-protocol/index';
-import type { Capability, Operation, Result, Turn } from '../../../../packages/bridge-protocol/index';
+import type {
+  AgentEvent,
+  AgentInput,
+  AgentTask,
+  Capability,
+  Operation,
+  Result,
+  Turn,
+} from '../../../../packages/bridge-protocol/index';
 
 type Params<K extends Capability> = Extract<Operation, { method: K }>['params'];
 /** How long a reply may stay silent: a model can reason for minutes before it says anything. */
@@ -27,6 +36,17 @@ const UNARY: Partial<Record<Capability, number>> = {
 const authorization = (url: string, returning: boolean) =>
   checkAuthorization(url, true) || (!returning && checkAuthorization(url, false));
 const bytes = (value: string) => new TextEncoder().encode(value).length;
+
+export interface AgentTaskPort {
+  send: (input: AgentInput) => void;
+  ended: Promise<never>;
+}
+/** Both directions of a task: what the host reports, and what it is sent once it has taken the request. */
+interface Conversation {
+  emit: (event: AgentEvent) => void;
+  waiting: AgentInput[];
+  send?: (input: AgentInput) => void;
+}
 
 export class NativeHostClient {
   // Diagnostic only. Gate operations on the negotiated protocol and capabilities.
@@ -43,7 +63,22 @@ export class NativeHostClient {
     await this.#exchange('responses.stream', { accountRef, body }, signal, emit);
   }
 
-  #exchange<K extends Capability>(method: K, params: Params<K>, signal: AbortSignal, emit?: (text: string) => void) {
+  /** Starts a task on `agy`. `ended` rejects when it is over, `cancelled` once `signal` ends it, and never resolves. */
+  agent(task: AgentTask, signal: AbortSignal, emit: (event: AgentEvent) => void): AgentTaskPort {
+    const talk: Conversation = { emit, waiting: [] };
+    const ended = this.#exchange('antigravity.run', task, signal, undefined, talk).then(() => {
+      throw new BridgeError('internal_error');
+    });
+    return { ended, send: input => (talk.send ? talk.send(input) : void talk.waiting.push(input)) };
+  }
+
+  #exchange<K extends Capability>(
+    method: K,
+    params: Params<K>,
+    signal: AbortSignal,
+    emit?: (text: string) => void,
+    conversation?: Conversation,
+  ) {
     return new Promise<string>((resolve, reject) => {
       if (signal.aborted) return reject(new BridgeError('cancelled'));
       const requestId = crypto.randomUUID();
@@ -58,6 +93,8 @@ export class NativeHostClient {
       let seq = 0;
       let total = 0;
       const chunks: string[] = [];
+      let line = '';
+      const calls = new Set<string>();
       let timeout: ReturnType<typeof setTimeout>;
       const arm = (ms: number) => {
         clearTimeout(timeout);
@@ -101,8 +138,20 @@ export class NativeHostClient {
               throw new BridgeError('unsupported_capability');
             this.hostVersion = /^\d+\.\d+\.\d+$/.test(f.hostVersion) ? f.hostVersion : undefined;
             ready = true;
-            arm(emit ? SILENCE : (UNARY[method] ?? 60_000));
+            arm(emit || conversation ? SILENCE : (UNARY[method] ?? 60_000));
             port.postMessage(message.data);
+            if (conversation) {
+              conversation.send = input => {
+                if (settled) return;
+                const frame = { type: 'agent-input', requestId, input };
+                if (bytes(JSON.stringify(frame)) > MAX_REQUEST) return close(new BridgeError('too_large'));
+                port.postMessage(frame);
+                if (input.type === 'result') calls.delete(input.callId);
+                // The clock runs only while `agy` works, not while a tool does or the user is asked.
+                if (!calls.size) arm(SILENCE);
+              };
+              conversation.waiting.splice(0).forEach(conversation.send);
+            }
             return;
           }
           if (f.type === 'stream-end') {
@@ -113,14 +162,31 @@ export class NativeHostClient {
           }
           if (f.type !== 'stream-chunk' || f.seq !== seq++) throw new BridgeError('invalid_request');
           if (f.channel === 'authorize') {
-            if (method !== 'auth.signIn' || seq !== 1 || !authorization(f.data, !!params.accountRef))
+            if (
+              method !== 'auth.signIn' ||
+              seq !== 1 ||
+              !authorization(f.data, 'accountRef' in params && !!params.accountRef)
+            )
               throw new BridgeError('invalid_request');
             authorized = true;
             void chrome.tabs.create({ url: f.data }).catch(() => close(new BridgeError('unavailable')));
           } else if (emit && f.channel === 'sse') {
             arm(SILENCE);
             for (const block of events.push(f.data)) emit(block);
-          } else if (!emit && f.channel === 'result') {
+          } else if (conversation && f.channel === 'agent') {
+            line += f.data;
+            if (line.length > MAX_REQUEST) throw new BridgeError('too_large');
+            const lines = line.split('\n');
+            line = lines.pop()!;
+            for (const one of lines) {
+              const event = agentEvent.parse(JSON.parse(one));
+              if (event.type === 'call') calls.add(event.callId);
+              if (event.type === 'turn') calls.clear();
+              if (calls.size || event.type === 'turn') clearTimeout(timeout);
+              else arm(SILENCE);
+              conversation.emit(event);
+            }
+          } else if (!emit && !conversation && f.channel === 'result') {
             total += bytes(f.data);
             if (total > MAX_REQUEST) throw new BridgeError('too_large');
             chunks.push(f.data);

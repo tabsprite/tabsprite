@@ -1,7 +1,7 @@
-// Runs on the ChatGPT plan, through the real run manager, loop and SDK with a fake host: what a turn sends, and that a
+// Runs on a plan, ChatGPT's in most tests, through the real run manager, loop and SDK with a fake host: what a turn sends, and that a
 // refusal ends the run with nothing sent again and no other model used.
 import 'fake-indexeddb/auto';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
 import { closeDb } from '@src/store/db';
 import { getRun, putRun } from '@src/store/conversations';
@@ -11,7 +11,7 @@ import type { PanelEvent } from '@src/ui/protocol';
 import { BridgeError } from '../../../../../packages/bridge-protocol/index';
 import type { Turn } from '../../../../../packages/bridge-protocol/index';
 import { NativeHostClient } from '../client';
-import { KEY, saveModels } from '../provider';
+import { KEY, saveModels, savePlan } from '../provider';
 
 vi.mock('../../layer', () => ({
   addPromptRoute: () => undefined,
@@ -244,4 +244,69 @@ it('says to sign in when no account is registered', async () => {
   await ended();
   expect((await getRun(connection.conversationId!))?.reason).toMatch(/not signed in/);
   expect(sent).toHaveLength(0);
+});
+
+describe('on Antigravity', () => {
+  const HELIUM = { providerId: 'antigravity', model: 'gemini-helium' };
+  const profile = { fromApi: { at: '', contextWindow: 100_000, vision: true, reasons: true, acceptsNone: false } };
+  beforeEach(async () => {
+    await providersStorage.set([METERED]);
+    await savePlan('antigravity', 'Antigravity', [
+      { name: 'gemini-4-neon', ...profile },
+      { name: 'gemini-helium', ...profile },
+    ]);
+  });
+  /** `agy`, whose one turn says `text` and ends as `end`. */
+  function agy(end: Promise<'complete' | 'limit'>, text = '') {
+    const tasks: string[] = [];
+    vi.spyOn(NativeHostClient.prototype, 'agent').mockImplementation((task, signal, emit) => {
+      tasks.push(task.model);
+      const ended = new Promise<never>((_, reject) =>
+        signal.addEventListener('abort', () => reject(new BridgeError('cancelled'))),
+      );
+      const send = async () => {
+        const how = await end;
+        if (text) emit({ type: 'text', text });
+        emit({ type: 'turn', end: how });
+      };
+      return { ended, send: () => void send() };
+    });
+    return tasks;
+  }
+
+  it('runs the task there, with the suggested model first and the chosen effort', async () => {
+    expect((await providersStorage.get())[1].models.map(m => m.name)).toEqual(['gemini-helium', 'gemini-4-neon']);
+    const tasks = agy(Promise.resolve('complete'), 'Hello.');
+    const { send, ended, connection } = await manager();
+    await send('Say hello', HELIUM);
+    await ended();
+    expect(tasks).toEqual(['gemini-helium-medium']);
+    const run = await getRun(connection.conversationId!);
+    expect(run).toMatchObject({ status: 'done', outcome: 'success', model: { provider: 'antigravity' } });
+    expect(network).not.toHaveBeenCalled();
+  });
+
+  it('ends at a used-up quota, hands the queue back and uses no other model', async () => {
+    const end = Promise.withResolvers<'limit'>();
+    const tasks = agy(end.promise);
+    const { runs, send, ended, events, connection } = await manager();
+    await send('Do it', HELIUM);
+    await vi.waitFor(() => expect(tasks).toHaveLength(1), 5000);
+    await send('And this', HELIUM);
+    end.resolve('limit');
+    await ended();
+    expect((await getRun(connection.conversationId!))?.reason).toMatch(/quota/);
+    expect(events).toContainEqual(
+      expect.objectContaining({ type: 'queue', items: [], returned: [expect.objectContaining({ text: 'And this' })] }),
+    );
+    await runs.handle(connection, { type: 'compact', conversationId: connection.conversationId! });
+    expect(JSON.stringify(events.at(-1))).toMatch(/Nothing to compact/);
+    // The browser forgot the choice: the default is not taken in its place.
+    for (const key of Object.keys(session)) delete session[key];
+    await send('Go on', null);
+    await ended();
+    expect((await getRun(connection.conversationId!))?.reason).toMatch(/used Antigravity/);
+    expect(tasks).toHaveLength(1);
+    expect(network).not.toHaveBeenCalled();
+  });
 });

@@ -139,13 +139,14 @@ test('reports a refused sign-in, and stops agy when the user cancels', async t =
 test('takes no path, address or command from Chrome, and leaves the plan operations to their handler', async t => {
   const { agy } = fixture(t);
   const base = { type: 'request', requestId: 'a' };
-  for (const method of ['antigravity.status', 'antigravity.install', 'antigravity.signIn']) {
+  for (const method of ['antigravity.status', 'antigravity.install', 'antigravity.signIn', 'antigravity.models']) {
     assert.equal(clientFrame.safeParse({ ...base, method, params: {} }).success, true);
     assert.equal(clientFrame.safeParse({ ...base, method, params: { path: '/tmp/agy' } }).success, false);
   }
   const handle = route(agy, async op => op.method);
   const send = async () => {};
   const op = { type: 'request', requestId: 'a', params: {} } as const;
-  assert.equal(await handle({ ...op, method: 'auth.status' }, signal(), send), 'auth.status');
-  assert.deepEqual(await handle({ ...op, method: 'antigravity.status' }, signal(), send), { installed: false });
+  const none = (async function* () {})();
+  assert.equal(await handle({ ...op, method: 'auth.status' }, signal(), send, none), 'auth.status');
+  assert.deepEqual(await handle({ ...op, method: 'antigravity.status' }, signal(), send, none), { installed: false });
 });

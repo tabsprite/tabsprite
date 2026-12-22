@@ -104,12 +104,14 @@ protocol.
    ones and Luna for simple ones. When ChatGPT refuses a request, for example
    at a usage limit, the task stops. TabSprite never changes to another model.
 
-## Antigravity (proof of concept)
+## Antigravity (experimental)
 
 **Settings → Antigravity** lets the host install Google's `agy` in `~/.local/bin`
-and start its Google sign-in. No task runs on it yet. Removing the host leaves
-`agy` and its sign-in in place. See the
-[proof of concept](../docs/subscriptions/antigravity-poc.md).
+and start its Google sign-in. **Use for tasks** then adds the account's Gemini models
+to the model menu and to `/model` on Telegram. Gemini Helium at Medium effort is
+suggested for most tasks and Neon for complex ones. The task stops at a used-up quota,
+and TabSprite never changes to another model. Removing the host leaves `agy` and its
+sign-in in place. See [how it works](../docs/subscriptions/antigravity-poc.md#running-tasks).
 
 ## Removal
 

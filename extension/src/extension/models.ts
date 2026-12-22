@@ -1,6 +1,7 @@
 // Resolves a conversation's live model and effort to a callable model and its profile, from the stored providers and
 // keys. The key leaves storage only to build the provider client.
-import { createModel, detectContext, makePair, PLAN, resolveProfile } from '@src/llm';
+import { createModel, detectContext, isPlan, makePair, PLAN, resolveProfile } from '@src/llm';
+import { AGY } from '@src/llm/antigravity';
 import {
   capabilityOf,
   findModel,
@@ -16,6 +17,7 @@ import {
 import type { LivePair, RunRecord } from '@src/store/types';
 import type { ResolvedModel } from '@src/agent/run';
 import { t } from '@src/ui/i18n';
+import { antigravityProblem } from './native-host/antigravity';
 import { plan } from './native-host/provider';
 
 export class ModelUnavailable extends Error {}
@@ -38,12 +40,12 @@ export async function livePair(conversationId: string | null): Promise<LivePair 
 }
 
 /**
- * Refuses a run nobody chose a model for when the conversation last ran on the ChatGPT plan and would now run on another
- * provider. The live pair is lost when the browser closes, and the default may be a model paid per use.
+ * Refuses a run nobody chose a model for when the conversation last ran on a plan and would now run on another provider. The live pair is lost when the browser closes, and the default may be a model paid per use.
  */
 export async function keepPlan(conversationId: string, previous: RunRecord | undefined, pair: LivePair | null) {
-  if (previous?.model?.provider !== PLAN || pair?.model.providerId === PLAN) return;
-  if (!(await getLive(conversationId))) throw new ModelUnavailable(t('chatgpt.run.choose'));
+  const used = previous?.model?.provider;
+  if (!isPlan(used) || pair?.model.providerId === used) return;
+  if (!(await getLive(conversationId))) throw new ModelUnavailable(t(`${used}.run.choose`));
 }
 
 export async function resolveModel(pair: LivePair | null): Promise<ResolvedModel> {
@@ -58,6 +60,8 @@ export async function resolveModel(pair: LivePair | null): Promise<ResolvedModel
   const keys = await keysStorage.get();
   const host = found.provider.kind === PLAN ? await plan(found.model.name) : undefined;
   if (host && 'problem' in host) throw new ModelUnavailable(host.problem);
+  const problem = found.provider.kind === AGY ? await antigravityProblem() : undefined;
+  if (problem) throw new ModelUnavailable(problem);
   // Ollama and LM Studio are asked again at the start of each run: the window a server loads can change. A server that
   // answers and has not loaded the model clears the loaded mark, so an old loaded number never raises the window; a slow
   // or silent server keeps what was found before.

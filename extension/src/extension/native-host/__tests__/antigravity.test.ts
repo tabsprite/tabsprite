@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { providersStorage } from '@src/store/settings';
 import { ANTIGRAVITY_PORT } from '@src/ui/antigravity';
 import { BridgeError } from '../../../../../packages/bridge-protocol/index';
 import { listenForAntigravity } from '../antigravity';
@@ -41,6 +42,21 @@ it.each(['status', 'install', 'signIn'])('passes %s to the host without paramete
   receive({ op });
   expect(await reply).toEqual({ type: 'status', status: { installed: false } });
   expect(call).toHaveBeenCalledWith(`antigravity.${op}`, {}, expect.any(AbortSignal));
+});
+
+it('adds the models agy lists as a provider', async () => {
+  const { call, receive, reply } = open();
+  const data = {};
+  const set = async (items: object) => void Object.assign(data, items);
+  const area = { get: async () => data, set, onChanged: { addListener: () => undefined } };
+  Object.assign(chrome, { storage: { local: area, session: area, onChanged: area.onChanged } });
+  const ids = ['low', 'medium', 'high'].map(effort => `gemini-helium-${effort}`);
+  call.mockResolvedValue({ models: ids } as never);
+  receive({ op: 'models' });
+  expect(await reply).toEqual({ type: 'models', count: 1 });
+  expect(await providersStorage.get()).toMatchObject([
+    { id: 'antigravity', kind: 'antigravity', models: [{ name: 'gemini-helium' }] },
+  ]);
 });
 
 it('refuses anything beside the fixed operations', () => {

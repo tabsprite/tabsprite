@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import { AGY } from '@src/llm/antigravity';
+import { planRoles } from '@src/llm/plan';
+import { providersStorage } from '@src/store/settings';
+import type { ProviderConfig } from '@src/store/settings';
 import { ANTIGRAVITY_PORT } from '@src/ui/antigravity';
 import type { AntigravityCommand, AntigravityReply } from '@src/ui/antigravity';
 import { Button, Notice } from '@src/ui/components';
+import { useStorage } from '@src/ui/hooks';
 import { t } from '@src/ui/i18n';
 import type { MessageKey } from '@src/ui/i18n';
 import { SettingsCard } from './SettingsCard';
@@ -12,13 +17,20 @@ const WAITING: Record<Op, MessageKey> = {
   status: 'chatgpt.waiting',
   install: 'antigravity.installing',
   signIn: 'antigravity.signingIn',
+  models: 'antigravity.listing',
 };
+
+const NONE: ProviderConfig[] = [];
 
 export function AntigravitySection() {
   const active = useRef<chrome.runtime.Port | null>(null);
   const [busy, setBusy] = useState<Op>();
   const [status, setStatus] = useState<Status>();
   const [notice, setNotice] = useState<MessageKey>();
+  const models = useStorage(providersStorage, NONE)
+    .find(p => p.id === AGY)
+    ?.models.map(m => m.name);
+  const roles = planRoles(models ?? []);
   useEffect(() => {
     let open = true;
     void chrome.permissions.contains({ permissions: ['nativeMessaging'] }).then(granted => {
@@ -53,7 +65,9 @@ export function AntigravitySection() {
       if (active.current !== port) return;
       cancel();
       if (reply.type === 'status') setStatus(reply.status);
-      else {
+      else if (reply.type === 'models') {
+        if (!reply.count) setNotice('antigravity.noModels');
+      } else {
         if (reply.reason === 'host') setStatus(undefined);
         setNotice(reply.reason === 'reload' ? 'chatgpt.reload' : `antigravity.${reply.reason}`);
       }
@@ -74,6 +88,7 @@ export function AntigravitySection() {
           {t('antigravity.termsLink')}
         </a>
       </Notice>
+      <Notice>{t('antigravity.data')}</Notice>
       {status?.installed === false && (
         <>
           <p>{t('antigravity.missing')}</p>
@@ -97,6 +112,11 @@ export function AntigravitySection() {
             {t('antigravity.signIn')}
           </Button>
         )}
+        {status?.installed && status.signedIn && (
+          <Button variant={models ? undefined : 'primary'} disabled={!!busy} onClick={() => send('models')}>
+            {t(models ? 'antigravity.refreshModels' : 'antigravity.addModels')}
+          </Button>
+        )}
         <Button disabled={!!busy} onClick={() => void check()}>
           {t(status ? 'chatgpt.refresh' : 'antigravity.check')}
         </Button>
@@ -105,6 +125,22 @@ export function AntigravitySection() {
         )}
         {busy && <Button onClick={cancel}>{t('common.cancel')}</Button>}
       </div>
+      {!!models?.length && (
+        <div className="flex flex-col gap-2 text-sm">
+          <ul>
+            {models.map(name => {
+              const role = roles.get(name);
+              return (
+                <li key={name}>
+                  {name}
+                  {role && <span className="text-nb-muted"> · {t(`chatgpt.role.${role}`)}</span>}
+                </li>
+              );
+            })}
+          </ul>
+          <p className="text-nb-muted">{t('antigravity.models')}</p>
+        </div>
+      )}
       <div role="status">{busy ? t(WAITING[busy]) : notice && <Notice tone="warn">{t(notice)}</Notice>}</div>
       {notice === 'antigravity.host' && (
         <a href="#chatgpt" className="text-nb-link underline">

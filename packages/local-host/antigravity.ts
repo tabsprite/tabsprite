@@ -11,9 +11,10 @@ import { pipeline } from 'node:stream/promises';
 import type { ReadableStream } from 'node:stream/web';
 import { z } from 'zod';
 import { BridgeError } from '../bridge-protocol/index.ts';
-import type { PlanOperation, Result } from '../bridge-protocol/index.ts';
+import type { AgentTask, PlanOperation, Result } from '../bridge-protocol/index.ts';
+import { runTask } from './antigravity-run.ts';
 import { log } from './log.ts';
-import type { Handler } from './port.ts';
+import type { Handler, Host, Inputs, Send } from './port.ts';
 
 // What https://antigravity.google/cli/install.sh reads.
 const MANIFEST = 'https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/darwin_arm64.json';
@@ -28,12 +29,21 @@ const REQUIREMENT =
   'identifier cli and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and ' +
   'certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = EQHXZ8M8AV';
 
+// `agy models` prints an id and a name on each line, and `agy usage --json` what is left of each limit.
+const MODEL_LINE = /^([a-z][a-z0-9.-]{0,63})\t/;
+const bucket = z.object({ id: z.string(), remaining_fraction: z.number().optional() });
+const quota = z.object({
+  command: z.object({ data: z.object({ groups: z.array(z.object({ buckets: z.array(bucket) })) }) }),
+});
+
 type Status = Result['antigravity.status'];
 interface Options {
   request?: typeof fetch;
   verify?: (binary: string, signal: AbortSignal) => Promise<boolean>;
   /** Places to look after the user's own `~/.local/bin`. */
   others?: string[];
+  /** The command `agy` starts to reach a task's browser tools; the socket's path is added to it. */
+  relay?: string[];
 }
 
 /** The exit code and output of a program. Rejects when it cannot start or the operation is cancelled. */
@@ -58,8 +68,10 @@ export class Antigravity {
   readonly #request: typeof fetch;
   readonly #verify: NonNullable<Options['verify']>;
   readonly #others: string[];
+  readonly #relay: string[];
 
-  constructor(home: string, { request = fetch, verify = signedByGoogle, others }: Options = {}) {
+  constructor(home: string, { request = fetch, verify = signedByGoogle, others, relay = [] }: Options = {}) {
+    this.#relay = relay;
     this.#home = home;
     this.#request = request;
     this.#verify = verify;
@@ -72,9 +84,13 @@ export class Antigravity {
   }
 
   // Nothing else of Chrome's environment: an API key or an endpoint there would change which account `agy` uses.
-  #agy(binary: string, args: string[], signal: AbortSignal) {
+  get #env() {
     const { PATH = '/usr/bin:/bin', USER, LOGNAME, TMPDIR, LANG } = process.env;
-    return run(binary, args, { HOME: this.#home, PATH, USER, LOGNAME, TMPDIR, LANG }, signal);
+    return { HOME: this.#home, PATH, USER, LOGNAME, TMPDIR, LANG };
+  }
+
+  #agy(binary: string, args: string[], signal: AbortSignal) {
+    return run(binary, args, this.#env, signal);
   }
 
   async #find(signal: AbortSignal) {
@@ -82,6 +98,39 @@ export class Antigravity {
       if ((await lstat(path).catch(() => null)) && (await this.#verify(path, signal))) return path;
     }
     return undefined;
+  }
+
+  async #signedIn(signal: AbortSignal) {
+    const binary = await this.#find(signal);
+    if (!binary) throw new BridgeError('unavailable');
+    if ((await this.#agy(binary, ['login', '--status'], signal)).code) throw new BridgeError('auth_required');
+    return binary;
+  }
+
+  /** The ids of the models this account can use. */
+  async models(signal: AbortSignal): Promise<Result['antigravity.models']> {
+    const { code, output } = await this.#agy(await this.#signedIn(signal), ['models'], signal);
+    const models = output.split('\n').flatMap(line => MODEL_LINE.exec(line)?.[1] ?? []);
+    if (code || !models.length) throw new BridgeError('upstream_error');
+    return { models };
+  }
+
+  /** Whether the account has no quota left for Gemini models. Asking uses none. */
+  async #exhausted(binary: string, signal: AbortSignal) {
+    const { output } = await this.#agy(binary, ['usage', '--json'], signal);
+    const parsed = quota.safeParse(JSON.parse(output));
+    return (
+      parsed.success &&
+      parsed.data.command.data.groups
+        .flatMap(g => g.buckets)
+        .some(b => b.id.startsWith('gemini-') && b.remaining_fraction !== undefined && b.remaining_fraction <= 0)
+    );
+  }
+
+  async run(task: AgentTask, signal: AbortSignal, send: Send, inputs: Inputs): Promise<void> {
+    const binary = await this.#signedIn(signal);
+    const exhausted = () => this.#exhausted(binary, signal).catch(() => false);
+    await runTask({ binary, env: this.#env, relay: this.#relay, task, signal, send, inputs, exhausted });
   }
 
   async status(signal: AbortSignal): Promise<Status> {
@@ -159,8 +208,8 @@ export class Antigravity {
 }
 
 /** Sends each operation to the part of the host that serves it. */
-export function route(antigravity: Antigravity, plan: Handler<PlanOperation>): Handler {
-  return (op, signal, send) => {
+export function route(antigravity: Antigravity, plan: Handler<PlanOperation>): Host {
+  return (op, signal, send, inputs) => {
     switch (op.method) {
       case 'antigravity.status':
         return antigravity.status(signal);
@@ -168,6 +217,10 @@ export function route(antigravity: Antigravity, plan: Handler<PlanOperation>): H
         return antigravity.install(signal);
       case 'antigravity.signIn':
         return antigravity.signIn(signal);
+      case 'antigravity.models':
+        return antigravity.models(signal);
+      case 'antigravity.run':
+        return antigravity.run(op.params, signal, send, inputs);
       default:
         return plan(op, signal, send);
     }

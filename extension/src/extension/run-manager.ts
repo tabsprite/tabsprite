@@ -68,7 +68,10 @@ import type { ToolCallRequest } from '@src/llm';
 import type { DebtEntry } from '@src/agent/completion';
 import { Journal } from './journal';
 import type { Sink } from './journal';
-import { PLAN } from '@src/llm/plan';
+import { AGY } from '@src/llm/antigravity';
+import { isPlan } from '@src/llm/plan';
+import { DelegatedRun } from './native-host/antigravity-run';
+import { t } from '@src/ui/i18n';
 import { keepPlan, livePair, ModelUnavailable, resolveModel } from './models';
 import { count, deleteKeepingChoices, noteActivity, observe, runEnded, runModel, runStarted } from './analytics';
 import { endOf } from './analytics-payload';
@@ -1143,6 +1146,10 @@ export class RunManager {
     if (!conversation) return;
     try {
       const model = await resolveModel(await livePair(conversationId));
+      if (model.ref.providerId === AGY) {
+        await this.#notice(conversationId, t('antigravity.run.compact'), 'info');
+        return;
+      }
       const settings = (await settingsStorage.get()) ?? DEFAULT_SETTINGS;
       const tools = toolsForRun({ vision: model.profile.vision });
       const system = agentSystemPrompt({
@@ -1294,7 +1301,7 @@ export class RunManager {
         guards: restore?.guards ?? EMPTY_GUARDS,
         tabs: conversation.tabs,
         // Kept until this run has its own, so `keepPlan` holds however often a run is refused.
-        ...(previous?.model?.provider === PLAN ? { model: previous.model } : {}),
+        ...(previous?.model && isPlan(previous.model.provider) ? { model: previous.model } : {}),
         startedAt: now,
         updatedAt: now,
       };
@@ -1319,7 +1326,9 @@ export class RunManager {
         const session = await this.#openSession(conversationId);
         record.tabs = session.tabIds();
         const tools = toolsForRun({ vision: model.profile.vision });
-        const loop = new AgentLoop({
+        // `agy` has a loop of its own, and uses the same tools under the same rules.
+        const Loop = model.ref.providerId === AGY ? DelegatedRun : AgentLoop;
+        const loop = new Loop({
           conversationId,
           runId,
           startedAt: record.startedAt,
@@ -1380,8 +1389,8 @@ export class RunManager {
         this.broker.withdrawAll(conversationId);
         // When a run ends the debugger is detached; the next run attaches again and starts fresh.
         await this.#closeSession(conversationId);
-        // A refusal by the ChatGPT plan, such as its limit, asks for nothing more: the queue goes back as after Stop.
-        const refused = record.model?.provider === PLAN && record.outcome === 'failed' && end?.cause === 'provider';
+        // A refusal by a plan, such as its limit, asks for nothing more: the queue goes back as after Stop.
+        const refused = isPlan(record.model?.provider) && record.outcome === 'failed' && end?.cause === 'provider';
         if (refused) this.#stop(conversationId);
         // A message queued as the run was ending is sent now, as the next message. Stop gave the queue back already.
         if (!controller.signal.aborted) await this.#sendQueued(conversationId);

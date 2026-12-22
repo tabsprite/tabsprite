@@ -37,6 +37,7 @@ export const results = {
   'antigravity.status': cli,
   'antigravity.install': cli,
   'antigravity.signIn': cli,
+  'antigravity.models': z.strictObject({ models: z.array(z.string().regex(/^[\w.-]{1,64}$/)) }),
 };
 export type Result = { [K in keyof typeof results]: z.infer<(typeof results)[K]> };
 
@@ -79,6 +80,52 @@ export const turn = z.strictObject({
 });
 export type Turn = z.infer<typeof turn>;
 const target = z.strictObject({ accountRef: id });
+
+// A task `agy` runs with its own loop, using only the tools given here. The host carries each call to the extension
+// and its result back. Nothing in it names a program, a path or a setting.
+const image = z.strictObject({
+  mimeType: z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/gif']),
+  data: z.base64(),
+});
+export const agentTask = z.strictObject({
+  model: z.string().regex(/^[a-z][a-z0-9.-]{0,63}$/),
+  instructions: text.min(1),
+  tools: z
+    .array(
+      z.strictObject({
+        name: z.string().regex(/^[a-z][a-z_]{0,31}$/),
+        description: text,
+        parameters: z.record(z.string(), z.unknown()),
+      }),
+    )
+    .min(1)
+    .max(64),
+});
+export type AgentTask = z.infer<typeof agentTask>;
+export const agentInput = z.discriminatedUnion('type', [
+  z.strictObject({
+    type: z.literal('prompt'),
+    parts: z.array(z.union([z.strictObject({ text }), z.strictObject({ image })])).min(1),
+  }),
+  z.strictObject({ type: z.literal('result'), callId: id, text, isError: z.boolean(), image: image.optional() }),
+  /** Ends the turn, not the task: the next prompt continues the same conversation. */
+  z.strictObject({ type: z.literal('interrupt') }),
+]);
+export type AgentInput = z.infer<typeof agentInput>;
+const count = z.int().nonnegative();
+export const agentEvent = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('text'), text }),
+  /** Still at work, with nothing to show. */
+  z.strictObject({ type: z.literal('thinking') }),
+  z.strictObject({ type: z.literal('call'), callId: id, name, input: z.record(z.string(), z.unknown()) }),
+  z.strictObject({
+    type: z.literal('turn'),
+    /** `limit`: the account's quota is used up. `failed`: `agy` could not go on. `cut`: a limit on the turn's length. */
+    end: z.enum(['complete', 'interrupted', 'cut', 'refused', 'limit', 'failed']),
+    usage: z.strictObject({ input: count, output: count, cacheRead: count, reasoning: count }).optional(),
+  }),
+]);
+export type AgentEvent = z.infer<typeof agentEvent>;
 export const capabilities = [
   'auth.status',
   'auth.signIn',
@@ -88,6 +135,8 @@ export const capabilities = [
   'antigravity.status',
   'antigravity.install',
   'antigravity.signIn',
+  'antigravity.models',
+  'antigravity.run',
 ] as const;
 export type Capability = (typeof capabilities)[number];
 const methods = z
@@ -105,6 +154,8 @@ export const operation = z.discriminatedUnion('method', [
   request.extend({ method: z.literal('antigravity.status'), params: z.strictObject({}) }),
   request.extend({ method: z.literal('antigravity.install'), params: z.strictObject({}) }),
   request.extend({ method: z.literal('antigravity.signIn'), params: z.strictObject({}) }),
+  request.extend({ method: z.literal('antigravity.models'), params: z.strictObject({}) }),
+  request.extend({ method: z.literal('antigravity.run'), params: agentTask }),
 ]);
 export type Operation = z.infer<typeof operation>;
 export type PlanOperation = Exclude<Operation, { method: `antigravity.${string}` }>;
@@ -115,7 +166,12 @@ export const hello = z.strictObject({
   extensionVersion: label,
   capabilities: methods,
 });
-export const clientFrame = z.union([hello, operation, z.strictObject({ type: z.literal('cancel'), requestId: id })]);
+export const clientFrame = z.union([
+  hello,
+  operation,
+  z.strictObject({ type: z.literal('cancel'), requestId: id }),
+  z.strictObject({ type: z.literal('agent-input'), requestId: id, input: agentInput }),
+]);
 
 const failure = z.enum([
   'version_mismatch',
@@ -157,7 +213,7 @@ export const hostFrame = z.union([
     type: z.literal('stream-chunk'),
     requestId: id,
     seq: z.int().nonnegative(),
-    channel: z.enum(['authorize', 'result', 'sse']),
+    channel: z.enum(['authorize', 'result', 'sse', 'agent']),
     data: text.min(1),
   }),
   z.strictObject({ type: z.literal('stream-end'), requestId: id, count: z.int().nonnegative() }),

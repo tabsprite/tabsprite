@@ -6,6 +6,7 @@ import { HOST } from '../bridge-protocol/index.ts';
 import { Vault } from './storage.ts';
 import { Accounts } from './accounts.ts';
 import { Antigravity, route } from './antigravity.ts';
+import { RELAY, relay } from './antigravity-run.ts';
 import { handler } from './transport.ts';
 import { serve } from './port.ts';
 import { frames, encode } from './framing.ts';
@@ -13,6 +14,8 @@ import { enableLog } from './log.ts';
 
 async function main() {
   const origin = process.argv[2];
+  // `agy` starts this same program to reach the browser tools of the task it runs.
+  if (origin === RELAY) return relay(process.argv[3]);
   // Management commands are local argv only, never native messaging frames.
   if (origin?.startsWith('--')) return runInstaller(process.argv.slice(2));
   if (!/^chrome-extension:\/\/[a-p]{32}\/$/.test(origin)) throw new Error();
@@ -30,7 +33,7 @@ async function main() {
       new Promise<void>((resolve, reject) => {
         process.stdout.write(encode(frame), error => (error ? reject(error) : resolve()));
       }),
-    route(new Antigravity(homedir()), handler(new Accounts(vault))),
+    route(new Antigravity(homedir(), { relay: [process.argv[1], RELAY] }), handler(new Accounts(vault))),
   );
 }
 

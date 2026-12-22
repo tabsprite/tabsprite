@@ -16,7 +16,8 @@ export type ProviderKind =
   | 'lmstudio'
   | 'openrouter'
   | 'bedrock'
-  | 'chatgpt';
+  | 'chatgpt'
+  | 'antigravity';
 
 /** Everything needed to call one model. The key is passed in; src/llm never reads storage. */
 export interface ModelSpec {
@@ -204,6 +205,12 @@ export function createModel(spec: ModelSpec, options: CreateModelOptions = {}): 
         model: openai.responses(modelName),
         providerOptions: { openai: { strictJsonSchema: false, store: false } },
       };
+    }
+    case 'antigravity': {
+      // `agy` runs the whole task. Anything here that calls the model by itself is refused, with no request sent.
+      const refuse = () => Promise.reject(new Error('Antigravity models run tasks only through agy.'));
+      const none = createOpenAI({ apiKey: 'none', baseURL: 'http://127.0.0.1', fetch: refuse });
+      return { spec, model: none.responses(modelName) };
     }
     case 'bedrock': {
       const problem = bedrockProblem(spec.baseUrl, apiKey);

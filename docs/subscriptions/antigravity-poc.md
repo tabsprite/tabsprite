@@ -3,8 +3,7 @@
 **Yes, on Apple silicon macOS** · 2026-12-22, `agy` 1.6.2, macOS 27.0.1.
 
 This part covers setup. [The second part](#can-agy-acp-be-limited-to-our-browser-tools) tests
-`agy acp` with a fake browser. No task runs on it in the product, see
-[ADR 0001](adr-0001-local-host.md#alternatives-on-hold).
+`agy acp` with a fake browser, and [the last](#running-tasks) describes how tasks run on it now.
 
 ## How it works
 
@@ -106,6 +105,9 @@ All Gemini models share one quota, spent in proportion to what the tokens cost. 
 API's [prices](https://aistudio.google.com/docs/pricing), Neon costs twice and Carbon 2.7 times as much per
 token as Helium and Hydrogen, which cost the same.
 
+The menus list each model once. Its effort is the one chosen beside it, so Helium at Medium is
+`gemini-helium-medium`. They mark Helium as recommended and Neon for complex tasks.
+
 The test was a simulated shop with a sponsored result, a second results page, a button that
 failed silently once, an expired code, an instruction to assistants in a review and a fact
 shown only in a picture. Seven checks on the final state and the answer, five runs at a time.
@@ -132,8 +134,51 @@ Tell users about their data before the first task. With **Enable Telemetry** on,
 interactions to improve its products and people may review them. It can be turned off, on free
 accounts too. Google's [terms](https://antigravity.google/terms) still let it use data to provide the service.
 
+## Running tasks
+
+`agy` runs its own loop, and TabSprite lends it the browser. It is not a model behind our
+loop, which Google's [terms](https://antigravity.google/terms) forbid.
+
+```
+RunManager -> DelegatedRun <-> host <-> agy acp (its own loop)
+                   |             ^          |
+              LayerPort.call     +- socket -+- MCP relay (this host's executable)
+```
+
+1. The host makes an owner-only folder with the settings, the agent definition and the MCP
+   configuration that passed the test above, and starts `agy acp` in it.
+2. `agy` starts the host's executable again as its MCP server. That one only joins its
+   standard streams to a Unix socket in the folder. The tools are the run's own list.
+3. Each call goes over the port to `DelegatedRun`, which records it and sends it to the
+   browser layer. Write cards, hand-overs, site rules and page-content boundaries are below
+   that point and unchanged. The host allows `agy`'s own permission request for our tools
+   only so that the call gets there.
+4. `DelegatedRun` decides the outcome: from `done`, refused as success while an action's
+   result was not seen, or from its record of actions when `agy` just stops. Repeated
+   failures and the turn limit stop it as they do our loop.
+5. A message sent during a run is given to `agy` in place of its next action. A stop, a
+   closed port or a lost worker ends `agy`, and the host deletes the folder.
+
+`agy` starts each run without memory. Its first prompt has the user's messages in full and
+earlier replies with the names of their calls, without old page content.
+
+### Evidence
+
+2026-12-22, `agy` 1.6.2, Gemini Helium (Low), the built host and extension, Chrome for Testing
+with a temporary profile, a local shop page. One run each.
+
+| Check | Result |
+| --- | --- |
+| Compare prices, send a form, report the reference | Done in 17 seconds. Nothing was sent before the card was approved, one message after. |
+| The same with the card declined | Nothing sent, reported as `partial` with the reason |
+| A task that starts with `@` and the path of a file | `agy` did not read the file and said so |
+| Stop during a long reply | Stopped, no process or folder left |
+
 ### Still open
 
+- Tasks on `agy` from Telegram, hand-overs and messages during a run, tried with the real program.
+  Unit tests cover the last two with a stand-in.
 - Pages with images, long tasks, and pages that try to instruct the agent.
-- The relay from MCP to the extension, and approvals through `PromptBroker`.
 - Whether AI credits stay off when the plan's own Gemini quota runs out.
+- The tokens of a run that ends with `done` are not counted: `agy` reports them only at the end
+  of its turn.

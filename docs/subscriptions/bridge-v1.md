@@ -2,8 +2,9 @@
 
 [ADR 0001](adr-0001-local-host.md) defines the trust boundary. The service worker is
 the client. The local host serves five operations for the ChatGPT
-plan and three that [set up `agy`](#antigravity-setup). Neither side can send
-browser commands, credentials, arbitrary HTTP requests or delegated sessions.
+plan, four that [set up `agy`](#antigravity-setup) and one that [runs a task on it](#antigravity-tasks).
+Neither side can send credentials or arbitrary HTTP requests. Only a task on `agy` can ask for
+browser tools, and only those its request named.
 
 ## Framing and connection
 
@@ -115,7 +116,7 @@ type HostFrame = { requestId: string } & (
    set with `unsupported_capability` before any side effect. A change to required
    fields or existing message semantics needs a new protocol version. A new
    capability does not: a client names only the one it is about to use, and a host
-   that does not know it closes the connection before any side effect. Delegated agent and tool methods are outside v1.
+   that does not know it closes the connection before any side effect.
 2. A request ID correlates one method, zero or more chunks and exactly one terminal
    `stream-end` or `error` while connected. IDs may interleave. Count chunks per ID
    from `seq: 0`, increment by one across channels and require `count` to match.
@@ -199,8 +200,42 @@ Keep credentials through transient failures.
 
 `antigravity.status`, `antigravity.install` and `antigravity.signIn` take empty `params`
 and return `{ installed: false } | { installed: true; version: string; signedIn: boolean }`.
+`antigravity.models` takes empty `params` and returns `{ models: string[] }`, the ids `agy models` lists.
 No path, address, command or account detail crosses the bridge. See the
 [proof of concept](antigravity-poc.md).
+
+## Antigravity tasks
+
+`antigravity.run` starts one task and stays open until the client cancels it or closes the port.
+
+```ts
+type AgentTask = {
+  model: string;
+  instructions: string;
+  tools: { name: string; description: string; parameters: Record<string, unknown> }[];
+};
+// Client to host, during the request.
+type AgentInputFrame = { type: 'agent-input'; requestId: string; input: AgentInput };
+type AgentInput =
+  | { type: 'prompt'; parts: ({ text: string } | { image: Image })[] }
+  | { type: 'result'; callId: string; text: string; isError: boolean; image?: Image }
+  | { type: 'interrupt' };
+type Image = { mimeType: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'; data: string };
+// Host to client: one JSON object a line, on the `agent` channel.
+type AgentEvent =
+  | { type: 'text'; text: string }
+  | { type: 'thinking' }
+  | { type: 'call'; callId: string; name: string; input: Record<string, unknown> }
+  | { type: 'turn'; end: 'complete' | 'interrupted' | 'cut' | 'refused' | 'limit' | 'failed'; usage?: Usage };
+type Usage = { input: number; output: number; cacheRead: number; reasoning: number };
+```
+
+- A `prompt` starts a turn, and the next one waits for its `turn`. `interrupt` ends the turn and keeps
+  the conversation. Text from `agy` about its own failures becomes `limit` or `failed`, never `text`.
+- Every `call` gets one `result`. The client's idle deadline runs only while no call is open, because a
+  call can wait for the user. The host ends a task after 12 hours.
+- `forbidden` means that `agy` used something other than the task's tools. `auth_required` means that it
+  is not signed in. The host stops `agy` and deletes the task's folder before it answers.
 
 ## Data operations
 

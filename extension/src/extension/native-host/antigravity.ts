@@ -1,13 +1,27 @@
-// Settings asks the host to find, install or sign in to Google's `agy`. No task runs on it yet.
+// Google's `agy` for the settings page: find, install, sign in and list its models. Tasks are in antigravity-run.ts.
 import { z } from 'zod';
+import { AGY, agyModels } from '@src/llm/antigravity';
+import { settingsStorage } from '@src/store/settings';
 import { ANTIGRAVITY_PORT } from '@src/ui/antigravity';
 import type { AntigravityCommand, AntigravityReply } from '@src/ui/antigravity';
+import { setLanguage, t } from '@src/ui/i18n';
 import { BridgeError } from '../../../../packages/bridge-protocol/index';
 import { NativeHostClient } from './client';
 import { listen } from './listen';
+import { savePlan } from './provider';
+
+/** What `agy` reports as its models' window. */
+const WINDOW = 1_048_576;
 
 async function execute(cmd: AntigravityCommand, signal: AbortSignal): Promise<AntigravityReply> {
-  return { type: 'status', status: await new NativeHostClient().call(`antigravity.${cmd.op}`, {}, signal) };
+  const client = new NativeHostClient();
+  if (cmd.op !== 'models') return { type: 'status', status: await client.call(`antigravity.${cmd.op}`, {}, signal) };
+  const models = agyModels((await client.call('antigravity.models', {}, signal)).models);
+  const at = new Date().toISOString();
+  const fromApi = { at, contextWindow: WINDOW, vision: true, reasons: true, acceptsNone: false };
+  const entries = models.map(name => ({ name, fromApi }));
+  if (entries.length) await savePlan(AGY, 'Antigravity', entries);
+  return { type: 'models', count: models.length };
 }
 
 function failure(error: unknown): AntigravityReply {
@@ -20,6 +34,7 @@ function failure(error: unknown): AntigravityReply {
     case 'forbidden':
       return { type: 'error', reason: 'signature' };
     case 'auth_denied':
+    case 'auth_required':
       return { type: 'error', reason: 'signInFailed' };
     case 'timeout':
       return { type: 'error', reason: 'timeout' };
@@ -29,6 +44,31 @@ function failure(error: unknown): AntigravityReply {
 }
 
 export function listenForAntigravity() {
-  const command = z.strictObject({ op: z.enum(['status', 'install', 'signIn']) });
+  const command = z.strictObject({ op: z.enum(['status', 'install', 'signIn', 'models']) });
   listen(ANTIGRAVITY_PORT, command, execute, failure);
+}
+
+/** Why no task can start on `agy` now, as far as Chrome knows. The host checks the rest. */
+export async function antigravityProblem(): Promise<string | undefined> {
+  await setLanguage((await settingsStorage.get()).uiLanguage);
+  if (!(await chrome.permissions.contains({ permissions: ['nativeMessaging'] }))) return t('antigravity.run.host');
+  if (typeof chrome.runtime.connectNative !== 'function') return t('chatgpt.reload');
+  return undefined;
+}
+
+/** What the user reads when a task on `agy` cannot go on. It is not tried again, and no other model takes over. */
+export function antigravityReason(error: unknown): string {
+  const code = error instanceof BridgeError ? error.code : 'internal_error';
+  switch (code) {
+    case 'auth_required':
+      return t('antigravity.run.signIn');
+    case 'forbidden':
+      return t('antigravity.run.forbidden');
+    case 'unavailable':
+    case 'version_mismatch':
+    case 'unsupported_capability':
+      return t('antigravity.run.host');
+    default:
+      return t('antigravity.run.failed', { code });
+  }
 }

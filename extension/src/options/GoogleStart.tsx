@@ -1,10 +1,11 @@
-// Free start on a Mac with Apple silicon: a Google account and no API key. The user installs the local host, then one
-// button does the rest.
+// Free start on a Mac with Apple silicon: a Google account and no API key. The user installs the local host, and once
+// it answers, one button does the rest.
 import { useEffect, useRef, useState } from 'react';
 import { ANTIGRAVITY_PORT } from '@src/ui/antigravity';
 import type { AntigravityCommand, AntigravityReply } from '@src/ui/antigravity';
 import { HOST_PACKAGE } from '@src/ui/chatgpt';
 import { Button, Notice } from '@src/ui/components';
+import { CheckIcon } from '@src/ui/icons';
 import { t } from '@src/ui/i18n';
 import type { MessageKey } from '@src/ui/i18n';
 import { STORE_ID } from '../../../packages/bridge-protocol/store';
@@ -30,12 +31,13 @@ export function GoogleStartCard({ onKey }: { onKey: () => void }) {
   const [doing, setDoing] = useState<GoogleOp>();
   const [problem, setProblem] = useState<GoogleProblem | 'permission'>();
   const [ready, setReady] = useState(false);
+  // The local host answered: the second step is open.
+  const [connected, setConnected] = useState(false);
   // Closing the port also stops a download or a sign-in that is under way.
   const close = () => {
     active.current?.disconnect();
     active.current = null;
   };
-  useEffect(() => close, []);
 
   const ask = (op: GoogleOp) =>
     new Promise<AntigravityReply>(resolve => {
@@ -55,17 +57,44 @@ export function GoogleStartCard({ onKey }: { onKey: () => void }) {
       });
       port.postMessage({ op } satisfies AntigravityCommand);
     });
+  const settle = (failed?: GoogleProblem) => {
+    setDoing(undefined);
+    setProblem(failed);
+    if (failed === 'host' || failed === 'reload') setConnected(false);
+  };
+  const check = async () => {
+    setProblem(undefined);
+    const reply = await ask('status');
+    settle(reply.type === 'error' ? reply.reason : undefined);
+    if (reply.type === 'status') setConnected(true);
+  };
+  const connect = async () => {
+    // First, while the click still counts as the user's gesture.
+    const granted = await chrome.permissions.request({ permissions: ['nativeMessaging'] }).catch(() => false);
+    if (granted) await check();
+    else setProblem('permission');
+  };
   const start = async () => {
     setProblem(undefined);
     setReady(false);
-    // First, while the click still counts as the user's gesture.
-    const granted = await chrome.permissions.request({ permissions: ['nativeMessaging'] }).catch(() => false);
-    if (!granted) return setProblem('permission');
     const failed = await startWithGoogle(ask);
-    setDoing(undefined);
-    setProblem(failed);
+    settle(failed);
     setReady(!failed);
   };
+  // Once Chrome may reach the host, look for it on opening and whenever the user comes back, as after installing it.
+  useEffect(() => {
+    if (connected) return;
+    const look = async () => {
+      const granted = await chrome.permissions.contains({ permissions: ['nativeMessaging'] });
+      if (granted && !active.current && document.visibilityState === 'visible') await check();
+    };
+    void look();
+    const onReturn = () => void look();
+    window.addEventListener('focus', onReturn);
+    return () => window.removeEventListener('focus', onReturn);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `check` only sets state
+  }, [connected]);
+  useEffect(() => close, []);
   const cancel = () => {
     close();
     setDoing(undefined);
@@ -97,11 +126,23 @@ export function GoogleStartCard({ onKey }: { onKey: () => void }) {
               </code>
             </details>
           )}
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {connected ? (
+              <span className="inline-flex items-center gap-1.5 text-sm text-emerald-700 dark:text-emerald-300">
+                <CheckIcon size={16} />
+                {t('google.connected')}
+              </span>
+            ) : (
+              <Button variant="primary" disabled={!!doing} onClick={() => void connect()}>
+                {t('google.check')}
+              </Button>
+            )}
+          </div>
         </li>
-        <li>
+        <li className={connected ? '' : 'text-nb-muted'}>
           <p>{t('google.signIn')}</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <Button variant="primary" disabled={!!doing} onClick={() => void start()}>
+            <Button variant="primary" disabled={!connected || !!doing} onClick={() => void start()}>
               {t('google.start')}
             </Button>
             {doing && <Button onClick={cancel}>{t('common.cancel')}</Button>}

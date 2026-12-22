@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { providersStorage } from '@src/store/settings';
-import { ANTIGRAVITY_PORT } from '@src/ui/antigravity';
+import { ANTIGRAVITY_PORT, QUOTA_PORT } from '@src/ui/antigravity';
 import { BridgeError } from '../../../../../packages/bridge-protocol/index';
 import { listenForAntigravity } from '../antigravity';
 import { NativeHostClient } from '../client';
@@ -10,15 +10,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function open() {
+function open(name = ANTIGRAVITY_PORT, page = 'options.html#antigravity') {
   const reply = Promise.withResolvers<unknown>();
   const disconnect = vi.fn();
   const call = vi.spyOn(NativeHostClient.prototype, 'call').mockResolvedValue({ installed: false });
   let receive!: (value: unknown) => void;
   let close!: () => void;
   const port = {
-    name: ANTIGRAVITY_PORT,
-    sender: { id: 'local', url: 'chrome-extension://local/options.html#antigravity', frameId: 0 },
+    name,
+    sender: { id: 'local', url: `chrome-extension://local/${page}`, frameId: 0 },
     disconnect,
     postMessage: reply.resolve,
     onDisconnect: { addListener: (fn: typeof close) => (close = fn) },
@@ -85,4 +85,33 @@ it('cancels the operation when settings close', async () => {
   await vi.waitFor(() => expect(call).toHaveBeenCalled());
   close();
   expect(call.mock.calls[0][2].aborted).toBe(true);
+});
+
+it.each(['options.html#usage', 'sidepanel.html', 'sidepanel.html#tab=1'])('tells %s what is left', async page => {
+  const { call, receive, reply } = open(QUOTA_PORT, page);
+  const limits = [{ window: 'weekly', remaining: 0.23 }];
+  call.mockResolvedValue({ limits } as never);
+  receive({});
+  expect(await reply).toEqual({ type: 'quota', limits });
+  expect(call).toHaveBeenCalledWith('antigravity.usage', {}, expect.any(AbortSignal));
+});
+
+it.each([
+  ['auth_required', 'signIn'],
+  ['unavailable', 'host'],
+  ['internal_error', 'failed'],
+] as const)('explains %s as %s when the quota cannot be read', async (code, reason) => {
+  const { call, receive, reply } = open(QUOTA_PORT);
+  call.mockRejectedValue(new BridgeError(code));
+  receive({});
+  expect(await reply).toEqual({ type: 'error', reason });
+});
+
+it('lets the side panel read the quota only', () => {
+  const setup = open(ANTIGRAVITY_PORT, 'sidepanel.html');
+  expect(setup.disconnect).toHaveBeenCalledOnce();
+  const { call, receive, disconnect } = open(QUOTA_PORT, 'sidepanel.html');
+  receive({ op: 'install' });
+  expect(disconnect).toHaveBeenCalledOnce();
+  expect(call).not.toHaveBeenCalled();
 });

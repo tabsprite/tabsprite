@@ -31,7 +31,13 @@ const REQUIREMENT =
 
 // `agy models` prints an id and a name on each line, and `agy usage --json` what is left of each limit.
 const MODEL_LINE = /^([a-z][a-z0-9.-]{0,63})\t/;
-const bucket = z.object({ id: z.string(), remaining_fraction: z.number().optional() });
+const bucket = z.object({
+  id: z.string(),
+  window: z.string().optional(),
+  disabled: z.boolean().optional(),
+  remaining_fraction: z.number().optional(),
+  reset_time: z.iso.datetime().optional().catch(undefined),
+});
 const quota = z.object({
   command: z.object({ data: z.object({ groups: z.array(z.object({ buckets: z.array(bucket) })) }) }),
 });
@@ -115,21 +121,35 @@ export class Antigravity {
     return { models };
   }
 
-  /** Whether the account has no quota left for Gemini models. Asking uses none. */
-  async #exhausted(binary: string, signal: AbortSignal) {
+  /** The limits that apply to Gemini models. Asking uses none of them. */
+  async #limits(binary: string, signal: AbortSignal) {
     const { output } = await this.#agy(binary, ['usage', '--json'], signal);
-    const parsed = quota.safeParse(JSON.parse(output));
-    return (
-      parsed.success &&
-      parsed.data.command.data.groups
-        .flatMap(g => g.buckets)
-        .some(b => b.id.startsWith('gemini-') && b.remaining_fraction !== undefined && b.remaining_fraction <= 0)
-    );
+    return quota
+      .parse(JSON.parse(output))
+      .command.data.groups.flatMap(g => g.buckets)
+      .flatMap(({ id, window, disabled, remaining_fraction: remaining, reset_time: resetsAt }) =>
+        id.startsWith('gemini-') && !disabled && remaining !== undefined ? [{ window, remaining, resetsAt }] : [],
+      );
+  }
+
+  async usage(signal: AbortSignal): Promise<Result['antigravity.usage']> {
+    const limits = await this.#limits(await this.#signedIn(signal), signal);
+    return {
+      limits: limits.flatMap(({ window, remaining, resetsAt }) =>
+        window === '5h' || window === 'weekly'
+          ? [{ window, remaining: Math.min(1, Math.max(0, remaining)), ...(resetsAt ? { resetsAt } : {}) }]
+          : [],
+      ),
+    };
   }
 
   async run(task: AgentTask, signal: AbortSignal, send: Send, inputs: Inputs): Promise<void> {
     const binary = await this.#signedIn(signal);
-    const exhausted = () => this.#exhausted(binary, signal).catch(() => false);
+    const exhausted = () =>
+      this.#limits(binary, signal).then(
+        limits => limits.some(l => l.remaining <= 0),
+        () => false,
+      );
     await runTask({ binary, env: this.#env, relay: this.#relay, task, signal, send, inputs, exhausted });
   }
 
@@ -219,6 +239,8 @@ export function route(antigravity: Antigravity, plan: Handler<PlanOperation>): H
         return antigravity.signIn(signal);
       case 'antigravity.models':
         return antigravity.models(signal);
+      case 'antigravity.usage':
+        return antigravity.usage(signal);
       case 'antigravity.run':
         return antigravity.run(op.params, signal, send, inputs);
       default:

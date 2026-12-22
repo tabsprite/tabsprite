@@ -38,6 +38,16 @@ export const results = {
   'antigravity.install': cli,
   'antigravity.signIn': cli,
   'antigravity.models': z.strictObject({ models: z.array(z.string().regex(/^[\w.-]{1,64}$/)) }),
+  /** What is left of each limit all Gemini models share, from 0 to 1. */
+  'antigravity.usage': z.strictObject({
+    limits: z.array(
+      z.strictObject({
+        window: z.enum(['5h', 'weekly']),
+        remaining: z.number().min(0).max(1),
+        resetsAt: z.iso.datetime().optional(),
+      }),
+    ),
+  }),
 };
 export type Result = { [K in keyof typeof results]: z.infer<(typeof results)[K]> };
 
@@ -136,6 +146,7 @@ export const capabilities = [
   'antigravity.install',
   'antigravity.signIn',
   'antigravity.models',
+  'antigravity.usage',
   'antigravity.run',
 ] as const;
 export type Capability = (typeof capabilities)[number];
@@ -155,6 +166,7 @@ export const operation = z.discriminatedUnion('method', [
   request.extend({ method: z.literal('antigravity.install'), params: z.strictObject({}) }),
   request.extend({ method: z.literal('antigravity.signIn'), params: z.strictObject({}) }),
   request.extend({ method: z.literal('antigravity.models'), params: z.strictObject({}) }),
+  request.extend({ method: z.literal('antigravity.usage'), params: z.strictObject({}) }),
   request.extend({ method: z.literal('antigravity.run'), params: agentTask }),
 ]);
 export type Operation = z.infer<typeof operation>;

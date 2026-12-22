@@ -73,6 +73,7 @@ Telegram <-> src/telegram <-> RunManager.handle() / Journal <-> agent <-> browse
 | ChatGPT refusals | `#launch()` in `src/extension/run-manager.ts`, `unwrapError()` in `src/llm/errors.ts` | Hand the queue back; keep the reason's text |
 | ChatGPT in the menus | `src/side-panel/App.tsx`, `src/side-panel/ModelMenu.tsx`, `src/options/ProvidersSection.tsx` | Suggested models; the plan's row |
 | Antigravity runs | `#launch()` and `#compact()` in `src/extension/run-manager.ts`, `resolveModel()` in `src/extension/models.ts` | `DelegatedRun` in place of `AgentLoop`. It extends that class for the first turn, hand-overs, guards and unverified actions: after an upstream merge, check what changed there |
+| Usage and context | `SECTIONS` in `src/options/App.tsx`, the `usage` slot of `src/side-panel/Composer.tsx` | `UsageSection`, `UsageMenu`, `src/ui/Quota.tsx`, `src/ui/usage.ts`. The last one reads the text of the notice `compact()` leaves |
 | ChatGPT build | `wxt.config.ts`, `tsconfig.json`, `vitest.config.mts` | `../packages` resolves `zod` from the extension |
 | ChatGPT permission | `src/ui/manifest-permissions.ts` | `nativeMessaging`, optional |
 

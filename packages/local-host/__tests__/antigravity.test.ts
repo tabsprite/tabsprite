@@ -29,6 +29,7 @@ case "$*" in
     [ -f "$HOME/refuse" ] && exit 1
     if [ -f "$HOME/wait" ]; then echo $$ > "$HOME/pid"; exec sleep 60; fi
     touch "$HOME/session" ;;
+  "usage --json") cat "$HOME/usage" ;;
 esac
 `;
 const signal = () => AbortSignal.timeout(20_000);
@@ -139,7 +140,7 @@ test('reports a refused sign-in, and stops agy when the user cancels', async t =
 test('takes no path, address or command from Chrome, and leaves the plan operations to their handler', async t => {
   const { agy } = fixture(t);
   const base = { type: 'request', requestId: 'a' };
-  for (const method of ['antigravity.status', 'antigravity.install', 'antigravity.signIn', 'antigravity.models']) {
+  for (const method of ['antigravity.status', 'antigravity.install', 'antigravity.signIn', 'antigravity.models', 'antigravity.usage']) {
     assert.equal(clientFrame.safeParse({ ...base, method, params: {} }).success, true);
     assert.equal(clientFrame.safeParse({ ...base, method, params: { path: '/tmp/agy' } }).success, false);
   }
@@ -149,4 +150,29 @@ test('takes no path, address or command from Chrome, and leaves the plan operati
   const none = (async function* () {})();
   assert.equal(await handle({ ...op, method: 'auth.status' }, signal(), send, none), 'auth.status');
   assert.deepEqual(await handle({ ...op, method: 'antigravity.status' }, signal(), send, none), { installed: false });
+});
+
+test('reports what is left of the limits of Gemini models only', async t => {
+  const { agy, home, target, put } = fixture(t);
+  put(target, AGY);
+  await assert.rejects(agy.usage(signal()), { code: 'auth_required' });
+  writeFileSync(join(home, 'session'), '');
+  const reset_time = '2026-12-24T22:16:29Z';
+  const groups = [
+    {
+      name: 'Gemini Models',
+      buckets: [
+        { id: 'gemini-weekly', window: 'weekly', remaining_fraction: 0.23, reset_time },
+        { id: 'gemini-5h', window: '5h', disabled: true, remaining_fraction: 1 },
+        { id: 'gemini-monthly', window: 'monthly', remaining_fraction: 1 },
+      ],
+    },
+    { name: 'Others', buckets: [{ id: '3p-weekly', window: 'weekly', remaining_fraction: 0, reset_time }] },
+  ];
+  writeFileSync(join(home, 'usage'), JSON.stringify({ command: { data: { groups } } }));
+  assert.deepEqual(await agy.usage(signal()), {
+    limits: [{ window: 'weekly', remaining: 0.23, resetsAt: reset_time }],
+  });
+  writeFileSync(join(home, 'usage'), 'no JSON');
+  await assert.rejects(agy.usage(signal()));
 });

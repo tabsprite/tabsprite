@@ -201,6 +201,13 @@ Keep credentials through transient failures.
 `antigravity.status`, `antigravity.install` and `antigravity.signIn` take empty `params`
 and return `{ installed: false } | { installed: true; version: string; signedIn: boolean }`.
 `antigravity.models` takes empty `params` and returns `{ models: string[] }`, the ids `agy models` lists.
+`antigravity.usage` takes empty `params` and returns what is left of each limit that Gemini models share, from
+`agy usage --json`, which uses none of it. Hosts from 0.6.0 have it.
+
+```ts
+type Usage = { limits: { window: '5h' | 'weekly'; remaining: number; resetsAt?: string }[] };
+```
+
 No path, address, command or account detail crosses the bridge. See the
 [proof of concept](antigravity-poc.md).
 

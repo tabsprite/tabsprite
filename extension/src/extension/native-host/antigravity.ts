@@ -2,8 +2,8 @@
 import { z } from 'zod';
 import { AGY, agyModels } from '@src/llm/antigravity';
 import { settingsStorage } from '@src/store/settings';
-import { ANTIGRAVITY_PORT } from '@src/ui/antigravity';
-import type { AntigravityCommand, AntigravityReply } from '@src/ui/antigravity';
+import { ANTIGRAVITY_PORT, QUOTA_PORT } from '@src/ui/antigravity';
+import type { AntigravityCommand, AntigravityReply, QuotaReply } from '@src/ui/antigravity';
 import { setLanguage, t } from '@src/ui/i18n';
 import { BridgeError } from '../../../../packages/bridge-protocol/index';
 import { NativeHostClient } from './client';
@@ -46,6 +46,23 @@ function failure(error: unknown): AntigravityReply {
 export function listenForAntigravity() {
   const command = z.strictObject({ op: z.enum(['status', 'install', 'signIn', 'models']) });
   listen(ANTIGRAVITY_PORT, command, execute, failure);
+  // The side panel may ask what is left of the quota, and nothing else.
+  listen<Record<string, never>, QuotaReply>(
+    QUOTA_PORT,
+    z.strictObject({}),
+    async (_, signal) => ({
+      type: 'quota',
+      limits: (await new NativeHostClient().call('antigravity.usage', {}, signal)).limits,
+    }),
+    error => {
+      const code = error instanceof BridgeError ? error.code : 'unavailable';
+      if (code === 'auth_required') return { type: 'error', reason: 'signIn' };
+      // A host from before this feature closes the connection, so it looks like a missing one.
+      const host = ['unavailable', 'version_mismatch', 'unsupported_capability'].includes(code);
+      return { type: 'error', reason: host ? 'host' : 'failed' };
+    },
+    ['/options.html', '/sidepanel.html'],
+  );
 }
 
 /** Why no task can start on `agy` now, as far as Chrome knows. The host checks the rest. */

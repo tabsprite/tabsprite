@@ -169,6 +169,7 @@ export function Composer({
   onStop,
   onMode,
   onModel,
+  usage,
   notice,
   onShareTab,
   sharedTabs = [],
@@ -200,6 +201,8 @@ export function Composer({
   onStop: () => void;
   onMode: (mode: PermissionMode) => void;
   onModel: (model: ModelRef) => void;
+  /** The button for the context and usage, beside the model picker. */
+  usage?: React.ReactNode;
   notice?: React.ReactNode;
   /** A tab picked with @. */
   onShareTab?: (tab: { tabId: number; title: string }) => void;
@@ -609,6 +612,7 @@ export function Composer({
             onModel={onModel}
             onReasoning={next => onReasoning?.(next)}
           />
+          {usage}
           <span className="flex-1" />
           {transcribe !== undefined ? (
             <>

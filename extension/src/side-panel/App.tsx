@@ -22,6 +22,7 @@ import { Transcript } from './Transcript';
 import { HistoryDrawer } from './History';
 import { Cards, containsCardNumber } from './Cards';
 import { NoticeCard } from './NoticeCard';
+import { UsageMenu } from './UsageMenu';
 import { WhatsNewCard, useWhatsNew } from './WhatsNewCard';
 import { RatingCard, ratingMovedOn, useRatingCard } from './RatingCard';
 import { TabBar } from './TabBar';
@@ -515,6 +516,7 @@ export function App() {
         models={models}
         noModel={providersRead && !models.length}
         history={history}
+        usage={<UsageMenu entries={state.entries} providers={providers} model={model} />}
         notice={
           <>
             {/* The What's new card comes first; the notices below still show under it. The rating card waits for it (useRatingCard). */}

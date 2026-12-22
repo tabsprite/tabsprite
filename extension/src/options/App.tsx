@@ -12,6 +12,7 @@ import { ShortcutsSection } from './ShortcutsSection';
 import { TelegramSection } from './TelegramSection';
 import { ChatGPTSection } from './ChatGPTSection';
 import { AntigravitySection } from './AntigravitySection';
+import { UsageSection } from './UsageSection';
 import { MemorySection } from './MemorySection';
 import { DataSection } from './DataSection';
 import { AboutSection } from './AboutSection';
@@ -23,6 +24,7 @@ const SECTIONS: Array<{ id: string; label: MessageKey; render: () => JSX.Element
   { id: 'providers', label: 'settings.nav.providers', render: () => <ProvidersSection /> },
   { id: 'chatgpt', label: 'chatgpt.title', render: () => <ChatGPTSection /> },
   { id: 'antigravity', label: 'antigravity.title', render: () => <AntigravitySection /> },
+  { id: 'usage', label: 'usage.title', render: () => <UsageSection /> },
   { id: 'permissions', label: 'settings.nav.permissions', render: () => <PermissionsSection /> },
   { id: 'shortcuts', label: 'settings.nav.shortcuts', render: () => <ShortcutsSection /> },
   { id: 'telegram', label: 'settings.nav.telegram', render: () => <TelegramSection /> },

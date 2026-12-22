@@ -1,0 +1,42 @@
+import { readFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { runInstaller } from '../../installers/macos/cli.mts';
+import { HOST } from '../bridge-protocol/index.ts';
+import { Vault } from './storage.ts';
+import { Accounts } from './accounts.ts';
+import { handler } from './transport.ts';
+import { serve } from './port.ts';
+import { frames, encode } from './framing.ts';
+
+async function main() {
+  const origin = process.argv[2];
+  // Management commands are local argv only, never native messaging frames.
+  if (origin?.startsWith('--')) return runInstaller(process.argv.slice(2));
+  if (!/^chrome-extension:\/\/[a-p]{32}\/$/.test(origin)) throw new Error();
+  // Use the manifest packaged alongside this executable, independent of Chrome's cwd.
+  const filename = join(dirname(process.argv[1]), HOST + '.json');
+  const manifest = JSON.parse(await readFile(filename, 'utf8'));
+  if (
+    manifest.name !== HOST ||
+    manifest.path !== process.argv[1] ||
+    manifest.allowed_origins?.length !== 1 ||
+    manifest.allowed_origins[0] !== origin
+  )
+    throw new Error();
+  const vault = new Vault(join(homedir(), 'Library', 'Application Support', 'TabSprite', 'ChatGPT'));
+  await serve(
+    frames(process.stdin),
+    frame =>
+      new Promise<void>((resolve, reject) => {
+        process.stdout.write(encode(frame), error => (error ? reject(error) : resolve()));
+      }),
+    handler(new Accounts(vault)),
+  );
+}
+
+// No exception detail reaches Chrome. Native messaging reserves stdout for frames.
+process.stdout.on('error', () => process.stdin.destroy());
+void main().catch(() => {
+  process.exitCode = 1;
+});

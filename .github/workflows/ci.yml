@@ -42,6 +42,14 @@ jobs:
       - run: pnpm type-check
       - run: pnpm test
       - run: pnpm build
+      # After the extension, which must build with its own dependencies only.
+      - name: Check the native host and shared protocol
+        working-directory: packages
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm type-check
+          pnpm test
+          pnpm build
 
   worker:
     runs-on: ubuntu-latest

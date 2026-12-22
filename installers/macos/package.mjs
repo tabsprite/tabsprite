@@ -61,6 +61,8 @@ writeFileSync(
   `<?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="2">
   <title>TabSprite</title>
+  <background file="logo.png" alignment="bottomleft" scaling="none" mime-type="image/png" />
+  <background-darkAqua file="logo.png" alignment="bottomleft" scaling="none" mime-type="image/png" />
   <welcome file="welcome.html" />
   <conclusion file="conclusion.html" />
   <options customize="never" require-scripts="false" hostArchitectures="arm64" />

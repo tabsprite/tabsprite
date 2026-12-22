@@ -16,7 +16,7 @@ TabSprite is a fork of [Nanobrowser](https://github.com/nanobrowser/nanobrowser)
 - `docs/subscriptions/` - The design of the subscription work
 - `worker/` - Our Cloudflare Worker for QR pairing. `worker/README.md` says how it works and how to deploy it
 - `AGENTS.md` - This file; `CLAUDE.md` links to it
-- `assets/` - The sources of the icon and logo; the PNG files in `extension/public/` are rendered from them, and `telegram-avatar.jpg` there, the picture of bots made with the QR code, from `avatar.png`
+- `assets/` - The sources of the icon and logo; the PNG files in `extension/public/` and the package's `installers/macos/resources/logo.png` are rendered from them, and `telegram-avatar.jpg` there, the picture of bots made with the QR code, from `avatar.png`
 - `store/` - The Chrome Web Store listing: texts, permission reasons and images. A change to permissions or to what data leaves the browser updates it
 - `.github/` - Our CI and the release workflow. GitHub runs workflows only from the repository root, so upstream's in `extension/.github/` do nothing here
 - `README.md`, `LICENSE`, `NOTICE` - The project's own. In `extension/`, `PRIVACY.md` and `SECURITY.md` are ours too; the other documents there are upstream's

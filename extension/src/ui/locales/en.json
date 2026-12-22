@@ -23,6 +23,8 @@
   "chatgpt.refresh": "Refresh status",
   "chatgpt.signIn": "Continue with ChatGPT",
   "chatgpt.otherAccount": "Use another account",
+  "chatgpt.reload": "Chrome needs TabSprite to reload before it can reach the local host. Reloading stops any running task and closes this page.",
+  "chatgpt.reloadNow": "Reload TabSprite",
   "chatgpt.signOut": "Sign out",
   "chatgpt.test": "Test model",
   "chatgpt.testHint": "Sends a sample image, a test prompt and a simulated tool result in two requests. No browser actions.",

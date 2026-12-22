@@ -116,6 +116,19 @@ test('a failed stream drops the error body, and EOF does not signal success', as
     assert.doesNotMatch(received, /private/);
   }
 });
+test('streams without a Content-Type, as the plan route sends them, and refuses another type', async () => {
+  const done = { type: 'response.completed', response: { status: 'completed' } };
+  for (const type of [undefined, 'text/html']) {
+    const transport = handler(accounts, async () => {
+      const response = stream(delta, done);
+      response.headers.delete('content-type');
+      if (type) response.headers.set('content-type', type);
+      return response;
+    });
+    if (type) await assert.rejects(transport(op, signal(), send), { code: 'incomplete_stream' });
+    else await transport(op, signal(), send);
+  }
+});
 test('no retries on 429 or forbidden, bounded retries for 503 only', async () => {
   for (const [status, code, count] of [
     [429, 'http_429', 1],

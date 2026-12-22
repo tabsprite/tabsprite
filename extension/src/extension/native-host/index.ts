@@ -9,6 +9,8 @@ const KEY = 'tabsprite.chatgpt.registration';
 
 async function execute(cmd: PlanCommand, signal: AbortSignal): Promise<PlanReply> {
   if (!(await chrome.permissions.contains({ permissions: ['nativeMessaging'] }))) throw new BridgeError('unavailable');
+  // A worker that started before the permission was granted can lack the function until the extension reloads.
+  if (typeof chrome.runtime.connectNative !== 'function') return { type: 'error', reason: 'reload' };
   const client = new NativeHostClient();
   const saved = id.optional().safeParse((await chrome.storage.local.get(KEY))[KEY]);
   if (!saved.success) throw new BridgeError('account_mismatch');

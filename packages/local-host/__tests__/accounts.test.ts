@@ -33,6 +33,16 @@ test('validates signature, issuer, client, nonce and expiry', async () => {
   }
   await assert.rejects(validateIdentity(keys, jwt({}) + 'a', claims.aud, 'test', signal()));
 });
+test('accepts a single audience as an array and a clock slightly behind, but no other audience', async () => {
+  const soon = Date.now() / 1000 + 5;
+  assert.equal(
+    await validateIdentity(keys, jwt({ aud: [claims.aud], nbf: soon }), claims.aud, 'test', signal()),
+    'subject',
+  );
+  for (const invalid of [{ aud: ['wrong'] }, { aud: [claims.aud, 'other'] }, { aud: [] }, { nbf: soon + 600 }]) {
+    await assert.rejects(validateIdentity(keys, jwt(invalid), claims.aud, 'test', signal()));
+  }
+});
 test('real loopback and stubbed OpenAI complete registration, check grant, reauthorize and sign out', async () => {
   const store = await vault();
   let returning = false;

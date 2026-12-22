@@ -2,6 +2,7 @@ import { createHash, createPublicKey, randomBytes, verify } from 'node:crypto';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { z } from 'zod';
+import { log } from './log.ts';
 import { messages } from './messages.ts';
 import { AUTHORIZE, BridgeError, RESOURCE, SCOPES, issuedClient } from '../bridge-protocol/index.ts';
 import type { Send } from './port.ts';
@@ -52,12 +53,20 @@ export async function authorize(host: string, client: string | undefined, signal
       (q.has('iss') && q.get('iss') !== ISSUER)
     ) {
       res.writeHead(400).end();
+      log('callback_refused', {
+        error: q.has('error'),
+        code: !!code,
+        client: selected.success,
+        sameClient: !client || selected.data === client,
+        issuer: !q.has('iss') || q.get('iss') === ISSUER,
+      });
       callback.reject(new BridgeError('auth_denied'));
       return;
     }
     const language = req.headers['accept-language']?.split(',')[0] ?? '';
     const catalogue = messages(language);
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }).end(catalogue['chatgpt.return']);
+    log('callback_accepted');
     callback.resolve({ code, client: selected.data });
   });
   const abort = () => callback.reject(signal.reason);
@@ -86,6 +95,7 @@ export async function authorize(host: string, client: string | undefined, signal
     signal.addEventListener('abort', abort, { once: true });
     signal.throwIfAborted();
     await send('authorize', AUTHORIZE + '?' + params);
+    log('authorize_sent', { returning: !!client });
     return { ...(await callback.promise), redirect, nonce, verifier };
   } finally {
     signal.removeEventListener('abort', abort);
@@ -97,7 +107,8 @@ export async function authorize(host: string, client: string | undefined, signal
 const header = z.object({ alg: z.literal('RS256'), kid: z.string().min(1), crit: z.never().optional() });
 const claims = z.object({
   iss: z.literal(ISSUER),
-  aud: z.string(),
+  // One audience may arrive as a string or as an array. More than one is refused.
+  aud: z.union([z.string(), z.tuple([z.string()]).transform(([only]) => only)]),
   sub: z.string().min(1),
   exp: z.number(),
   nonce: z.string(),
@@ -146,7 +157,7 @@ export async function validateIdentity(
     throw new BridgeError('auth_denied');
   const payload = claims.parse(decode(body));
   const now = Date.now() / 1000;
-  if (payload.aud !== client || payload.nonce !== nonce || payload.exp <= now || (payload.nbf ?? 0) > now)
+  if (payload.aud !== client || payload.nonce !== nonce || payload.exp <= now || (payload.nbf ?? 0) > now + 60)
     throw new BridgeError('auth_denied');
   return payload.sub;
 }

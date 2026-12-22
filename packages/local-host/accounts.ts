@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { BridgeError, DIRECT, RESOURCE } from '../bridge-protocol/index.ts';
 import type { Send } from './port.ts';
 import type { Registration, Session, State, Vault } from './storage.ts';
+import { log, word } from './log.ts';
 import { authorize, REVOKE, TOKEN, validateIdentity } from './oauth.ts';
 
 const tokens = z.object({
@@ -74,10 +75,16 @@ export class Accounts {
         resource: RESOURCE,
       }),
     });
-    if (!response.ok) throw new BridgeError('auth_denied');
+    if (!response.ok) {
+      const data = await response.json().catch(() => null);
+      log('token_refused', { status: response.status, error: word(data?.error?.code ?? data?.error) });
+      throw new BridgeError('auth_denied');
+    }
     const issued = tokens.parse(await response.json());
+    log('token_received', { idToken: !!issued.id_token });
     if (!issued.id_token) throw new BridgeError('auth_denied');
     const sub = await validateIdentity(this.request, issued.id_token, auth.client, auth.nonce, signal);
+    log('identity_verified');
     if (subject && sub !== subject) throw new BridgeError('account_mismatch');
     return this.vault.locked(signal, async (state, save) => {
       if (state.host !== host || state.active !== active) throw new BridgeError('account_mismatch');
@@ -92,6 +99,7 @@ export class Accounts {
       account.session = session(issued);
       state.active = account.accountRef;
       await save();
+      log('signed_in', { canInfer: account.session.canInfer });
       return summary(state, account);
     });
   }

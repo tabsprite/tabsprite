@@ -20,13 +20,19 @@ export function ChatGPTSection() {
   const [models, setModels] = useState<Models>([]);
   const [model, setModel] = useState('');
   const [notice, setNotice] = useState<MessageKey>();
-  useEffect(
-    () => () => {
+  // Signing in is remembered by the host, so ask it on opening once the user has allowed the connection.
+  useEffect(() => {
+    let open = true;
+    void chrome.permissions.contains({ permissions: ['nativeMessaging'] }).then(granted => {
+      if (open && granted && !active.current) send({ op: 'status' });
+    });
+    return () => {
+      open = false;
       active.current?.disconnect();
       active.current = null;
-    },
-    [],
-  );
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on opening
+  }, []);
 
   function cancel() {
     active.current?.disconnect();
@@ -173,6 +179,9 @@ export function ChatGPTSection() {
           <Button disabled={busy} onClick={() => send({ op: 'signOut', accountRef: status.accountRef })}>
             {t('chatgpt.signOut')}
           </Button>
+        )}
+        {notice === 'chatgpt.reload' && (
+          <Button onClick={() => chrome.runtime.reload()}>{t('chatgpt.reloadNow')}</Button>
         )}
         {busy && active.current && <Button onClick={cancel}>{t('common.cancel')}</Button>}
       </div>

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { BridgeError, RESOURCE, turn, Events } from '../bridge-protocol/index.ts';
 import type { Handler, Send } from './port.ts';
 import type { Accounts } from './accounts.ts';
+import { log, word } from './log.ts';
 
 const catalog = z.object({
   models: z.array(
@@ -28,8 +29,12 @@ export function upstream(value: unknown) {
 }
 
 async function forward(response: Response, send: Send, signal: AbortSignal) {
-  if (!response.body || response.headers.get('content-type')?.split(';')[0].trim() !== 'text/event-stream')
+  const type = response.headers.get('content-type')?.split(';')[0].trim();
+  // The plan route streams without a Content-Type. Events checks the content either way.
+  if (!response.body || (type && type !== 'text/event-stream')) {
+    log('not_a_stream', { status: response.status, type: type?.replace('/', '.') });
     throw new BridgeError('incomplete_stream');
+  }
   const reader = response.body.getReader();
   const decoder = new TextDecoder('utf-8', { fatal: true });
   const events = new Events();
@@ -44,6 +49,9 @@ async function forward(response: Response, send: Send, signal: AbortSignal) {
     }
     decoder.decode();
     events.finish();
+  } catch (error) {
+    log('stream_refused', { last: word(events.last), completed: events.completed });
+    throw error;
   } finally {
     await reader.cancel().catch(() => undefined);
   }
@@ -78,7 +86,12 @@ export function handler(
         },
       });
       if (!response.ok) {
-        await response.body?.cancel().catch(() => undefined);
+        const data = await response.json().catch(() => null);
+        log('upstream_refused', {
+          status: response.status,
+          error: word(data?.error?.code),
+          param: word(data?.error?.param),
+        });
         switch (response.status) {
           case 429:
             throw new BridgeError('http_429');

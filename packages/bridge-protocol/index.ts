@@ -180,6 +180,8 @@ export function checkAuthorization(value: string, returning: boolean): boolean {
 export class Events {
   #buffer = '';
   completed = false;
+  /** The latest event's type, for diagnostics. */
+  last: unknown;
   *push(text: string) {
     this.#buffer += text;
     if (this.#buffer.length > 8 * 1024 * 1024) throw new BridgeError('too_large');
@@ -198,8 +200,9 @@ export class Events {
         if (!this.completed) throw new BridgeError('incomplete_stream');
         continue;
       }
-      if (this.completed) throw new BridgeError('incomplete_stream');
       const event = JSON.parse(data);
+      this.last = event?.type;
+      if (this.completed) throw new BridgeError('incomplete_stream');
       if (event?.type === 'response.failed') throw new BridgeError('response_failed');
       if (event?.type === 'error') throw new BridgeError('upstream_error');
       if (typeof event?.type !== 'string' || event.type === 'response.incomplete')

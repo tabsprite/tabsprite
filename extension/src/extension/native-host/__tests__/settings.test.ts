@@ -33,6 +33,7 @@ function open(sender = settings, granted = true) {
   };
   vi.stubGlobal('chrome', {
     runtime: {
+      connectNative: vi.fn(),
       id: settings.id,
       getURL: (path: string) => 'chrome-extension://local' + path,
       onConnect: { addListener: (listener: (p: typeof port) => void) => listener(port) },
@@ -109,4 +110,12 @@ it.each([
   expect(await reply).toMatchObject(expected);
   expect(call).toHaveBeenCalledWith('auth.signIn', params, expect.any(AbortSignal));
   expect(set.mock.calls).toEqual(op === 'signInOther' ? [[{ [key]: 'other' }]] : []);
+});
+
+it('asks for a reload when the granted permission has not reached the worker', async () => {
+  const { receive, reply, call } = open();
+  Reflect.deleteProperty(chrome.runtime, 'connectNative');
+  receive({ op: 'status' });
+  expect(await reply).toEqual({ type: 'error', reason: 'reload' });
+  expect(call).not.toHaveBeenCalled();
 });

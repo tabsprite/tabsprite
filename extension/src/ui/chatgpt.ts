@@ -12,4 +12,4 @@ export type PlanReply =
   | { type: 'models'; models: Result['models.list']['models'] }
   | { type: 'signedOut'; confirmed: boolean }
   | { type: 'passed' }
-  | { type: 'error'; reason: 'host' | 'update' | 'denied' | 'grant' | 'limit' | 'failedStream' | 'failed' };
+  | { type: 'error'; reason: 'host' | 'reload' | 'update' | 'denied' | 'grant' | 'limit' | 'failedStream' | 'failed' };

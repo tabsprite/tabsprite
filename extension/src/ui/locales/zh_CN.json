@@ -23,6 +23,8 @@
   "chatgpt.refresh": "刷新状态",
   "chatgpt.signIn": "Continue with ChatGPT",
   "chatgpt.otherAccount": "使用其他账号",
+  "chatgpt.reload": "需要重新加载 TabSprite，Chrome 才能连接本地宿主。重新加载会停止正在运行的任务并关闭此页面。",
+  "chatgpt.reloadNow": "重新加载 TabSprite",
   "chatgpt.signOut": "退出登录",
   "chatgpt.test": "测试模型",
   "chatgpt.testHint": "分两次请求发送示例图片、测试提示词和模拟工具结果。不会操作浏览器。",

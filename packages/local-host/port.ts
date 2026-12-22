@@ -1,6 +1,7 @@
 import { BridgeError, clientFrame, hostFrame, PROTOCOL, results, MAX_REQUEST } from '../bridge-protocol/index.ts';
 import type { Operation, Channel, HostFrame, Capability } from '../bridge-protocol/index.ts';
 import { pieces } from './framing.ts';
+import { describe, log } from './log.ts';
 import metadata from '../package.json' with { type: 'json' };
 
 export type Send = (channel: Exclude<Channel, 'result'>, data: string) => Promise<void>;
@@ -49,6 +50,7 @@ export async function serve(
       signal.throwIfAborted();
       terminal = { type: 'stream-end', requestId, count };
     } catch (error) {
+      log('failed', { method, cancelled: controller.signal.aborted, timeout: timeout.aborted, ...describe(error) });
       terminal = failure(
         requestId,
         signal.aborted ? new BridgeError(timeout.aborted ? 'timeout' : 'cancelled') : error,

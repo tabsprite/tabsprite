@@ -8,6 +8,7 @@ import { Accounts } from './accounts.ts';
 import { handler } from './transport.ts';
 import { serve } from './port.ts';
 import { frames, encode } from './framing.ts';
+import { enableLog } from './log.ts';
 
 async function main() {
   const origin = process.argv[2];
@@ -24,7 +25,9 @@ async function main() {
     manifest.allowed_origins[0] !== origin
   )
     throw new Error();
-  const vault = new Vault(join(homedir(), 'Library', 'Application Support', 'TabSprite', 'ChatGPT'));
+  const directory = join(homedir(), 'Library', 'Application Support', 'TabSprite', 'ChatGPT');
+  enableLog(join(directory, 'host.log'));
+  const vault = new Vault(directory);
   await serve(
     frames(process.stdin),
     frame =>

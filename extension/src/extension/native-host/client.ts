@@ -17,6 +17,9 @@ import type { Capability, Operation, Result, Turn } from '../../../../packages/b
 type Params<K extends Capability> = Extract<Operation, { method: K }>['params'];
 /** How long a reply may stay silent: a model can reason for minutes before it says anything. */
 const SILENCE = 300_000;
+// Without a known account the host may still return to a registration an unfinished sign-in left.
+const authorization = (url: string, returning: boolean) =>
+  checkAuthorization(url, true) || (!returning && checkAuthorization(url, false));
 const bytes = (value: string) => new TextEncoder().encode(value).length;
 
 export class NativeHostClient {
@@ -104,7 +107,7 @@ export class NativeHostClient {
           }
           if (f.type !== 'stream-chunk' || f.seq !== seq++) throw new BridgeError('invalid_request');
           if (f.channel === 'authorize') {
-            if (method !== 'auth.signIn' || seq !== 1 || !checkAuthorization(f.data, !!params.accountRef))
+            if (method !== 'auth.signIn' || seq !== 1 || !authorization(f.data, !!params.accountRef))
               throw new BridgeError('invalid_request');
             authorized = true;
             void chrome.tabs.create({ url: f.data }).catch(() => close(new BridgeError('unavailable')));

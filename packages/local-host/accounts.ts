@@ -56,12 +56,30 @@ export class Accounts {
   }
 
   async signIn(ref: string | undefined, signal: AbortSignal, send: Send) {
-    const { host, client, subject, active } = await this.vault.locked(signal, async state => {
+    const { host, client, subject, active } = await this.vault.locked(signal, async (state, save) => {
       const account = state.accounts.find(a => a.accountRef === ref);
       if (ref && !account) throw new BridgeError('account_mismatch');
-      return { host: state.host, client: account?.client, subject: account?.subject, active: state.active };
+      const pending = ref ? undefined : state.pending;
+      // Used once: were OpenAI to refuse it, the try after this one registers anew.
+      if (pending) {
+        delete state.pending;
+        await save();
+      }
+      return {
+        host: state.host,
+        client: account?.client ?? pending,
+        subject: account?.subject,
+        active: state.active,
+      };
     });
     const auth = await authorize(host, client, signal, send);
+    // OpenAI lists the app from here on, whatever happens to the rest of this sign-in.
+    if (!ref)
+      await this.vault.locked(signal, async (state, save) => {
+        if (state.accounts.some(a => a.client === auth.client)) return;
+        state.pending = auth.client;
+        await save();
+      });
     const response = await this.request(TOKEN, {
       method: 'POST',
       signal,
@@ -96,6 +114,7 @@ export class Accounts {
         account = { client: auth.client, subject: sub, accountRef: randomUUID() };
         state.accounts.push(account);
       }
+      if (state.pending === auth.client) delete state.pending;
       account.session = session(issued);
       state.active = account.accountRef;
       await save();
@@ -160,6 +179,7 @@ export class Accounts {
       if (!response.ok) {
         const data = await response.json().catch(() => null);
         const code = typeof data?.error === 'string' ? data.error : data?.error?.code;
+        log('refresh_refused', { status: response.status, error: word(code) });
         if (terminal.has(code)) {
           delete account.session;
           delete state.active;
@@ -171,6 +191,7 @@ export class Accounts {
       const rotated = tokens.parse(await response.json());
       account.session = session(rotated, old);
       await save();
+      log('refreshed', { canInfer: account.session.canInfer });
       if (!account.session.canInfer) throw new BridgeError('grant_missing');
       return account.session.access;
     });

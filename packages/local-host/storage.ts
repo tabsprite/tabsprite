@@ -23,6 +23,8 @@ const stateSchema = z.strictObject({
   host: z.uuidv4(),
   accounts: z.array(registration),
   active: id.optional(),
+  // Issued by OpenAI to a sign-in that did not finish. The next one uses it once, rather than registering again.
+  pending: issuedClient.optional(),
 });
 export type State = z.infer<typeof stateSchema>;
 export type Registration = z.infer<typeof registration>;

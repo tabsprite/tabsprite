@@ -100,6 +100,32 @@ test('real loopback and stubbed OpenAI complete registration, check grant, reaut
   assert.doesNotMatch(await readFile(file, 'utf8'), /private-access|private-refresh/);
 });
 
+test('a sign-in that fails after consent keeps its registration for one retry', async () => {
+  const store = await vault();
+  const accounts = new Accounts(store, async () => {
+    throw new TypeError('fetch failed');
+  });
+  const clients: (string | null)[] = [];
+  const attempt = (finish: boolean) =>
+    accounts.signIn(undefined, AbortSignal.timeout(finish ? 5000 : 200), async (_, value) => {
+      const q = new URL(value).searchParams;
+      clients.push(q.get('client_id'));
+      assert.ok(checkAuthorization(value, clients.at(-1) === claims.aud));
+      if (!finish) return;
+      const callback = new URL(q.get('redirect_uri')!);
+      callback.searchParams.set('state', q.get('state')!);
+      callback.searchParams.set('client_id', claims.aud);
+      callback.searchParams.set('code', 'local-fixture');
+      assert.equal((await fetch(callback)).status, 200);
+    });
+  await assert.rejects(attempt(true), TypeError);
+  await assert.rejects(attempt(true), TypeError);
+  // The page never came back: the registration may be the reason, so it is not used again.
+  await assert.rejects(attempt(false));
+  await assert.rejects(attempt(false));
+  assert.deepEqual(clients, ['dynamic_agent_client', claims.aud, claims.aud, 'dynamic_agent_client']);
+});
+
 test('a cancelled sign-in and a declined consent both close the callback listener', async () => {
   for (const cancel of [true, false]) {
     const controller = new AbortController();

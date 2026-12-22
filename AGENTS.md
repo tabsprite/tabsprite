@@ -4,13 +4,16 @@ Guidance for AI coding assistants and contributors working in this repository. `
 
 ## What TabSprite is
 
-TabSprite is a fork of [Nanobrowser](https://github.com/nanobrowser/nanobrowser) (Apache-2.0), an AI web automation Chrome extension, **plus a Telegram remote control, and nothing else**. The user sends a task from their phone; the agent in their own Chrome does it with their own model; the result goes back to Telegram.
+TabSprite is a fork of [Nanobrowser](https://github.com/nanobrowser/nanobrowser) (Apache-2.0), an AI web automation Chrome extension, **plus a Telegram remote control**. An experiment adds sign-in with a ChatGPT plan through a local macOS helper; it tests the connection and cannot run tasks yet. The user sends a task from their phone; the agent in their own Chrome does it with their own model; the result goes back to Telegram.
 
 - **Base:** upstream `master` at `09ffdf4` (v0.3.0 rewrite, 2026-12-04). Its default branch is `master`; ours is `main`.
 
 ## Layout
 
 - `extension/` - The Nanobrowser fork, imported with `git subtree`: the whole Chrome extension, including our Telegram module
+- `packages/` - The experimental ChatGPT plan host and the protocol it shares with the extension. `packages/README.md` says how to build and install it
+- `installers/` - Installs the host for Chrome
+- `docs/subscriptions/` - The design of the subscription work
 - `worker/` - Our Cloudflare Worker for QR pairing. `worker/README.md` says how it works and how to deploy it
 - `AGENTS.md` - This file; `CLAUDE.md` links to it
 - `assets/` - The sources of the icon and logo; the PNG files in `extension/public/` are rendered from them, and `telegram-avatar.jpg` there, the picture of bots made with the QR code, from `avatar.png`
@@ -27,13 +30,14 @@ One upstream rule is deliberately relaxed: "Nothing outside the extension can dr
 ## Scope
 
 - **In scope:** connecting a Telegram bot (QR code, or a token pasted by hand), running tasks from Telegram, progress, confirmations, questions, screenshots on request, and the settings for these.
+- **Experimental:** the ChatGPT plan connection, macOS on Apple silicon only. Its tokens stay in the host, never in Chrome.
 - **Out of scope, don't add unless asked:** other chat apps, group chats, several users per bot, browsers other than Chrome, desktop or file system control, scheduled tasks, memory, skills, hosted models or cloud browsers, paid features, keeping the computer awake.
 
 ## Keep the fork easy to merge
 
 This constraint shapes most decisions here.
 
-- New code goes in `src/telegram/`, `src/options/TelegramSection.tsx` and `worker/`.
+- New code goes in `src/telegram/`, `src/options/TelegramSection.tsx` and `worker/`. ChatGPT plan code goes in `src/extension/native-host/`, `src/llm/chatgpt.ts`, `src/ui/chatgpt.ts`, `src/options/ChatGPTSection.tsx`, `packages/` and `installers/`.
 - Upstream files get small hooks only, a few lines each.
 - Don't reformat, rename, move or refactor upstream files, and don't fix unrelated upstream problems along the way.
 - Don't change the agent loop, the browser control layer, the permission logic or the prompt cards. If a task seems to need that, stop and ask.
@@ -62,6 +66,9 @@ Telegram <-> src/telegram <-> RunManager.handle() / Journal <-> agent <-> browse
 | Protocol types | `src/ui/protocol.ts` | `PanelCommand`, `PanelEvent`, `OpenPrompt` |
 | Settings page | `SECTIONS` in `src/options/App.tsx` | The Telegram section |
 | Storage | `createStorage()` in `src/store/storage.ts` | The `na.telegram` key in `chrome.storage.local` |
+| ChatGPT worker wiring | `src/extension/index.ts` | Listen for the settings page's requests |
+| ChatGPT build | `wxt.config.ts`, `tsconfig.json`, `vitest.config.mts` | `../packages` resolves `zod` from the extension |
+| ChatGPT permission | `src/ui/manifest-permissions.ts` | `nativeMessaging`, optional |
 
 Files in `src/telegram/`:
 
@@ -117,7 +124,7 @@ pnpm lint         # includes the import rules
 pnpm prettier     # formats extension/
 ```
 
-Before calling a change done, run `pnpm prettier`, `pnpm lint`, `pnpm type-check` and `pnpm test`, and say which ones you ran. For a change in `worker/`, run `pnpm test` there. `pnpm autorun <check>` runs the browser checks; use it when a change touches what they cover.
+Before calling a change done, run `pnpm prettier`, `pnpm lint`, `pnpm type-check` and `pnpm test`, and say which ones you ran. For a change in `worker/`, run `pnpm test` there. For a change in `packages/` or `installers/`, run `pnpm type-check` and `pnpm test` in `packages/`; after `pnpm run macos`, the tests cover the executable too. `pnpm autorun <check>` runs the browser checks; use it when a change touches what they cover.
 
 ## Releases
 
@@ -148,7 +155,7 @@ To release:
 - One change per branch and pull request, with a diff limited to it.
 - Ask before adding a dependency or a manifest permission. The manifest already has what Telegram needs.
 - Unit test the pure parts of `src/telegram/` (parsing, owner check, deduplication, rendering, splitting long messages) with a fake Bot API. Tests never call the real Telegram API or need a real token.
-- User-facing text goes through the catalogues in `src/ui/locales/`, under `telegram.*`, in all three: `en`, `zh_CN`, `zh_TW`.
+- User-facing text goes through the catalogues in `src/ui/locales/`, under `telegram.*` or `chatgpt.*`, in all three: `en`, `zh_CN`, `zh_TW`.
 - Check Bot API behaviour against the [official documentation](https://core.telegram.org/bots/api) rather than memory, managed bots above all: they are new.
 - Code, comments, commits and docs are in English. Commit messages use the present tense ("Add feature").
 - Don't add AI attribution to commits or pull requests: no `Co-Authored-By` lines for an assistant, no "Generated with" lines.

@@ -1,0 +1,195 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { BridgeError, MAX_REPLY } from '../../../../../packages/bridge-protocol/index';
+import type { Operation } from '../../../../../packages/bridge-protocol/index';
+import { NativeHostClient } from '../client';
+import { probe } from '../probe';
+import { planTurn } from '@src/llm/chatgpt';
+import { permissionLists } from '@src/ui/manifest-permissions';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+it('never requests native messaging at install time', () => {
+  for (const build of ['product', 'autorun'] as const) {
+    const manifest = permissionLists(build);
+    expect(manifest.optional_permissions).toContain('nativeMessaging');
+    expect(manifest.permissions).not.toContain('nativeMessaging');
+  }
+});
+
+function native(reply: (request: Operation) => unknown[]) {
+  const disconnect = vi.fn();
+  const sent: Operation[] = [];
+  const connectNative = vi.fn(() => {
+    let receive: (data: unknown) => void;
+    return {
+      onMessage: {
+        addListener: (fn: typeof receive) => {
+          receive = fn;
+        },
+      },
+      onDisconnect: { addListener: vi.fn() },
+      disconnect,
+      postMessage: (value: Operation | { type: 'hello' | 'cancel'; capabilities?: string[] }) => {
+        if (value.type === 'hello') {
+          queueMicrotask(() =>
+            receive({
+              type: 'hello-ack',
+              requestId: 'hello',
+              protocol: 1,
+              hostVersion: '0.2.0',
+              capabilities: value.capabilities,
+            }),
+          );
+        } else if (value.type === 'request') {
+          sent.push(value);
+          const responses = reply(value);
+          queueMicrotask(() =>
+            responses.forEach(frame => receive({ requestId: value.requestId, ...(frame as object) })),
+          );
+        }
+      },
+    };
+  });
+  vi.stubGlobal('chrome', { runtime: { connectNative, getManifest: () => ({ version: '1' }) } });
+  return { disconnect, sent, client: new NativeHostClient() };
+}
+function sse(...items: unknown[]) {
+  const data = items.map(item => 'data: ' + JSON.stringify(item) + '\n\n').join('');
+  const pieces = [data.slice(0, 9), data.slice(9)];
+  return [
+    ...pieces.map((data, seq) => ({ type: 'stream-chunk', channel: 'sse', seq, data })),
+    { type: 'stream-end', count: pieces.length },
+  ];
+}
+const end = { type: 'response.completed', response: { status: 'completed' } };
+const call = {
+  type: 'function_call',
+  id: 'fc_1',
+  call_id: 'call_1',
+  name: 'report_color',
+  namespace: 'tabsprite',
+  arguments: '{"color":"red"}',
+  status: 'completed',
+};
+const toolEvents = [
+  { type: 'response.output_item.added', output_index: 0, item: { ...call, arguments: '', status: 'in_progress' } },
+  { type: 'response.output_item.done', output_index: 0, item: call },
+];
+
+it('gets the host version from the same handshake as the status check', async () => {
+  const { client, sent } = native(() => [
+    { type: 'stream-chunk', channel: 'result', seq: 0, data: '{"signedIn":false}' },
+    { type: 'stream-end', count: 1 },
+  ]);
+  await expect(client.call('auth.status', {}, new AbortController().signal)).resolves.toEqual({ signedIn: false });
+  expect(client.hostVersion).toBe('0.2.0');
+  expect(sent).toHaveLength(1);
+});
+
+it('sends the SDK image, validates a namespaced tool call and replays its receipt without headers or item IDs', async () => {
+  const { sent, client, disconnect } = native(op => {
+    if (op.method !== 'responses.stream') throw new Error();
+    const result = op.params.body.input.find(i => 'type' in i && i.type === 'function_call_output');
+    if (!result || !('output' in result)) return sse(...toolEvents, end);
+    const item = { type: 'message', id: 'm' };
+    return sse(
+      { type: 'response.output_item.added', output_index: 0, item },
+      { type: 'response.output_text.delta', item_id: 'm', output_index: 0, delta: result.output },
+      { type: 'response.output_item.done', output_index: 0, item },
+      end,
+    );
+  });
+  await probe(client, 'acct', 'gpt-6-luna', new AbortController().signal);
+  expect(sent).toHaveLength(2);
+  expect(disconnect).toHaveBeenCalledTimes(2);
+  const request = JSON.stringify(sent);
+  expect(request).toContain('data:image/png;base64,');
+  expect(request).toContain('"role":"developer"');
+  expect(request).toContain('"type":"function_call_output"');
+  expect(request).not.toMatch(/local-host-only|Authorization|headers|max_output_tokens|fc_1|previous_response_id/);
+});
+
+it.each(['http_429', 'response_failed'] as const)(
+  'stops at %s after a completed tool result even with an environment key',
+  async cause => {
+    vi.stubEnv('OPENAI_API_KEY', 'test-only-metered-key');
+    const network = vi.fn();
+    vi.stubGlobal('fetch', network);
+    const { client, sent } = native(op => {
+      if (op.method !== 'responses.stream') throw new Error();
+      const replay = op.params.body.input.some(item => 'type' in item && item.type === 'function_call_output');
+      if (!replay) return sse(...toolEvents, end);
+      return [
+        ...(cause === 'response_failed' ? sse(...toolEvents).slice(0, -1) : []),
+        { type: 'error', code: 'billing_stop', cause, ...(cause === 'http_429' ? { status: 429 } : {}) },
+      ];
+    });
+    await expect(probe(client, 'acct', 'gpt-6-luna', new AbortController().signal)).rejects.toMatchObject({
+      code: cause,
+    });
+    expect(sent).toHaveLength(2);
+    expect(JSON.stringify(sent)).not.toContain('test-only-metered-key');
+    expect(network).not.toHaveBeenCalled();
+  },
+);
+
+it.each(['http_429', 'response_failed'] as const)(
+  'propagates %s without retry, fallback or partial tool dispatch',
+  async cause => {
+    const { client, sent } = native(() => [
+      ...(cause === 'response_failed' ? sse(...toolEvents).slice(0, -1) : []),
+      { type: 'error', code: 'billing_stop', cause, ...(cause === 'http_429' ? { status: 429 } : {}) },
+    ]);
+    const globalFetch = vi.fn();
+    vi.stubGlobal('fetch', globalFetch);
+    await expect(probe(client, 'acct', 'gpt-6-luna', new AbortController().signal)).rejects.toMatchObject({
+      code: cause,
+    });
+    expect(sent).toHaveLength(1);
+    expect(globalFetch).not.toHaveBeenCalled();
+  },
+);
+it.each(
+  [
+    [{ type: 'stream-chunk', channel: 'sse', seq: 1, data: 'unexpected' }],
+    [{ type: 'stream-chunk', channel: 'sse', seq: 0, data: 'x'.repeat(MAX_REPLY) }],
+    [{ type: 'stream-end', count: 0 }],
+    [...sse(...toolEvents)],
+    [...sse(end).slice(0, -1), { type: 'stream-end', count: 3 }],
+    [{ type: 'stream-chunk', channel: 'result', seq: 0, data: '{}' }],
+  ].map(reply => ({ reply })),
+)('rejects invalid streaming transcript $index', async ({ reply }) => {
+  const { client } = native(() => reply);
+  await expect(
+    client.stream(
+      'acct',
+      { model: 'model', input: [{ role: 'user', content: 'test' }] },
+      new AbortController().signal,
+      () => {},
+    ),
+  ).rejects.toBeInstanceOf(BridgeError);
+});
+it('rejects cancellation while waiting for an answer and disconnects the port', async () => {
+  const { client, disconnect } = native(() => []);
+  const controller = new AbortController();
+  const waiting = client.call('auth.status', {}, controller.signal);
+  await Promise.resolve();
+  controller.abort();
+  await expect(waiting).rejects.toMatchObject({ code: 'cancelled' });
+  expect(disconnect).toHaveBeenCalledTimes(1);
+});
+it('cannot return a result if the SDK received completion but the port then fails', async () => {
+  await expect(
+    planTurn(
+      'gpt-6-luna',
+      async (_body, _signal, emit) => {
+        emit('data: ' + JSON.stringify(end) + '\n\n');
+        throw new BridgeError('unavailable');
+      },
+      { system: 'test', messages: [{ role: 'user', content: 'test' }] },
+    ),
+  ).rejects.toMatchObject({ code: 'unavailable' });
+});

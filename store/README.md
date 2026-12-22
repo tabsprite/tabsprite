@@ -143,6 +143,14 @@ TabSprite is an AI agent that carries out the user's tasks in the user's own bro
 | `downloads` (optional) | Saves files the agent made, such as a table, to the user's Downloads folder. Asked for only when the user allows it. |
 | `downloads.open` (optional) | Opens a file the agent saved when the user clicks Open on it. Asked for only when the user allows it. |
 
+The permission table gains this row once the ChatGPT plan connection ships. It cannot run tasks yet, so do not release it before task support is done.
+
+| Permission | Reason |
+| --- | --- |
+| `nativeMessaging` (optional) | Connects to the TabSprite helper the user installs on their Mac, which signs in to ChatGPT and keeps the credentials outside Chrome. Asked for only when the user clicks **Connect local host**. |
+
+Then include OpenAI account identity and local registration identifiers under personally identifiable information, and the host-held session credentials under authentication information. No page content or Telegram task goes through the helper.
+
 ### Remote code
 
 The dashboard does not always ask. If it does:

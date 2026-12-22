@@ -80,6 +80,8 @@ export default defineConfig({
         // puppeteer-core 25 imports @puppeteer/browsers for the `channel` option, which is never used here.
         '@puppeteer/browsers': resolve(import.meta.dirname, 'src/browser-control/host/puppeteer-browsers-stub.ts'),
       },
+      // The shared bridge protocol in ../packages uses the extension's zod, so building needs no install there.
+      dedupe: ['zod'],
       conditions: ['browser', 'module', 'import', 'default'],
       mainFields: ['browser', 'module', 'main'],
     },

@@ -10,7 +10,7 @@ TabSprite is licensed under the Apache License 2.0. All source code is public in
 
 ## At a glance
 
-TabSprite keeps its data in your browser and sends it only to services you chose: the AI provider you set up and, if you connect one, your own Telegram bot. We, the developers, receive none of it, with one exception: if you connect Telegram with a QR code, our [pairing service](#connecting-with-a-qr-code) briefly handles your Telegram ID, name and username and the new bot's token.
+TabSprite keeps its data in your browser and sends it only to services you chose, including your AI provider and your own Telegram bot. The [experimental ChatGPT plan connection](#experimental-chatgpt-plan-connection) also uses a local credential store on your Mac, if you set it up. We, the developers, receive none of this data. If you connect Telegram with a QR code, our [pairing service](#connecting-with-a-qr-code) briefly handles your Telegram ID, name and username and the new bot's token.
 
 | Data | What it is | Where it is kept | Who it is sent to |
 | --- | --- | --- | --- |
@@ -43,6 +43,16 @@ To work, TabSprite sends data directly from your browser to the AI providers you
 - **Your voice model provider** (OpenAI or Google), only if you turn on voice input: the audio of each recording. Recordings are not kept.
 
 How these providers handle your data is governed by their own privacy policies. If you use a local model, the data stays on your computer.
+
+## Experimental ChatGPT plan connection
+
+The optional [installer](../packages/README.md#install-for-one-extension-id) records the extension ID and the local program's path on your Mac. The registration applies across Chrome profiles for the same macOS user. When you connect, the host reports its version to the settings page. Updating or removing the program leaves your account files in place.
+
+On macOS, TabSprite asks for native messaging access when you click **Connect local host**. It uses a separate program on your Mac. When you choose **Continue with ChatGPT**, OpenAI handles sign-in and consent. The local program receives the callback on a temporary loopback port and validates the returned identity. It stores the registration, a random host identifier, the verified subject and the session credentials in an owner-only file under `~/Library/Application Support/TabSprite/ChatGPT/`. This file is outside Chrome and is not separately encrypted.
+
+Chrome stores an opaque registration reference. The extension receives sign-in and permission status, a local account label, available model names and test responses. The program sends authenticated model list requests directly to OpenAI. **Test model** sends two sample turns with a generated color square and a simulated tool result. These requests can consume ChatGPT usage or available credits. This experiment sends no browsing history, page content, real screenshots or Telegram tasks to the host.
+
+Sign out in the ChatGPT plan section before uninstalling. The host attempts remote revocation and removes session credentials locally. It retains the registration mapping for later sign-in. Clearing browser data or uninstalling the extension leaves the host and its files in place. See the [host removal instructions](../packages/README.md#removal).
 
 ## What is sent to Telegram
 
@@ -89,4 +99,4 @@ We may update this policy. Changes are published in the GitHub repository.
 
 Questions or concerns? Write to [support@tabsprite.com](mailto:support@tabsprite.com), or open an issue in the [GitHub repository](https://github.com/tabsprite/tabsprite/issues). Issues are public: do not put private information in them.
 
-Last updated: December 19, 2026
+Last updated: December 21, 2026

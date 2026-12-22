@@ -1,0 +1,15 @@
+import type { Result } from '../../../packages/bridge-protocol/index';
+
+export const CHATGPT_PORT = 'tabsprite.chatgpt.poc';
+export type PlanCommand =
+  | { op: 'status' | 'signIn' | 'signInOther' }
+  | { op: 'signOut' | 'models'; accountRef: string }
+  | { op: 'probe'; accountRef: string; model: string };
+
+export type PlanReply =
+  // `registered`: an account signed in here before, which `signIn` returns to and `signInOther` replaces.
+  | { type: 'status'; status: Result['auth.status']; registered: boolean; hostVersion?: string }
+  | { type: 'models'; models: Result['models.list']['models'] }
+  | { type: 'signedOut'; confirmed: boolean }
+  | { type: 'passed' }
+  | { type: 'error'; reason: 'host' | 'update' | 'denied' | 'grant' | 'limit' | 'failedStream' | 'failed' };

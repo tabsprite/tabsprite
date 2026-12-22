@@ -19,6 +19,8 @@ import { canSendAnalytics } from './analytics-build';
 import { SettingsCard, SettingsRow } from './SettingsCard';
 import { BrowserFeaturesRow } from './BrowserFeaturesCard';
 import { listProblem, testModel } from './model-test';
+import { FREE_GEMINI } from './free-start';
+import { FreeStartCard } from './FreeStart';
 import { EdgeExtensionsIcon, ExtensionsIcon, Logo, PinIcon, SlantedPinIcon } from '@src/ui/icons';
 
 const STEPS: MessageKey[] = ['welcome.step.welcome', 'welcome.step.model', 'tips.title'];
@@ -164,15 +166,16 @@ function WelcomeStep() {
 }
 
 function ModelStep() {
-  const [choice, setChoice] = useState<'local' | 'cloud' | null>(null);
-  const options: Array<{ id: 'local' | 'cloud'; label: MessageKey; hint: MessageKey }> = [
+  const [choice, setChoice] = useState<'free' | 'local' | 'cloud' | null>(null);
+  const options: Array<{ id: 'free' | 'local' | 'cloud'; label: MessageKey; hint: MessageKey }> = [
+    { id: 'free', label: 'free.title', hint: 'free.hint' },
     { id: 'local', label: 'welcome.model.local', hint: 'welcome.model.localHint' },
     { id: 'cloud', label: 'welcome.model.cloud', hint: 'welcome.model.cloudHint' },
   ];
   return (
     <>
       <p>{t('welcome.model.intro')}</p>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label={t('welcome.step.model')}>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label={t('welcome.step.model')}>
         {options.map(o => (
           <button
             key={o.id}
@@ -186,7 +189,7 @@ function ModelStep() {
           </button>
         ))}
       </div>
-      {choice ? <ModelSetup key={choice} local={choice === 'local'} /> : null}
+      {choice === 'free' ? <FreeStartCard /> : choice ? <ModelSetup key={choice} local={choice === 'local'} /> : null}
     </>
   );
 }
@@ -194,8 +197,6 @@ function ModelStep() {
 const LOCAL: ProviderKind[] = ['ollama', 'lmstudio'];
 // The cloud providers in the welcome page's order, OpenAI first.
 const CLOUD: ProviderKind[] = ['openai', 'anthropic', 'gemini', 'openrouter'];
-/** Works with a free Gemini key, so it is suggested to those who have no key yet. */
-const FREE_GEMINI = 'gemini-3.5-flash-lite';
 
 /** Connect to a server or a provider, pick a model, test its tool calling and make it the default. */
 function ModelSetup({ local }: { local: boolean }) {

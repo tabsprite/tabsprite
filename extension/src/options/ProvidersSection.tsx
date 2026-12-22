@@ -26,6 +26,7 @@ import type { ModelRef } from '@src/store/types';
 import { newId } from '@src/store/conversations';
 import { Button, Input, Notice, Select } from '@src/ui/components';
 import { SettingsCard } from './SettingsCard';
+import { FreeStartSetting } from './FreeStart';
 import { VoiceCard } from './VoiceCard';
 import { listProblem, saveTest, testModel, wholeTestOnAdd } from './model-test';
 import { effortRow } from '@src/side-panel/ModelMenu';
@@ -161,6 +162,7 @@ export function ProvidersSection() {
   return (
     <section className="flex flex-col gap-6">
       <h2 className="sr-only">{t('settings.nav.providers')}</h2>
+      <FreeStartSetting />
       <SettingsCard
         title={t('models.defaultModel')}
         description={t('models.defaultModelHint')}

@@ -44,6 +44,12 @@ it.each(['status', 'install', 'signIn'])('passes %s to the host without paramete
   expect(call).toHaveBeenCalledWith(`antigravity.${op}`, {}, expect.any(AbortSignal));
 });
 
+it('serves the welcome page too', async () => {
+  const { receive, reply } = open(ANTIGRAVITY_PORT, 'welcome.html');
+  receive({ op: 'status' });
+  expect(await reply).toEqual({ type: 'status', status: { installed: false } });
+});
+
 it('adds the models agy lists as a provider', async () => {
   const { call, receive, reply } = open();
   const data = {};

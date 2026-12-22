@@ -42,7 +42,7 @@ To work, TabSprite sends data directly from your browser to the AI providers you
 - **Your model provider** (for example Anthropic, OpenAI, Google, OpenRouter, or a local server such as Ollama): your messages, your attachments, the content of the tabs the agent works in, for models that can see images, screenshots of those tabs, and the date, time and time zone.
 - **Your voice model provider** (OpenAI or Google), only if you turn on voice input: the audio of each recording. Recordings are not kept.
 
-How these providers handle your data is governed by their own privacy policies. On the free tier of Google's Gemini API, which **Free start with Google Gemini** sets up, Google may use what is sent to improve its products, and people may read some of it; its [terms](https://ai.google.dev/gemini-api/terms) say how, and where this does not apply. If you use a local model, the data stays on your computer.
+How these providers handle your data is governed by their own privacy policies. On the free tier of Google's Gemini API, which **Free start with a Gemini API key** sets up, Google may use what is sent to improve its products, and people may read some of it; its [terms](https://ai.google.dev/gemini-api/terms) say how, and where this does not apply. If you use a local model, the data stays on your computer.
 
 ## Experimental ChatGPT plan connection
 

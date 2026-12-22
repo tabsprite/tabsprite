@@ -38,7 +38,7 @@ One upstream rule is deliberately relaxed: "Nothing outside the extension can dr
 
 This constraint shapes most decisions here.
 
-- New code goes in `src/telegram/`, `src/options/TelegramSection.tsx` and `worker/`. ChatGPT plan code goes in `src/extension/native-host/`, `src/llm/chatgpt.ts`, `src/llm/plan.ts`, `src/ui/chatgpt.ts`, `src/options/ChatGPTSection.tsx`, `packages/` and `installers/`. Antigravity code goes beside it, in files named after it. Free start, the guide to a free Gemini key, is `src/options/FreeStart.tsx` and `src/options/free-start.ts`; `src/options/PlanStart.tsx` beside it leads to the plans.
+- New code goes in `src/telegram/`, `src/options/TelegramSection.tsx` and `worker/`. ChatGPT plan code goes in `src/extension/native-host/`, `src/llm/chatgpt.ts`, `src/llm/plan.ts`, `src/ui/chatgpt.ts`, `src/options/ChatGPTSection.tsx`, `packages/` and `installers/`. Antigravity code goes beside it, in files named after it. Free start is `src/options/FreeStart.tsx`: a Google account through `agy` on a Mac with Apple silicon (`GoogleStart.tsx`, `google-start.ts`), a free Gemini key elsewhere (`free-start.ts`). `PlanStart.tsx` beside it leads to the ChatGPT plan.
 - Upstream files get small hooks only, a few lines each.
 - Don't reformat, rename, move or refactor upstream files, and don't fix unrelated upstream problems along the way.
 - Don't change the agent loop, the browser control layer, the permission logic or the prompt cards. If a task seems to need that, stop and ask.

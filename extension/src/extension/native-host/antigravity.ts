@@ -45,7 +45,8 @@ function failure(error: unknown): AntigravityReply {
 
 export function listenForAntigravity() {
   const command = z.strictObject({ op: z.enum(['status', 'install', 'signIn', 'models']) });
-  listen(ANTIGRAVITY_PORT, command, execute, failure);
+  // The welcome page has the same steps, for free start.
+  listen(ANTIGRAVITY_PORT, command, execute, failure, ['/options.html', '/welcome.html']);
   // The side panel may ask what is left of the quota, and nothing else.
   listen<Record<string, never>, QuotaReply>(
     QUOTA_PORT,

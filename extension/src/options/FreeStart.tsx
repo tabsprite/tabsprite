@@ -1,5 +1,5 @@
-// Free start, on the welcome page and, until there is a model, in Settings → Providers: what Google does with the data
-// first, then two steps, making a free Gemini key and pasting it.
+// Free start, on the welcome page and, until there is a model, in Settings → Providers: signing in with Google where the
+// local host runs, a free Gemini key elsewhere or for those who prefer it.
 import { useState } from 'react';
 import { providersStorage } from '@src/store/settings';
 import type { ProviderConfig } from '@src/store/settings';
@@ -7,19 +7,29 @@ import { Button, Notice } from '@src/ui/components';
 import { useStorage } from '@src/ui/hooks';
 import { t } from '@src/ui/i18n';
 import { FREE_GEMINI, startFree } from './free-start';
-import type { FreeStart } from './free-start';
+import type { FreeStart as Outcome } from './free-start';
 import { KeyInput } from './ProvidersSection';
-import { WithoutKey } from './PlanStart';
+import { GoogleStartCard } from './GoogleStart';
+import { useAppleSilicon } from './PlanStart';
 import { SettingsCard } from './SettingsCard';
 
 const KEY_PAGE = 'https://aistudio.google.com/apikey';
 const TERMS = 'https://ai.google.dev/gemini-api/terms';
 const NONE: ProviderConfig[] = [];
 
-export function FreeStartCard() {
+export function FreeStart() {
+  const appleSilicon = useAppleSilicon();
+  const [withKey, setWithKey] = useState(false);
+  if (appleSilicon === undefined) return null;
+  if (appleSilicon && !withKey) return <GoogleStartCard onKey={() => setWithKey(true)} />;
+  return <KeyStartCard onGoogle={appleSilicon ? () => setWithKey(false) : undefined} />;
+}
+
+/** What Google does with the data first, then two steps: making a free Gemini key and pasting it. */
+function KeyStartCard({ onGoogle }: { onGoogle?: () => void }) {
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
-  const [outcome, setOutcome] = useState<FreeStart>();
+  const [outcome, setOutcome] = useState<Outcome>();
 
   const start = async () => {
     if (busy || !key.trim()) return;
@@ -80,7 +90,14 @@ export function FreeStartCard() {
           </Notice>
         ) : null}
       </div>
-      <WithoutKey />
+      {onGoogle && (
+        <p className="border-t border-nb-border pt-4 text-sm text-nb-muted">
+          {t('free.other')}{' '}
+          <button type="button" className="text-nb-link underline" onClick={onGoogle}>
+            {t('free.useGoogle')}
+          </button>
+        </p>
+      )}
     </SettingsCard>
   );
 }
@@ -91,5 +108,5 @@ export function FreeStartSetting() {
   const [shown, setShown] = useState(false);
   const empty = providersStorage.getSnapshot() !== null && !providers.some(p => p.models.length);
   if (empty && !shown) setShown(true);
-  return empty || shown ? <FreeStartCard /> : null;
+  return empty || shown ? <FreeStart /> : null;
 }

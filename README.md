@@ -130,7 +130,7 @@ Yes. Connect Ollama or LM Studio in **Settings → Providers**. For a first test
 
 ### Is TabSprite free?
 
-TabSprite itself is completely free and open source. Your model provider may charge for usage. Without a subscription, choose **Free start with Google Gemini** to use Google Gemini's free tier with your own key: it has usage limits, and Google may use what you send to improve its products, so keep private pages out of it.
+TabSprite itself is completely free and open source. Your model provider may charge for usage. Without a subscription, use Google's free quota: on a Mac with Apple silicon, choose **Free start with Google** and sign in with a Google account. On other computers, choose **Free start with a Gemini API key**. With the free key, Google may use what you send to improve its products, so keep private pages out of it.
 
 ### How is TabSprite related to Nanobrowser?
 

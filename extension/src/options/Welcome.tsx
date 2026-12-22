@@ -20,7 +20,7 @@ import { SettingsCard, SettingsRow } from './SettingsCard';
 import { BrowserFeaturesRow } from './BrowserFeaturesCard';
 import { listProblem, testModel } from './model-test';
 import { FREE_GEMINI } from './free-start';
-import { FreeStartCard } from './FreeStart';
+import { FreeStart } from './FreeStart';
 import { PlanStartCard, useAppleSilicon } from './PlanStart';
 import { EdgeExtensionsIcon, ExtensionsIcon, Logo, PinIcon, SlantedPinIcon } from '@src/ui/icons';
 
@@ -170,7 +170,9 @@ function ModelStep() {
   const appleSilicon = useAppleSilicon();
   const [choice, setChoice] = useState<'free' | 'plan' | 'local' | 'cloud' | null>(null);
   const options: Array<{ id: 'free' | 'plan' | 'local' | 'cloud'; label: MessageKey; hint: MessageKey }> = [
-    { id: 'free', label: 'free.title', hint: 'free.hint' },
+    appleSilicon
+      ? { id: 'free', label: 'google.title', hint: 'google.hint' }
+      : { id: 'free', label: 'free.title', hint: 'free.hint' },
     ...(appleSilicon ? [{ id: 'plan', label: 'plans.title', hint: 'plans.hint' } as const] : []),
     { id: 'local', label: 'welcome.model.local', hint: 'welcome.model.localHint' },
     { id: 'cloud', label: 'welcome.model.cloud', hint: 'welcome.model.cloudHint' },
@@ -193,7 +195,7 @@ function ModelStep() {
         ))}
       </div>
       {choice === 'free' ? (
-        <FreeStartCard />
+        <FreeStart />
       ) : choice === 'plan' ? (
         <PlanStartCard />
       ) : choice ? (

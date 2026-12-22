@@ -1,6 +1,6 @@
 // Resolves a conversation's live model and effort to a callable model and its profile, from the stored providers and
 // keys. The key leaves storage only to build the provider client.
-import { createModel, detectContext, makePair, resolveProfile } from '@src/llm';
+import { createModel, detectContext, makePair, PLAN, resolveProfile } from '@src/llm';
 import {
   capabilityOf,
   findModel,
@@ -13,8 +13,10 @@ import {
   settingsStorage,
   usableModel,
 } from '@src/store/settings';
-import type { LivePair } from '@src/store/types';
+import type { LivePair, RunRecord } from '@src/store/types';
 import type { ResolvedModel } from '@src/agent/run';
+import { t } from '@src/ui/i18n';
+import { plan } from './native-host/provider';
 
 export class ModelUnavailable extends Error {}
 
@@ -35,6 +37,15 @@ export async function livePair(conversationId: string | null): Promise<LivePair 
   return makePair(model, settings.reasoning, capabilityOf(providers, model));
 }
 
+/**
+ * Refuses a run nobody chose a model for when the conversation last ran on the ChatGPT plan and would now run on another
+ * provider. The live pair is lost when the browser closes, and the default may be a model paid per use.
+ */
+export async function keepPlan(conversationId: string, previous: RunRecord | undefined, pair: LivePair | null) {
+  if (previous?.model?.provider !== PLAN || pair?.model.providerId === PLAN) return;
+  if (!(await getLive(conversationId))) throw new ModelUnavailable(t('chatgpt.run.choose'));
+}
+
 export async function resolveModel(pair: LivePair | null): Promise<ResolvedModel> {
   if (!pair) throw new ModelUnavailable('No model is chosen. Add one in Settings → Providers.');
   const ref = pair.model;
@@ -45,6 +56,8 @@ export async function resolveModel(pair: LivePair | null): Promise<ResolvedModel
     throw new ModelUnavailable(`${ref.model} did not pass the tool-calling test and cannot run the agent.`);
   }
   const keys = await keysStorage.get();
+  const host = found.provider.kind === PLAN ? await plan(found.model.name) : undefined;
+  if (host && 'problem' in host) throw new ModelUnavailable(host.problem);
   // Ollama and LM Studio are asked again at the start of each run: the window a server loads can change. A server that
   // answers and has not loaded the model clears the loaded mark, so an old loaded number never raises the window; a slow
   // or silent server keeps what was found before.
@@ -80,15 +93,18 @@ export async function resolveModel(pair: LivePair | null): Promise<ResolvedModel
     detectedLoaded,
     ...learnt(found.model),
   });
-  const chat = createModel({
-    kind: found.provider.kind,
-    modelName: found.model.name,
-    apiKey: keys[found.provider.id],
-    baseUrl: found.provider.baseUrl,
-    maxOutputTokens: profile.maxOutput,
-    // Ollama and LM Studio take one request at a time by default; more wait in the extension, not on the server.
-    ...(LOCAL_KINDS.has(found.provider.kind) ? { maxConcurrent: 1 } : {}),
-  });
+  const chat = createModel(
+    {
+      kind: found.provider.kind,
+      modelName: found.model.name,
+      apiKey: keys[found.provider.id],
+      baseUrl: found.provider.baseUrl,
+      maxOutputTokens: profile.maxOutput,
+      // Ollama and LM Studio take one request at a time by default; more wait in the extension, not on the server.
+      ...(LOCAL_KINDS.has(found.provider.kind) ? { maxConcurrent: 1 } : {}),
+    },
+    host,
+  );
   const learn = (facts: Parameters<NonNullable<ResolvedModel['learn']>>[0]) =>
     void learnFacts(found.provider.id, found.provider.baseUrl, found.model.name, facts);
   return { ref, chat, profile, reasoning: pair.reasoning, learn };

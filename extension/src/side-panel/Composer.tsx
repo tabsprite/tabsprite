@@ -14,6 +14,7 @@ import { NoticeCard } from './NoticeCard';
 import { ModeMenu } from '@src/ui/mode-menu';
 import { ModelMenu } from './ModelMenu';
 import type { ModelChoice } from './ModelMenu';
+import { PLAN } from '@src/llm/plan';
 import type { ReasoningEffort } from '@src/llm/catalogue';
 import { CloseIcon, FileIcon, MicIcon, PlusIcon, SendIcon, SpinnerIcon, StarIcon, StopIcon } from '@src/ui/icons';
 
@@ -142,14 +143,16 @@ export function sameModel(a: ModelRef | null | undefined, b: ModelRef | null | u
 
 /**
  * The model the picker shows: the first of `wanted` (the conversation's or the chosen one, then the default model)
- * that is still configured, else the first configured model. Null only when no model is configured.
+ * that is still configured, else the first configured model. Null only when no model is configured, or for a ChatGPT
+ * plan model, which is never replaced by another one (`usableModel`).
  */
 export function pickModel(models: ModelChoice[], ...wanted: Array<ModelRef | null | undefined>): ModelRef | null {
   for (const ref of wanted) {
     const found = models.find(m => sameModel(m.ref, ref));
     if (found) return found.ref;
+    if (ref?.providerId === PLAN) return null;
   }
-  return models[0]?.ref ?? null;
+  return models.find(m => m.ref.providerId !== PLAN)?.ref ?? null;
 }
 
 export function Composer({

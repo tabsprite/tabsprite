@@ -1,6 +1,7 @@
 // Settings, provider configurations and API keys in chrome.storage.local. Keys sit under a key of their own: they
 // are never exported and never logged.
 import type { ProviderKind } from '../llm/providers';
+import { PLAN } from '../llm/plan';
 import { resolveProfile } from '../llm/profiles';
 import type { LearntFacts } from '../llm/profiles';
 import { MAX_CONTEXT_WINDOW, MIN_CONTEXT_WINDOW } from '../llm/catalogue';
@@ -202,6 +203,7 @@ export function findModel(
 /**
  * The model a conversation uses: the first of `wanted` that is configured and passed the tool test, else the first
  * such model. Null only when there is none. The panel's picker follows the same rule.
+ * A ChatGPT plan model is never replaced by another one, nor chosen here unless wanted: that changes who pays.
  */
 export function usableModel(
   providers: ProviderConfig[],
@@ -210,8 +212,10 @@ export function usableModel(
   for (const ref of wanted) {
     const found = findModel(providers, ref);
     if (found && !found.model.noToolCalling) return { providerId: found.provider.id, model: found.model.name };
+    if (ref?.providerId === PLAN) return null;
   }
   for (const p of providers) {
+    if (p.id === PLAN) continue;
     const m = p.models.find(x => !x.noToolCalling);
     if (m) return { providerId: p.id, model: m.name };
   }

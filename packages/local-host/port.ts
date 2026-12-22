@@ -7,6 +7,9 @@ import metadata from '../package.json' with { type: 'json' };
 export type Send = (channel: Exclude<Channel, 'result'>, data: string) => Promise<void>;
 export type Handler = (op: Operation, signal: AbortSignal, send: Send) => Promise<unknown>;
 
+// A task's turn can reason for minutes, and the user has to finish signing in.
+const TIMEOUTS: Partial<Record<Capability, number>> = { 'auth.signIn': 180_000, 'responses.stream': 600_000 };
+
 function failure(requestId: string, error: unknown): HostFrame {
   const code = error instanceof BridgeError ? error.code : 'internal_error';
   if (code === 'http_429') return { requestId, type: 'error', code: 'billing_stop', cause: code, status: 429 };
@@ -29,7 +32,7 @@ export async function serve(
   };
   async function run(op: Operation, controller: AbortController) {
     const { requestId, method } = op;
-    const timeout = AbortSignal.timeout(method === 'auth.signIn' ? 180_000 : 120_000);
+    const timeout = AbortSignal.timeout(TIMEOUTS[method] ?? 120_000);
     const signal = AbortSignal.any([timeout, controller.signal]);
     let count = 0;
     async function chunk(channel: Channel, value: string) {

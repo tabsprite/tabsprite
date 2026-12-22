@@ -68,7 +68,8 @@ import type { ToolCallRequest } from '@src/llm';
 import type { DebtEntry } from '@src/agent/completion';
 import { Journal } from './journal';
 import type { Sink } from './journal';
-import { livePair, ModelUnavailable, resolveModel } from './models';
+import { PLAN } from '@src/llm/plan';
+import { keepPlan, livePair, ModelUnavailable, resolveModel } from './models';
 import { count, deleteKeepingChoices, noteActivity, observe, runEnded, runModel, runStarted } from './analytics';
 import { endOf } from './analytics-payload';
 
@@ -1279,6 +1280,7 @@ export class RunManager {
     let loopRef: AgentLoop | undefined;
     const done = (async () => {
       const conversation = (await getConversation(conversationId))!;
+      const previous = restore ?? (await getRun(conversationId));
       const now = new Date().toISOString();
       const record: RunRecord = {
         conversationId,
@@ -1291,6 +1293,8 @@ export class RunManager {
         debt: restore?.debt ?? [],
         guards: restore?.guards ?? EMPTY_GUARDS,
         tabs: conversation.tabs,
+        // Kept until this run has its own, so `keepPlan` holds however often a run is refused.
+        ...(previous?.model?.provider === PLAN ? { model: previous.model } : {}),
         startedAt: now,
         updatedAt: now,
       };
@@ -1301,7 +1305,9 @@ export class RunManager {
       await this.#setStatus(record, 'running');
       let end: LoopEnd | undefined;
       try {
-        const model = await resolveModel(await starting);
+        const chosen = await starting;
+        if (!pair) await keepPlan(conversationId, previous, chosen);
+        const model = await resolveModel(chosen);
         const settings = (await settingsStorage.get()) ?? DEFAULT_SETTINGS;
         record.model = await runModel(model.ref);
         if (record.model) {
@@ -1374,10 +1380,14 @@ export class RunManager {
         this.broker.withdrawAll(conversationId);
         // When a run ends the debugger is detached; the next run attaches again and starts fresh.
         await this.#closeSession(conversationId);
+        // A refusal by the ChatGPT plan, such as its limit, asks for nothing more: the queue goes back as after Stop.
+        const refused = record.model?.provider === PLAN && record.outcome === 'failed' && end?.cause === 'provider';
+        if (refused) this.#stop(conversationId);
         // A message queued as the run was ending is sent now, as the next message. Stop gave the queue back already.
         if (!controller.signal.aborted) await this.#sendQueued(conversationId);
         // `/compact` that reached the run after its last turn is done now.
-        if (loopRef?.compactionPending && !this.#runs.has(conversationId)) await this.#compact(conversationId);
+        if (!refused && loopRef?.compactionPending && !this.#runs.has(conversationId))
+          await this.#compact(conversationId);
       }
     })();
     this.#runs.set(conversationId, { runId, controller, done });

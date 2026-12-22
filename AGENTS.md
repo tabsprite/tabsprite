@@ -4,7 +4,7 @@ Guidance for AI coding assistants and contributors working in this repository. `
 
 ## What TabSprite is
 
-TabSprite is a fork of [Nanobrowser](https://github.com/nanobrowser/nanobrowser) (Apache-2.0), an AI web automation Chrome extension, **plus a Telegram remote control**. An experiment adds sign-in with a ChatGPT plan through a local macOS helper; it tests the connection and cannot run tasks yet. The user sends a task from their phone; the agent in their own Chrome does it with their own model; the result goes back to Telegram.
+TabSprite is a fork of [Nanobrowser](https://github.com/nanobrowser/nanobrowser) (Apache-2.0), an AI web automation Chrome extension, **plus a Telegram remote control**. An experiment runs tasks on the user's ChatGPT plan through a local macOS helper. The user sends a task from their phone; the agent in their own Chrome does it with their own model; the result goes back to Telegram.
 
 - **Base:** upstream `master` at `09ffdf4` (v0.3.0 rewrite, 2026-12-04). Its default branch is `master`; ours is `main`.
 
@@ -30,14 +30,14 @@ One upstream rule is deliberately relaxed: "Nothing outside the extension can dr
 ## Scope
 
 - **In scope:** connecting a Telegram bot (QR code, or a token pasted by hand), running tasks from Telegram, progress, confirmations, questions, screenshots on request, and the settings for these.
-- **Experimental:** the ChatGPT plan connection, macOS on Apple silicon only. Its tokens stay in the host, never in Chrome.
+- **Experimental:** tasks on a ChatGPT plan, macOS on Apple silicon only. Its tokens stay in the host, never in Chrome. A plan model is never replaced by another model on its own, and a refusal such as a usage limit ends the run without a retry.
 - **Out of scope, don't add unless asked:** other chat apps, group chats, several users per bot, browsers other than Chrome, desktop or file system control, scheduled tasks, memory, skills, hosted models or cloud browsers, paid features, keeping the computer awake.
 
 ## Keep the fork easy to merge
 
 This constraint shapes most decisions here.
 
-- New code goes in `src/telegram/`, `src/options/TelegramSection.tsx` and `worker/`. ChatGPT plan code goes in `src/extension/native-host/`, `src/llm/chatgpt.ts`, `src/ui/chatgpt.ts`, `src/options/ChatGPTSection.tsx`, `packages/` and `installers/`.
+- New code goes in `src/telegram/`, `src/options/TelegramSection.tsx` and `worker/`. ChatGPT plan code goes in `src/extension/native-host/`, `src/llm/chatgpt.ts`, `src/llm/plan.ts`, `src/ui/chatgpt.ts`, `src/options/ChatGPTSection.tsx`, `packages/` and `installers/`.
 - Upstream files get small hooks only, a few lines each.
 - Don't reformat, rename, move or refactor upstream files, and don't fix unrelated upstream problems along the way.
 - Don't change the agent loop, the browser control layer, the permission logic or the prompt cards. If a task seems to need that, stop and ask.
@@ -67,6 +67,10 @@ Telegram <-> src/telegram <-> RunManager.handle() / Journal <-> agent <-> browse
 | Settings page | `SECTIONS` in `src/options/App.tsx` | The Telegram section |
 | Storage | `createStorage()` in `src/store/storage.ts` | The `na.telegram` key in `chrome.storage.local` |
 | ChatGPT worker wiring | `src/extension/index.ts` | Listen for the settings page's requests |
+| ChatGPT provider | `createModel()` in `src/llm/providers.ts`, `resolveModel()` in `src/extension/models.ts` | The kind `chatgpt`, whose requests go through the host |
+| ChatGPT model choice | `usableModel()` in `src/store/settings.ts`, `pickModel()` in `src/side-panel/Composer.tsx` | A plan model has no fallback |
+| ChatGPT refusals | `#launch()` in `src/extension/run-manager.ts`, `unwrapError()` in `src/llm/errors.ts` | Hand the queue back; keep the reason's text |
+| ChatGPT in the menus | `src/side-panel/App.tsx`, `src/side-panel/ModelMenu.tsx`, `src/options/ProvidersSection.tsx` | Suggested models; the plan's row |
 | ChatGPT build | `wxt.config.ts`, `tsconfig.json`, `vitest.config.mts` | `../packages` resolves `zod` from the extension |
 | ChatGPT permission | `src/ui/manifest-permissions.ts` | `nativeMessaging`, optional |
 

@@ -22,6 +22,14 @@ describe('pickModel', () => {
     expect(pickModel(models, null, null)).toEqual(a);
   });
 
+  it('never replaces a ChatGPT plan model, or picks one nobody chose', () => {
+    const plan = { ref: { providerId: 'chatgpt', model: 't' }, label: 't · ChatGPT', name: 't' };
+    expect(pickModel([plan, ...models], plan.ref, a)).toEqual(plan.ref);
+    expect(pickModel(models, plan.ref, a)).toBeNull();
+    expect(pickModel([plan, ...models], null)).toEqual(a);
+    expect(pickModel([plan], null)).toBeNull();
+  });
+
   it('is null only with no model configured', () => {
     expect(pickModel([], a, b)).toBeNull();
   });

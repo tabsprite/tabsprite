@@ -3,9 +3,8 @@ import { CHATGPT_PORT } from '@src/ui/chatgpt';
 import type { PlanCommand, PlanReply } from '@src/ui/chatgpt';
 import { BridgeError, id } from '../../../../packages/bridge-protocol/index';
 import { NativeHostClient } from './client';
+import { KEY, saveModels } from './provider';
 import { probe } from './probe';
-
-const KEY = 'tabsprite.chatgpt.registration';
 
 async function execute(cmd: PlanCommand, signal: AbortSignal): Promise<PlanReply> {
   if (!(await chrome.permissions.contains({ permissions: ['nativeMessaging'] }))) throw new BridgeError('unavailable');
@@ -54,6 +53,7 @@ async function execute(cmd: PlanCommand, signal: AbortSignal): Promise<PlanReply
     await probe(client, accountRef, cmd.model, signal);
     return { type: 'passed' };
   }
+  await saveModels(models);
   return { type: 'models', models };
 }
 

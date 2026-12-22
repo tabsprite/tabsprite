@@ -46,11 +46,13 @@ How these providers handle your data is governed by their own privacy policies. 
 
 ## Experimental ChatGPT plan connection
 
+When you choose a ChatGPT plan model for a task, everything the task sends to its model goes to OpenAI through the local program: your messages, including those from Telegram, the files you attach, the addresses, titles, text and screenshots of the task's pages, and the results of the agent's actions. The local program passes this on without storing it. Other models do not use it.
+
 The optional [installer](../packages/README.md#install-for-one-extension-id) records the extension ID and the local program's path on your Mac. The registration applies across Chrome profiles for the same macOS user. When you connect, the host reports its version to the settings page. Updating or removing the program leaves your account files in place.
 
 On macOS, TabSprite asks for native messaging access when you click **Connect local host**. It uses a separate program on your Mac. When you choose **Continue with ChatGPT**, OpenAI handles sign-in and consent. The local program receives the callback on a temporary loopback port and validates the returned identity. It stores the registration, a random host identifier, the verified subject and the session credentials in an owner-only file under `~/Library/Application Support/TabSprite/ChatGPT/`. This file is outside Chrome and is not separately encrypted. For finding faults, `host.log` in the same folder records steps, error types and HTTP statuses, never credentials, account details or content. It stays on your Mac.
 
-Chrome stores an opaque registration reference. The extension receives sign-in and permission status, a local account label, available model names and test responses. The program sends authenticated model list requests directly to OpenAI. **Test model** sends two sample turns with a generated color square and a simulated tool result. These requests can consume ChatGPT usage or available credits. This experiment sends no browsing history, page content, real screenshots or Telegram tasks to the host.
+Chrome stores an opaque registration reference. The extension receives sign-in and permission status, a local account label, available model names and the model's responses. The program sends authenticated model list requests directly to OpenAI. **Test model** sends two sample turns with a generated color square and a simulated tool result. These requests can consume ChatGPT usage or available credits. The test sends no browsing history, page content, real screenshots or Telegram tasks.
 
 Sign out in the ChatGPT plan section before uninstalling. The host attempts remote revocation and removes session credentials locally. It retains the registration mapping for later sign-in. Clearing browser data or uninstalling the extension leaves the host and its files in place. See the [host removal instructions](../packages/README.md#removal).
 

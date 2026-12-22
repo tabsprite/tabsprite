@@ -75,7 +75,7 @@ type Result = {
   'auth.status': Status;
   'auth.signIn': Account;
   'auth.signOut': { revocationConfirmed: boolean };
-  'models.list': { models: { slug: string; display_name: string }[] };
+  'models.list': { models: { slug: string; display_name: string; context_window?: number; efforts?: string[] }[] };
 };
 
 type Failure =
@@ -202,7 +202,7 @@ from these [two supported API calls](https://developers.openai.com/siwc/token-sh
 
 | Method | Fixed destination | Success |
 | --- | --- | --- |
-| `models.list` | `GET https://api.openai.com/v1/models` | Keep only `visibility === "list"` in server order. Show `display_name`, send `slug`. Invalidate on account change. |
+| `models.list` | `GET https://api.openai.com/v1/models` | Keep only `visibility === "list"` in server order. Show `display_name`, send `slug`. `context_window` and `efforts` are the plan's own limits, which can be below the API's. Invalidate on account change. |
 | `responses.stream` | `POST https://api.openai.com/v1/responses` | Only SSE chunks followed by `stream-end` after a validated `response.completed`. |
 
 The extension projects the SDK body onto `Turn`. Convert trusted system instructions

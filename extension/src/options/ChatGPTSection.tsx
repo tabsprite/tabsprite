@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Field, Notice, Select } from '@src/ui/components';
+import { planRoles } from '@src/llm/plan';
 import { CHATGPT_PORT } from '@src/ui/chatgpt';
 import type { PlanCommand, PlanReply } from '@src/ui/chatgpt';
 import { t } from '@src/ui/i18n';
@@ -85,7 +86,7 @@ export function ChatGPTSection() {
           break;
         case 'models':
           setModels(reply.models);
-          setModel(reply.models[0]?.slug ?? '');
+          setModel([...planRoles(reply.models.map(m => m.slug)).keys()][0] ?? reply.models[0]?.slug ?? '');
           if (!reply.models.length) setNotice('chatgpt.empty');
           break;
         case 'passed':
@@ -111,6 +112,7 @@ export function ChatGPTSection() {
     }
   }
 
+  const roles = planRoles(models.map(m => m.slug));
   return (
     <SettingsCard title={t('chatgpt.title')} description={t('chatgpt.about')} className="flex flex-col gap-4">
       <dialog
@@ -143,11 +145,13 @@ export function ChatGPTSection() {
       {status?.signedIn && <p>{status.accountLabel}</p>}
       {status?.signedIn && models.length > 0 && (
         <>
+          <Notice tone="ok">{t('chatgpt.ready')}</Notice>
           <Field label={t('models.model')} hint={t('chatgpt.testHint')}>
             <Select value={model} disabled={busy} onChange={e => setModel(e.target.value)}>
               {models.map(m => (
                 <option key={m.slug} value={m.slug}>
                   {m.display_name}
+                  {roles.has(m.slug) ? ` · ${t(`chatgpt.role.${roles.get(m.slug)!}`)}` : ''}
                 </option>
               ))}
             </Select>

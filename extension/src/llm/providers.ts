@@ -8,7 +8,15 @@ import { createOpenAI } from '@ai-sdk/openai';
 import type { LanguageModel } from 'ai';
 
 export type ProviderKind =
-  'anthropic' | 'openai' | 'gemini' | 'openai-compatible' | 'ollama' | 'lmstudio' | 'openrouter' | 'bedrock';
+  | 'anthropic'
+  | 'openai'
+  | 'gemini'
+  | 'openai-compatible'
+  | 'ollama'
+  | 'lmstudio'
+  | 'openrouter'
+  | 'bedrock'
+  | 'chatgpt';
 
 /** Everything needed to call one model. The key is passed in; src/llm never reads storage. */
 export interface ModelSpec {
@@ -180,6 +188,17 @@ export function createModel(spec: ModelSpec, options: CreateModelOptions = {}): 
       // at OpenAI; each turn sends the whole history, and tool calls go back without item ids. The SDK detects the
       // reasoning models itself.
       const openai = createOpenAI({ apiKey, ...(spec.baseUrl ? { baseURL: spec.baseUrl } : {}), fetch });
+      return {
+        spec,
+        model: openai.responses(modelName),
+        providerOptions: { openai: { strictJsonSchema: false, store: false } },
+      };
+    }
+    case 'chatgpt': {
+      // The ChatGPT plan: the Responses API through the local host, which holds the credentials. Without that transport
+      // there is no request at all. The placeholder key and the address keep the SDK from reading the environment.
+      if (!fetch) throw new Error('A ChatGPT plan model needs the local host.');
+      const openai = createOpenAI({ apiKey: 'local-host-only', baseURL: 'https://api.openai.com/v1', fetch });
       return {
         spec,
         model: openai.responses(modelName),

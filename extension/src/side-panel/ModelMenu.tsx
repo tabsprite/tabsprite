@@ -2,6 +2,7 @@
 // as one row of pills.
 import { useEffect, useRef, useState } from 'react';
 import type { ReasoningEffort, ReasoningSupport } from '@src/llm/catalogue';
+import type { PlanRole } from '@src/llm/plan';
 import type { ModelRef } from '@src/store/types';
 import { t } from '@src/ui/i18n';
 import { CheckIcon, ChevronIcon } from '@src/ui/icons';
@@ -14,6 +15,8 @@ export interface ModelChoice {
   name: string;
   /** Whether the model reasons; absent when unknown. */
   capability?: ReasoningSupport;
+  /** What a ChatGPT plan model is suggested for. */
+  role?: PlanRole;
 }
 
 const ALL: ReasoningEffort[] = ['none', 'low', 'medium', 'high'];
@@ -149,6 +152,7 @@ export function ModelMenu({
                   if (!sameRef(model, m.ref)) onModel(m.ref);
                 }}>
                 <span className="min-w-0 flex-1 truncate text-nb-fg">{m.label}</span>
+                {m.role ? <span className="shrink-0 text-nb-muted">{t(`chatgpt.role.${m.role}`)}</span> : null}
                 <CheckIcon size={14} className={sameRef(model, m.ref) ? 'text-nb-accent' : 'invisible'} />
               </button>
             ))}

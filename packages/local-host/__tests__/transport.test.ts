@@ -72,9 +72,16 @@ test('lists visible models in order and sends only whitelisted inference data to
       assert.equal(url, 'https://api.openai.com/v1/models');
       return Response.json({
         models: [
-          { slug: 'b', display_name: 'B', visibility: 'list', secret: 'omitted' },
+          {
+            slug: 'b',
+            display_name: 'B',
+            visibility: 'list',
+            secret: 'omitted',
+            context_window: 272000,
+            supported_reasoning_levels: [{ effort: 'low', description: 'omitted' }, { effort: 'high' }],
+          },
           { slug: 'hidden', display_name: 'Hidden', visibility: 'hide' },
-          { slug: 'a', display_name: 'A', visibility: 'list' },
+          { slug: 'a', display_name: 'A', visibility: 'list', context_window: 'new', supported_reasoning_levels: 1 },
         ],
       });
     }
@@ -90,8 +97,8 @@ test('lists visible models in order and sends only whitelisted inference data to
   );
   assert.deepEqual(result, {
     models: [
-      { slug: 'b', display_name: 'B' },
-      { slug: 'a', display_name: 'A' },
+      { slug: 'b', display_name: 'B', context_window: 272000, efforts: ['low', 'high'] },
+      { slug: 'a', display_name: 'A', context_window: undefined, efforts: undefined },
     ],
   });
   let received = '';

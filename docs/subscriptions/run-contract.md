@@ -3,6 +3,23 @@
 [ADR 0001](adr-0001-local-host.md) keeps model selection in the extension. This contract
 defines the snapshot for one run. Only the ChatGPT route uses [bridge v1](bridge-v1.md).
 
+## As implemented
+
+The first version keeps this contract's guarantees with the extension's own types,
+to leave the upstream run manager and agent loop almost untouched:
+
+- The plan is one provider with the fixed id `chatgpt`. `usableModel` and the panel's
+  picker never replace one of its models, and never pick one nobody chose.
+- `resolveModel` binds a run to the account reference registered when it starts.
+- A run record keeps `model.provider`. When the browser closed and the live pair is
+  gone, `keepPlan` refuses a run on another provider until the user chooses a model.
+- Every failure of the plan ends the run as `failed`, with its reason in words, no
+  retry and no other model. Queued messages go back to the user, and a deferred
+  compaction is dropped. The user goes on with a new message.
+
+`BackendSelection`, the `interrupted` billing stop and its two offers below are the
+design for later. They are not in the code.
+
 ## BackendSelection
 
 ```ts

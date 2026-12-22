@@ -1,8 +1,8 @@
 # ChatGPT plan development build for macOS
 
-This experiment adds a connection test under **Settings → ChatGPT plan** on Apple
-Silicon macOS. It cannot run tasks yet: browser and Telegram tasks keep using the
-model chosen under **Providers**.
+This experiment runs browser and Telegram tasks on your ChatGPT plan, on Apple
+Silicon macOS. Set it up under **Settings → ChatGPT plan**, then choose a model
+in the side panel or with `/model` on Telegram.
 
 See the [design decision](../docs/subscriptions/adr-0001-local-host.md),
 [bridge protocol](../docs/subscriptions/bridge-v1.md) and
@@ -96,6 +96,10 @@ cannot install, update or uninstall the host through the messaging protocol.
    The first asks the model to report the color of a synthetic red square via
    a function call. The second replays the call with a random receipt and
    checks that the model returns the receipt. No real browser tool runs.
+4. Choose one of the listed models in the side panel's model menu, or with
+   `/model` on Telegram. Terra is suggested for most tasks, Sol for complex
+   ones and Luna for simple ones. When ChatGPT refuses a request, for example
+   at a usage limit, the task stops. TabSprite never changes to another model.
 
 ## Removal
 
@@ -124,8 +128,7 @@ cannot install, update or uninstall the host through the messaging protocol.
 - Verify registration, grants, vision, function namespaces and multi-turn
   replay against a real consenting account.
 - Exercise the [run contract](../docs/subscriptions/run-contract.md) after
-  a browser write. Inject HTTP 429 and a failed stream, confirm one write,
-  a pause and zero metered fallback requests. The settings test exercises
-  only the transport and SDK boundary.
+  a browser write, against a real usage limit. Tests cover refusals with a fake
+  host.
 - Verify a real permission grant, upgrade without disablement and Chrome Web
   Store acceptance separately from the local warning and denial checks.

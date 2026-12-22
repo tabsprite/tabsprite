@@ -1,12 +1,13 @@
 // Adapt the existing Responses SDK to a token-free transport. No Chrome APIs or
-// provider keys. Hold the result until the host confirms the stream's last frame.
+// provider keys.
 import { BridgeError, RESOURCE, turn } from '../../../packages/bridge-protocol/index';
 import type { Turn } from '../../../packages/bridge-protocol/index';
+import { PLAN } from './plan';
 import { createModel } from './providers';
 import { streamTurn } from './stream';
 import type { TurnRequest } from './stream';
 
-type Transport = (body: Turn, signal: AbortSignal, emit: (data: string) => void) => Promise<void>;
+export type Transport = (body: Turn, signal: AbortSignal, emit: (data: string) => void) => Promise<void>;
 
 function project(model: string, value: string): Turn {
   const request = JSON.parse(value);
@@ -42,32 +43,43 @@ function project(model: string, value: string): Turn {
   return result.data;
 }
 
-export async function planTurn(
-  model: string,
-  transport: Transport,
-  request: Omit<TurnRequest, 'chat' | 'retry' | 'fallback'>,
-) {
-  const controller = new AbortController();
-  let finished: Promise<void> | undefined;
-  let fault: BridgeError | undefined;
-  const fetch: typeof globalThis.fetch = async (url, init) => {
-    if (finished || String(url) !== RESOURCE + '/responses' || init?.method !== 'POST' || typeof init.body !== 'string')
+/**
+ * A reply's event without the namespace the host puts the tools in. The SDK would keep it with each call in the
+ * conversation, and send it to a provider that has no such namespace once the user changes the model.
+ */
+function withoutNamespace(block: string): string {
+  if (!block.includes('"namespace"')) return block;
+  return block.replace(
+    /^data:(.*)$/gm,
+    (_, data: string) =>
+      'data: ' +
+      JSON.stringify(
+        JSON.parse(data, (key, value) => (key === 'namespace' && value === 'tabsprite' ? undefined : value)),
+      ),
+  );
+}
+
+/**
+ * The fetch a plan model's client uses: each request goes to the host as a projected body, and the reply streams back.
+ * The stream closes only once the host confirmed its last frame, so a cut reply is an error and releases no tool call.
+ */
+export function planFetch(model: string, transport: Transport): typeof fetch {
+  return async (url, init) => {
+    if (String(url) !== RESOURCE + '/responses' || init?.method !== 'POST' || typeof init.body !== 'string')
       throw new BridgeError('invalid_request');
     const body = project(model, init.body);
+    const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, ...(init.signal ? [init.signal] : [])]);
     const encoder = new TextEncoder();
     const stream = new ReadableStream<Uint8Array>(
       {
         start(out) {
-          finished = transport(body, signal, text => {
+          void transport(body, signal, text => {
             if ((out.desiredSize ?? 0) <= 0) throw new BridgeError('too_large');
-            out.enqueue(encoder.encode(text));
+            out.enqueue(encoder.encode(withoutNamespace(text)));
           })
             .then(() => out.close())
-            .catch(error => {
-              fault = error instanceof BridgeError ? error : new BridgeError('unavailable');
-              out.error(fault);
-            });
+            .catch(error => out.error(error));
         },
         cancel() {
           controller.abort();
@@ -77,15 +89,24 @@ export async function planTurn(
     );
     return new Response(stream, { headers: { 'content-type': 'text/event-stream' } });
   };
-  // A fixed placeholder prevents SDK environment lookup. No headers cross the bridge.
-  const chat = createModel({ kind: 'openai', modelName: model, apiKey: 'local-host-only' }, { fetch });
-  try {
-    const result = await streamTurn({ ...request, chat, retry: { attempts: 1, baseMs: 0, maxMs: 0 }, fallback: false });
-    await finished;
-    if (fault) throw fault;
-    if (!finished || result.error || result.finish === 'aborted') throw new BridgeError('upstream_error');
-    return result;
-  } finally {
-    controller.abort();
-  }
+}
+
+/** One turn outside a run, for the connection test: no retry, and a failure keeps the host's own code. */
+export async function planTurn(
+  model: string,
+  transport: Transport,
+  request: Omit<TurnRequest, 'chat' | 'retry' | 'fallback'>,
+) {
+  let fault: BridgeError | undefined;
+  const fetch = planFetch(model, (body, signal, emit) =>
+    transport(body, signal, emit).catch(error => {
+      fault = error instanceof BridgeError ? error : new BridgeError('unavailable');
+      throw fault;
+    }),
+  );
+  const chat = createModel({ kind: PLAN, modelName: model }, { fetch });
+  const result = await streamTurn({ ...request, chat, retry: { attempts: 1, baseMs: 0, maxMs: 0 }, fallback: false });
+  if (fault) throw fault;
+  if (result.error || result.finish === 'aborted') throw new BridgeError('upstream_error');
+  return result;
 }

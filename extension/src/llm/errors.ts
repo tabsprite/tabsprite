@@ -1,10 +1,13 @@
 // Errors of provider calls, ported from the current Nanobrowser's src/background/llm/errors.ts, with what retries and
 // overflow detection need.
 import { APICallError, LoadAPIKeyError, RetryError } from 'ai';
+import { PlanError } from './plan';
 
 /** The last underlying error of a `RetryError`, or the error itself. */
 export function unwrapError(error: unknown): unknown {
   if (RetryError.isInstance(error) && error.lastError !== undefined) return error.lastError;
+  // The SDK hides an error that comes before the reply's first output behind one of its own.
+  if (APICallError.isInstance(error) && error.cause instanceof PlanError) return error.cause;
   return error;
 }
 

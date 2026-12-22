@@ -15,6 +15,8 @@ import {
 import type { Capability, Operation, Result, Turn } from '../../../../packages/bridge-protocol/index';
 
 type Params<K extends Capability> = Extract<Operation, { method: K }>['params'];
+/** How long a reply may stay silent: a model can reason for minutes before it says anything. */
+const SILENCE = 300_000;
 const bytes = (value: string) => new TextEncoder().encode(value).length;
 
 export class NativeHostClient {
@@ -90,7 +92,7 @@ export class NativeHostClient {
               throw new BridgeError('unsupported_capability');
             this.hostVersion = /^\d+\.\d+\.\d+$/.test(f.hostVersion) ? f.hostVersion : undefined;
             ready = true;
-            arm(method === 'auth.signIn' ? 185_000 : 60_000);
+            arm(method === 'auth.signIn' ? 185_000 : emit ? SILENCE : 60_000);
             port.postMessage(message.data);
             return;
           }
@@ -107,7 +109,7 @@ export class NativeHostClient {
             authorized = true;
             void chrome.tabs.create({ url: f.data }).catch(() => close(new BridgeError('unavailable')));
           } else if (emit && f.channel === 'sse') {
-            arm(60_000);
+            arm(SILENCE);
             for (const block of events.push(f.data)) emit(block);
           } else if (!emit && f.channel === 'result') {
             total += bytes(f.data);

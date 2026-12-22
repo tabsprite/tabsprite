@@ -11,6 +11,12 @@ const catalog = z.object({
       visibility: z.string().optional(),
       slug: z.string(),
       display_name: z.string(),
+      // The plan's own limits, which can be below the API's. Left out when they do not read.
+      context_window: z.int().positive().optional().catch(undefined),
+      supported_reasoning_levels: z
+        .array(z.object({ effort: z.string() }))
+        .optional()
+        .catch(undefined),
     }),
   ),
 });
@@ -110,7 +116,14 @@ export function handler(
       if (!body) {
         const { models } = catalog.parse(await response.json());
         return {
-          models: models.filter(m => m.visibility === 'list').map(({ slug, display_name }) => ({ slug, display_name })),
+          models: models
+            .filter(m => m.visibility === 'list')
+            .map(({ slug, display_name, context_window, supported_reasoning_levels }) => ({
+              slug,
+              display_name,
+              context_window,
+              efforts: supported_reasoning_levels?.map(level => level.effort),
+            })),
         };
       }
       return forward(response, send, signal);

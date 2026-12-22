@@ -20,7 +20,16 @@ export const results = {
   ]),
   'auth.signIn': account,
   'auth.signOut': z.strictObject({ revocationConfirmed: z.boolean() }),
-  'models.list': z.strictObject({ models: z.array(z.strictObject({ slug: label, display_name: label })) }),
+  'models.list': z.strictObject({
+    models: z.array(
+      z.strictObject({
+        slug: label,
+        display_name: label,
+        context_window: z.int().positive().optional(),
+        efforts: z.array(label).optional(),
+      }),
+    ),
+  }),
 };
 export type Result = { [K in keyof typeof results]: z.infer<(typeof results)[K]> };
 

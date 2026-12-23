@@ -36,6 +36,14 @@ export async function savePlan(id: typeof PLAN | typeof AGY, name: string, model
     );
 }
 
+/** Puts an Antigravity list saved in another order in order of price, so nobody has to refresh it. */
+export async function orderAgyModels(): Promise<void> {
+  const ordered = (p: ProviderConfig) => (p.id === AGY ? { ...p, models: byPrice(p.models) } : p);
+  const saved = (await providersStorage.get()).find(p => p.id === AGY);
+  if (!saved || ordered(saved).models.every((m, i) => m === saved.models[i])) return;
+  await providersStorage.set(list => list.map(ordered));
+}
+
 export async function saveModels(models: Result['models.list']['models']): Promise<void> {
   const at = new Date().toISOString();
   const entries = models.map(m => ({

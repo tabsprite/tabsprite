@@ -11,7 +11,7 @@ import type { PanelEvent } from '@src/ui/protocol';
 import { BridgeError } from '../../../../../packages/bridge-protocol/index';
 import type { Turn } from '../../../../../packages/bridge-protocol/index';
 import { NativeHostClient } from '../client';
-import { KEY, saveModels, savePlan } from '../provider';
+import { KEY, orderAgyModels, saveModels, savePlan } from '../provider';
 
 vi.mock('../../layer', () => ({
   addPromptRoute: () => undefined,
@@ -284,6 +284,19 @@ describe('on Antigravity', () => {
     const run = await getRun(connection.conversationId!);
     expect(run).toMatchObject({ status: 'done', outcome: 'success', model: { provider: 'antigravity' } });
     expect(network).not.toHaveBeenCalled();
+  });
+
+  it('puts a list saved in another order in order of price, and leaves the rest', async () => {
+    const [paid, plan] = await providersStorage.get();
+    const names = ['gemini-helium', 'gemini-4-neon', 'gemini-4-carbon', 'gemini-4-hydrogen'];
+    await providersStorage.set([paid, { ...plan, models: names.map(name => ({ name, ...profile })) }]);
+    await orderAgyModels();
+    const [first, second] = await providersStorage.get();
+    expect(first).toEqual(METERED);
+    expect(second.models).toEqual([0, 3, 1, 2].map(i => ({ name: names[i], ...profile })));
+    const write = vi.spyOn(providersStorage, 'set');
+    await orderAgyModels();
+    expect(write).not.toHaveBeenCalled();
   });
 
   it('ends at a used-up quota, hands the queue back and uses no other model', async () => {

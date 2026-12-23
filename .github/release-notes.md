@@ -3,6 +3,6 @@
 - **Install:** unzip it, open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and pick the `TabSprite` folder. Keep that folder: Chrome runs the extension from it.
 - **Update:** replace the old `TabSprite` folder with the new one, in the same place, then click the reload button on TabSprite's card in `chrome://extensions`. Don't remove the extension first: that deletes its settings and chats.
 
-**To use a ChatGPT plan** on a Mac with Apple silicon, also install `TabSprite-Host-macOS.pkg`. Settings → ChatGPT plan says what to do next. Nothing else needs it.
+**To use a ChatGPT plan or a Google account** on a Mac with Apple silicon, also install TabSprite Helper, `TabSprite-Helper-macOS.pkg`. Settings → ChatGPT plan or Google account says what to do next. Nothing else needs it.
 
 [How to install, update and stay safe](https://github.com/tabsprite/tabsprite#install)

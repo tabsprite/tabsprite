@@ -142,7 +142,7 @@ The tag decides both the commit and the version. `.github/workflows/release.yml`
 - For a regular release, leave **Set as a pre-release** unchecked and select **Set as the latest release** when publishing. For a test build, explicitly mark the draft as a pre-release and keep the previous regular release as Latest.
 - Don't change `version` in `extension/package.json`: the workflow sets it from the tag. A local build takes its version from the last tag, and `chrome://extensions` shows what it was made from and when, such as `0.2.2-dev.3 (5442fc6, 12-16 09:32:19)`.
 - `WHATS_NEW` in `src/ui/whats-new.ts` is keyed by version and its entries are upstream's. Before releasing a version it has an entry for, replace or remove that entry.
-- The workflow also signs, notarizes and attaches the ChatGPT plan's host, `TabSprite-Host-macOS.pkg`. Settings links to that name in the latest release, so every release needs it, and the workflow fails without these repository secrets: `MACOS_CERTIFICATES` (a base64 `.p12` with the **Developer ID Application** and **Developer ID Installer** certificates and their keys), `MACOS_CERTIFICATES_PASSWORD`, `MACOS_NOTARY_KEY` (the text of an App Store Connect API key's `.p8`), `MACOS_NOTARY_KEY_ID` and `MACOS_NOTARY_ISSUER`.
+- The workflow also signs, notarizes and attaches the ChatGPT plan's host, `TabSprite-Helper-macOS.pkg`. Settings links to that name in the latest release, so every release needs it, and the workflow fails without these repository secrets: `MACOS_CERTIFICATES` (a base64 `.p12` with the **Developer ID Application** and **Developer ID Installer** certificates and their keys), `MACOS_CERTIFICATES_PASSWORD`, `MACOS_NOTARY_KEY` (the text of an App Store Connect API key's `.p8`), `MACOS_NOTARY_KEY_ID` and `MACOS_NOTARY_ISSUER`.
 - Raise the last number of `version` in `packages/package.json` when the host changes: Settings and the installer show it. It stays `0.0.x` until the host is first released.
 - Never move or reuse a tag. If a draft is bad, delete it, fix the problem and tag the next version.
 
@@ -172,7 +172,7 @@ To release:
 ## Licence and naming
 
 - The product is **TabSprite** in everything users or the model see; `src/ui/__tests__/branding.test.ts` checks the catalogues and page titles. After merging upstream, look for its name, logo and links in what came in.
-- The program in `packages/` is **TabSprite Helper** (TabSprite 助手) to users. "Host" stays its name in code and file names.
+- The program in `packages/` is **TabSprite Helper** (TabSprite 助手) to users, in its package too. "Host" stays its name in code and in the names of its installed files.
 - Internal names stay upstream's: the `nanobrowser` database, the `nb.` storage keys, the `[Nanobrowser note:` label (a security boundary) and the `metadata.nanobrowser` fields of shortcuts. Renaming them would break stored data or make merges harder.
 - Nothing may point users to Nanobrowser's services as if they were ours. The rating card (`RATING_ENABLED` in `src/store/rating.ts`) and the uninstall page are off until TabSprite has its own.
 - Apache-2.0 grants no trademark rights, so don't use the Nanobrowser name or logo as ours; "based on Nanobrowser" is fine.

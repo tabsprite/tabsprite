@@ -140,7 +140,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: host
-          path: packages/dist/TabSprite-Host-macOS.pkg
+          path: packages/dist/TabSprite-Helper-macOS.pkg
           if-no-files-found: error
 
   draft:
@@ -167,5 +167,5 @@ jobs:
         run: |
           version=${GITHUB_REF_NAME#v}
           sed "s/{{version}}/$version/g" .github/release-notes.md >notes.md
-          gh release create "$GITHUB_REF_NAME" "release/tabsprite-$version.zip" release/TabSprite-Host-macOS.pkg \
+          gh release create "$GITHUB_REF_NAME" "release/tabsprite-$version.zip" release/TabSprite-Helper-macOS.pkg \
             --draft --verify-tag --title "TabSprite $version" --generate-notes --notes-file notes.md

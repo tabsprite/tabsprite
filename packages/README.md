@@ -31,7 +31,7 @@ at `packages/dist/tabsprite-host`, signed ad hoc with the hardened runtime. The
 same file contains the native messaging host and its [installer](../installers/macos/).
 Building leaves Chrome untouched.
 
-`pnpm --dir packages run pkg` then makes `packages/dist/TabSprite-Host-macOS.pkg`,
+`pnpm --dir packages run pkg` then makes `packages/dist/TabSprite-Helper-macOS.pkg`,
 the package people download. It installs for the current user without a password
 and registers the Chrome Web Store version of TabSprite. Without signing
 credentials it opens only on the Mac that built it. The release workflow signs

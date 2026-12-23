@@ -24,6 +24,8 @@ const missing = names.filter(name => !process.env[name]);
 if (signed && missing.length) throw new Error('A signed package also needs ' + missing.join(', '));
 
 const stage = join(dist, 'pkg');
+// Also the key of its translations: a language without one shows this.
+const title = `TabSprite Helper ${version}`;
 const scripts = join(stage, 'scripts');
 rmSync(stage, { recursive: true, force: true });
 mkdirSync(scripts, { recursive: true });
@@ -60,7 +62,7 @@ writeFileSync(
   join(stage, 'distribution.xml'),
   `<?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="2">
-  <title>TabSprite ${version}</title>
+  <title>${title}</title>
   <background file="logo.png" alignment="bottomleft" scaling="none" mime-type="image/png" />
   <background-darkAqua file="logo.png" alignment="bottomleft" scaling="none" mime-type="image/png" />
   <welcome file="welcome.html" />
@@ -69,18 +71,24 @@ writeFileSync(
   <domains enable_anywhere="false" enable_currentUserHome="true" enable_localSystem="false" />
   <volume-check><allowed-os-versions><os-version min="13.5" /></allowed-os-versions></volume-check>
   <choices-outline><line choice="host" /></choices-outline>
-  <choice id="host" title="TabSprite"><pkg-ref id="${HOST}" /></choice>
+  <choice id="host" title="TabSprite Helper"><pkg-ref id="${HOST}" /></choice>
   <pkg-ref id="${HOST}" version="${version}">host.pkg</pkg-ref>
 </installer-gui-script>
 `,
 );
 const resources = join(stage, 'resources');
 cpSync(join(here, 'resources'), resources, { recursive: true });
-for (const language of ['en', 'zh-Hans', 'zh-Hant']) {
+for (const [language, name] of [
+  ['en', 'TabSprite Helper'],
+  ['zh-Hans', 'TabSprite 助手'],
+  ['zh-Hant', 'TabSprite 助手'],
+]) {
+  const strings = `"${title}" = "${name} ${version}";\n`;
+  writeFileSync(join(resources, `${language}.lproj`, 'Localizable.strings'), strings);
   const welcome = join(resources, `${language}.lproj`, 'welcome.html');
   writeFileSync(welcome, readFileSync(welcome, 'utf8').replace('{{version}}', version));
 }
-const output = join(dist, 'TabSprite-Host-macOS.pkg');
+const output = join(dist, 'TabSprite-Helper-macOS.pkg');
 rmSync(output, { force: true });
 run(
   '/usr/bin/productbuild',

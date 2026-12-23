@@ -107,8 +107,9 @@ export function Activity({ rows, phase, start, end }: { rows: ToolRow[]; phase?:
 function Row({ row }: { row: ToolRow }) {
   const [open, setOpen] = useState(false);
   const line = activityLine(row);
-  const status = STATUS[row.status];
-  const result = row.result as { receipt?: unknown; error?: { hint?: string } } | undefined;
+  // The reason says that the step failed, so it takes the place of "failed".
+  const status = row.status === 'failed' && line.reason ? undefined : STATUS[row.status];
+  const result = row.result as { receipt?: unknown; error?: { code: string; hint?: string } } | undefined;
   return (
     <li className="flex flex-col">
       <button
@@ -121,7 +122,7 @@ function Row({ row }: { row: ToolRow }) {
         </span>
         <span className="min-w-0 flex-1 break-words">
           {line.label}
-          {[...(status ? [t(status)] : []), ...line.tags].map(tag => (
+          {[...(status ? [t(status)] : []), ...(line.reason ? [line.reason] : []), ...line.tags].map(tag => (
             <span key={tag} className="ml-1 rounded-full bg-nb-surface px-1.5 text-[10px] text-nb-muted">
               {tag}
             </span>
@@ -144,7 +145,9 @@ function Row({ row }: { row: ToolRow }) {
         <div className="ml-5 flex flex-col gap-1 py-1">
           {row.args !== undefined ? <Detail title={t('act.arguments')} value={maskArgs(row.args)} /> : null}
           {result?.receipt ? <Detail title={t('act.result')} value={result.receipt} /> : null}
-          {result?.error?.hint ? <Detail title={t('act.hint')} value={result.error.hint} /> : null}
+          {result?.error?.hint ? (
+            <Detail title={t('act.hint')} value={`${result.error.code}: ${result.error.hint}`} />
+          ) : null}
         </div>
       ) : null}
     </li>

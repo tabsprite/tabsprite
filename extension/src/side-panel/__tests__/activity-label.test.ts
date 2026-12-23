@@ -51,7 +51,7 @@ describe('activity rows', () => {
     ).toEqual([]);
   });
 
-  it('counts fill_form fields and names the error code', () => {
+  it('counts fill_form fields and says why it failed', () => {
     const line = activityLine(
       row(
         'fill_form',
@@ -60,7 +60,33 @@ describe('activity rows', () => {
       ),
     );
     expect(line.label).toBe('Filled 3 fields and submitted');
-    expect(line.tags).toEqual(['USER_STEP']);
+    expect(line.reason).toBe('left for you to do');
+  });
+
+  it('says that an action was not done, on what, and why', () => {
+    const failed = (tool: string, error: object, args = {}) => {
+      const { label, reason } = activityLine({ ...row(tool, args, { ok: false, error }), status: 'failed' });
+      return [label, reason];
+    };
+    const target = 'link «Billing»';
+    expect(failed('click', { code: 'USER_STEP', delivered: false, details: { target } })).toEqual([
+      "Couldn't click link «Billing»",
+      'left for you to do',
+    ]);
+    expect(failed('click', { code: 'DISABLED', message: 'link «Keys» is disabled', delivered: false })).toEqual([
+      "Couldn't click link «Keys»",
+      'it is disabled',
+    ]);
+    // Input may have reached the page: it does not say that the click did not happen.
+    expect(failed('click', { code: 'TIMEOUT', message: '', delivered: 'unknown' })[0]).toBe('Clicked ');
+    // Quoted text that is not the target is not taken for it, and a code without words is shown as it is.
+    expect(failed('click', { code: 'TARGET_CHANGED', message: 'The tab left «a.example»', delivered: false })[0]).toBe(
+      "Couldn't click ",
+    );
+    expect(failed('press', { code: 'INTERNAL', message: '', delivered: false }, { keys: 'Enter' })).toEqual([
+      "Couldn't press Enter",
+      'INTERNAL',
+    ]);
   });
 
   it('masks typed values', () => {

@@ -19,7 +19,7 @@
   "chatgpt.setup.missing": "找不到本機主程式或註冊資訊。請使用此擴充功能 ID 執行 --install。",
   "chatgpt.setup.signature": "主程式未通過執行檔或簽章檢查。請使用可信來源重新建置。",
   "chatgpt.setup.error": "主程式設定失敗。請檢查磁碟空間和檔案權限，再執行 --check。",
-  "chatgpt.about": "在使用 Apple 晶片的 Mac 上，可以用你的 ChatGPT 訂閱來執行 TabSprite 的任務。實驗功能。登入憑證只保存在這台 Mac 上，不會進入 Chrome。",
+  "chatgpt.about": "在使用 Apple 晶片的 Mac 上，可以用你的 ChatGPT 訂閱來執行 TabSprite 的任務。這項功能仍在實驗階段。登入後，憑證由本機主程式保存在這台 Mac 上，不會傳給瀏覽器擴充功能。",
   "chatgpt.credits": "任務和測試都會使用 ChatGPT 額度。請在 ChatGPT 的「設定 → 用量」中查看限制。若支援，將此應用程式的上限設為低於 100% 可防止使用點數。",
   "chatgpt.connect": "連接本機主程式",
   "chatgpt.refresh": "重新整理狀態",

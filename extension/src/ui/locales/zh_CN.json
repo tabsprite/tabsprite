@@ -19,7 +19,7 @@
   "chatgpt.setup.missing": "未找到本地宿主或注册信息。请使用此扩展 ID 运行 --install。",
   "chatgpt.setup.signature": "宿主未通过可执行文件或签名检查。请使用可信来源重新构建。",
   "chatgpt.setup.error": "宿主配置失败。请检查磁盘空间和文件权限，再运行 --check。",
-  "chatgpt.about": "在使用 Apple 芯片的 Mac 上，可以用你的 ChatGPT 订阅来运行 TabSprite 的任务。实验功能。登录凭据只保存在这台 Mac 上，不会进入 Chrome。",
+  "chatgpt.about": "在使用 Apple 芯片的 Mac 上，可以用你的 ChatGPT 订阅来运行 TabSprite 的任务。这项功能仍在实验阶段。登录后，凭据由本地宿主保存在这台 Mac 上，不会传给浏览器扩展。",
   "chatgpt.credits": "任务和测试都会使用 ChatGPT 额度。请在 ChatGPT 的「设置 → 用量」中查看限制。如果支持，将此应用的上限设为低于 100% 可防止使用点数。",
   "chatgpt.connect": "连接本地宿主",
   "chatgpt.refresh": "刷新状态",

@@ -19,7 +19,7 @@
   "chatgpt.setup.missing": "The local host or its registration is missing. Run --install with this extension ID.",
   "chatgpt.setup.signature": "The host failed the executable or signature check. Rebuild it from a trusted source.",
   "chatgpt.setup.error": "Host setup failed. Check disk space and file permissions, then run --check.",
-  "chatgpt.about": "On a Mac with Apple silicon, you can run TabSprite's tasks on your ChatGPT plan. Experimental. Your sign-in is kept only on this Mac and never enters Chrome.",
+  "chatgpt.about": "On a Mac with Apple silicon, you can run TabSprite's tasks on your ChatGPT plan. This is still experimental. The local host keeps your sign-in on this Mac and never passes it to the browser extension.",
   "chatgpt.credits": "Tasks and tests use your ChatGPT allowance. Review Settings → Usage in ChatGPT. Where supported, an app limit below 100% prevents credit use.",
   "chatgpt.connect": "Connect local host",
   "chatgpt.refresh": "Refresh status",

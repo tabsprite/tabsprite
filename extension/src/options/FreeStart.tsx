@@ -6,6 +6,7 @@ import type { ProviderConfig } from '@src/store/settings';
 import { Button, Notice } from '@src/ui/components';
 import { useStorage } from '@src/ui/hooks';
 import { t } from '@src/ui/i18n';
+import type { MessageKey } from '@src/ui/i18n';
 import { FREE_GEMINI, startFree } from './free-start';
 import type { FreeStart as Outcome } from './free-start';
 import { KeyInput } from './ProvidersSection';
@@ -17,16 +18,17 @@ const KEY_PAGE = 'https://aistudio.google.com/apikey';
 const TERMS = 'https://ai.google.dev/gemini-api/terms';
 const NONE: ProviderConfig[] = [];
 
-export function FreeStart() {
+/** `then` says what to do once it works: the welcome page has another step, Settings does not. */
+export function FreeStart({ then }: { then: MessageKey }) {
   const appleSilicon = useAppleSilicon();
   const [withKey, setWithKey] = useState(false);
   if (appleSilicon === undefined) return null;
-  if (appleSilicon && !withKey) return <GoogleStartCard onKey={() => setWithKey(true)} />;
-  return <KeyStartCard onGoogle={appleSilicon ? () => setWithKey(false) : undefined} />;
+  if (appleSilicon && !withKey) return <GoogleStartCard then={then} onKey={() => setWithKey(true)} />;
+  return <KeyStartCard then={then} onGoogle={appleSilicon ? () => setWithKey(false) : undefined} />;
 }
 
 /** What Google does with the data first, then two steps: making a free Gemini key and pasting it. */
-function KeyStartCard({ onGoogle }: { onGoogle?: () => void }) {
+function KeyStartCard({ then, onGoogle }: { then: MessageKey; onGoogle?: () => void }) {
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>();
@@ -83,7 +85,7 @@ function KeyStartCard({ onGoogle }: { onGoogle?: () => void }) {
       </ol>
       <div role="status">
         {outcome?.ok ? (
-          <Notice tone="ok">{t('free.ready', { model: outcome.model })}</Notice>
+          <Notice tone="ok">{`${t('free.ready', { model: outcome.model })} ${t(then)}`}</Notice>
         ) : outcome ? (
           <Notice tone="error">
             {outcome.reason === 'other' ? outcome.message : t(`free.${outcome.reason}Problem`, { model: FREE_GEMINI })}
@@ -108,5 +110,5 @@ export function FreeStartSetting() {
   const [shown, setShown] = useState(false);
   const empty = providersStorage.getSnapshot() !== null && !providers.some(p => p.models.length);
   if (empty && !shown) setShown(true);
-  return empty || shown ? <FreeStart /> : null;
+  return empty || shown ? <FreeStart then="free.thenUse" /> : null;
 }

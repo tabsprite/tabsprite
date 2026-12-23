@@ -26,7 +26,7 @@ function problemText(problem: GoogleProblem | 'permission'): MessageKey {
   return problem === 'host' ? 'google.host' : `antigravity.${problem}`;
 }
 
-export function GoogleStartCard({ onKey }: { onKey: () => void }) {
+export function GoogleStartCard({ then, onKey }: { then: MessageKey; onKey: () => void }) {
   const active = useRef<chrome.runtime.Port | null>(null);
   const [doing, setDoing] = useState<GoogleOp>();
   const [problem, setProblem] = useState<GoogleProblem | 'permission'>();
@@ -154,7 +154,7 @@ export function GoogleStartCard({ onKey }: { onKey: () => void }) {
         {doing ? (
           t(DOING[doing])
         ) : ready ? (
-          <Notice tone="ok">{t('google.ready')}</Notice>
+          <Notice tone="ok">{`${t('google.ready')} ${t(then)}`}</Notice>
         ) : problem ? (
           <Notice tone="warn">{t(problemText(problem))}</Notice>
         ) : null}

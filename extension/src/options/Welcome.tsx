@@ -195,7 +195,7 @@ function ModelStep() {
         ))}
       </div>
       {choice === 'free' ? (
-        <FreeStart />
+        <FreeStart then="free.thenNext" />
       ) : choice === 'plan' ? (
         <PlanStartCard />
       ) : choice ? (

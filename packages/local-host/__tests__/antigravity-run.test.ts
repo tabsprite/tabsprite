@@ -57,6 +57,8 @@ const client = peer(process.stdin, process.stdout, async (m, reply) => {
   const answer = await client.call('session/request_permission', { toolCall: { name: 'mcp_tabsprite_click' }, options: [{ optionId: 'no', kind: 'reject_once' }, { optionId: 'yes', kind: 'allow_once' }] });
   const result = await tools.call('tools/call', { name: 'click', arguments: { ref: 'a1' } });
   const unknown = await tools.call('tools/call', { name: 'eval', arguments: {} });
+  update({ sessionUpdate: 'usage_update', used: 0, size: 1000 });
+  update({ sessionUpdate: 'usage_update', used: 12, size: 1000 });
   say(JSON.stringify({ listed, answer, result, unknown }));
   reply({ stopReason: 'end_turn', usage });
 });
@@ -135,6 +137,7 @@ test('runs a task with only its own tools, answers its calls from the extension 
   const { callId, ...rest } = await f.next('call');
   assert.deepEqual(rest, { type: 'call', name: 'click', input: { ref: 'a1' } });
   f.send({ type: 'result', callId, text: 'clicked', isError: false, image: { mimeType: 'image/png', data: 'AAAA' } });
+  assert.deepEqual(await f.next('context'), { type: 'context', used: 12, window: 1000 });
   const said = JSON.parse((await f.next('text')).text);
   assert.deepEqual(said.listed, ['click']);
   assert.deepEqual(said.answer, { outcome: { outcome: 'selected', optionId: 'yes' } });

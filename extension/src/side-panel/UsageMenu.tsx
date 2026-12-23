@@ -8,7 +8,7 @@ import type { ModelRef } from '@src/store/types';
 import { currentLanguage, t } from '@src/ui/i18n';
 import type { DisplayEntry } from '@src/ui/protocol';
 import { Meter, Quota } from '@src/ui/Quota';
-import { contextTokens, totalUsage } from '@src/ui/usage';
+import { agyContext, contextTokens, totalUsage } from '@src/ui/usage';
 
 const AROUND = 2 * Math.PI * 6;
 
@@ -48,7 +48,7 @@ export function UsageMenu({
   if (!found) return null;
   const agy = found.provider.id === AGY;
   const size = found.model.overrides?.contextWindow ?? autoWindow(providers, model) ?? 0;
-  const used = agy ? undefined : contextTokens(entries);
+  const used = agy ? agyContext(entries) : contextTokens(entries);
   const share = used !== undefined && size ? Math.min(1, used / size) : undefined;
   const total = totalUsage(entries);
   const compact = new Intl.NumberFormat(currentLanguage().replace('_', '-'), {
@@ -99,12 +99,11 @@ export function UsageMenu({
             </div>
             {share !== undefined ? <Meter label={t('usage.context')} value={share} /> : null}
             <span className="text-nb-muted">
-              {agy
-                ? t('usage.agyContext')
-                : used === undefined
-                  ? t('usage.none', { window: compact.format(size) })
-                  : t('usage.of', { used: compact.format(used), window: compact.format(size) })}
+              {used === undefined
+                ? t('usage.none', { window: compact.format(size) })
+                : t('usage.of', { used: compact.format(used), window: compact.format(size) })}
             </span>
+            {agy ? <span className="text-nb-muted">{t('usage.agyContext')}</span> : null}
           </div>
           {total.input ? (
             <div className="flex flex-col gap-1">

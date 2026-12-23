@@ -16,6 +16,7 @@ import { kindOf, PAGE_ACTIONS } from '@src/agent/tools';
 import { wireEffort } from '@src/llm/profiles';
 import type { ToolCallRequest } from '@src/llm';
 import { activeBranch, newId } from '@src/store/conversations';
+import { learnFacts } from '@src/store/settings';
 import type { Entry, Usage } from '@src/store/types';
 import { addUsage, ZERO_USAGE } from '@src/store/types';
 import { t } from '@src/ui/i18n';
@@ -82,6 +83,9 @@ export class DelegatedRun extends AgentLoop {
   #wake = Promise.withResolvers<void>();
   /** The words of the reply being written. */
   #text = '';
+  /** The conversation's size in tokens, as `agy` last said. */
+  #context?: number;
+  #window: number;
   #steps = 0;
   #spent: Usage = ZERO_USAGE;
   #acted = false;
@@ -98,6 +102,7 @@ export class DelegatedRun extends AgentLoop {
       emit: event => options.emit('messageId' in event ? { ...event, messageId: reply.id } : event),
     });
     this.#reply = reply;
+    this.#window = options.model.profile.contextWindow;
   }
 
   override get turns(): number {
@@ -182,6 +187,7 @@ export class DelegatedRun extends AgentLoop {
     for (;;) {
       const event = await this.#next();
       if (event.type === 'text') this.#say(event.text);
+      else if (event.type === 'context') this.#measure(event);
       else if (event.type === 'call') {
         const call = { toolCallId: event.callId, toolName: event.name, input: event.input };
         const outcome = await this.#call(call, interrupted);
@@ -204,6 +210,14 @@ export class DelegatedRun extends AgentLoop {
         return this.#after(event);
       }
     }
+  }
+
+  #measure({ used, window }: Extract<AgentEvent, { type: 'context' }>) {
+    this.#context = used;
+    if (window === this.#window) return;
+    this.#window = window;
+    const { providerId, model } = this.options.model.ref;
+    void learnFacts(providerId, undefined, model, { contextWindow: window });
   }
 
   #say(text: string) {
@@ -236,7 +250,12 @@ export class DelegatedRun extends AgentLoop {
       },
       {
         id: this.#reply.id,
-        meta: { model: model.ref, reasoning: model.reasoning, ...(startedAt ? { runStartedAt: startedAt } : {}) },
+        meta: {
+          model: model.ref,
+          reasoning: model.reasoning,
+          ...(this.#context ? { context: this.#context } : {}),
+          ...(startedAt ? { runStartedAt: startedAt } : {}),
+        },
       },
     );
     this.options.emit({ type: 'message_end', entry: assistantDisplay(entry) });

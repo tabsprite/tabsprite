@@ -1,6 +1,6 @@
 {
   "name": "tabsprite-native",
-  "version": "0.6.0",
+  "version": "0.0.7",
   "private": true,
   "sideEffects": false,
   "type": "module",

@@ -10,6 +10,7 @@ import { agyModels, byPrice } from '@src/llm/antigravity';
 import { planRoles } from '@src/llm/plan';
 import { activeBranch, appendEntry, createConversation } from '@src/store/conversations';
 import { closeDb } from '@src/store/db';
+import * as settings from '@src/store/settings';
 import type { MessagePart } from '@src/store/types';
 import type { AgentEvent as PanelAgentEvent } from '@src/ui/protocol';
 import { BridgeError } from '../../../../../packages/bridge-protocol/index';
@@ -24,6 +25,7 @@ interface Agy {
   task: AgentTask;
   prompt: () => Promise<string>;
   say: (text: string) => void;
+  context: (used: number, window: number) => void;
   call: (name: string, input?: Record<string, unknown>) => Promise<Result>;
   end: (end?: End) => void;
   fail: (code: BridgeError['code']) => void;
@@ -57,6 +59,7 @@ function host(play: (agy: Agy) => Promise<void>) {
         return prompts.shift()!;
       },
       say: text => emit({ type: 'text', text }),
+      context: (used, window) => emit({ type: 'context', used, window }),
       call: (name, input = {}) =>
         new Promise(resolve => {
           const callId = `c${++next}`;
@@ -159,6 +162,25 @@ describe('a run on agy', () => {
     expect(rows.every(e => replies.has(e.messageId))).toBe(true);
     expect(events[0].type).toBe('agent_start');
     expect(events.at(-1)?.type).toBe('agent_end');
+  });
+
+  it("keeps agy's count of the context with each reply, and learns a window that changed", async () => {
+    const learn = vi.spyOn(settings, 'learnFacts').mockResolvedValue();
+    host(async agy => {
+      await agy.prompt();
+      agy.context(12_000, 100_000);
+      agy.say('Looking.');
+      await agy.call('click', { target: { ref: 'a1' } });
+      agy.context(15_000, 200_000);
+      agy.context(16_000, 200_000);
+      await agy.call('done', { outcome: 'success', summary: 'Done.' });
+    });
+    const { events } = await run(new FakeLayer({ click: () => clicked }));
+    const sizes = events.flatMap(e =>
+      e.type === 'message_end' && e.entry.kind === 'assistant' && e.entry.context ? [e.entry.context] : [],
+    );
+    expect(sizes).toEqual([12_000, 16_000]);
+    expect(learn.mock.calls).toEqual([['antigravity', undefined, 'gemini-helium', { contextWindow: 200_000 }]]);
   });
 
   it('refuses a tool the run does not have, and never sends it to the layer', async () => {

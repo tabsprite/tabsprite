@@ -143,7 +143,7 @@ The tag decides both the commit and the version. `.github/workflows/release.yml`
 - Don't change `version` in `extension/package.json`: the workflow sets it from the tag. A local build takes its version from the last tag, and `chrome://extensions` shows what it was made from and when, such as `0.2.2-dev.3 (5442fc6, 12-16 09:32:19)`.
 - `WHATS_NEW` in `src/ui/whats-new.ts` is keyed by version and its entries are upstream's. Before releasing a version it has an entry for, replace or remove that entry.
 - The workflow also signs, notarizes and attaches the ChatGPT plan's host, `TabSprite-Host-macOS.pkg`. Settings links to that name in the latest release, so every release needs it, and the workflow fails without these repository secrets: `MACOS_CERTIFICATES` (a base64 `.p12` with the **Developer ID Application** and **Developer ID Installer** certificates and their keys), `MACOS_CERTIFICATES_PASSWORD`, `MACOS_NOTARY_KEY` (the text of an App Store Connect API key's `.p8`), `MACOS_NOTARY_KEY_ID` and `MACOS_NOTARY_ISSUER`.
-- Raise `version` in `packages/package.json` when the host changes: Settings shows it.
+- Raise the last number of `version` in `packages/package.json` when the host changes: Settings and the installer show it. It stays `0.0.x` until the host is first released.
 - Never move or reuse a tag. If a draft is bad, delete it, fix the problem and tag the next version.
 
 To release:

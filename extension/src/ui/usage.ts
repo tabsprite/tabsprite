@@ -22,6 +22,12 @@ export function contextTokens(entries: DisplayEntry[]): number | undefined {
   return undefined;
 }
 
+/** The same on `agy`, which counts for itself and starts each task afresh: only a latest reply of its own says. */
+export function agyContext(entries: DisplayEntry[]): number | undefined {
+  const counted = entries.findLast(e => e.kind === 'assistant' && (e.context || e.usage?.input));
+  return counted?.kind === 'assistant' ? counted.context : undefined;
+}
+
 export function totalUsage(entries: DisplayEntry[]): Usage {
   return entries.reduce((sum, e) => (e.kind === 'assistant' && e.usage ? addUsage(sum, e.usage) : sum), ZERO_USAGE);
 }

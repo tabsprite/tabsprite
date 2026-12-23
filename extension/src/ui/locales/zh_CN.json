@@ -75,7 +75,7 @@
   "usage.refresh": "刷新",
   "usage.reading": "正在读取…",
   "usage.noLimits": "agy 没有返回此账号的额度信息。",
-  "usage.host": "请安装本地宿主或更新到 0.6.0 及以上版本，才能在这里查看额度。",
+  "usage.host": "请安装本地宿主或更新到最新版本，才能在这里查看额度。",
   "usage.reload": "请在 Chrome 的扩展程序页面重新加载 TabSprite，然后重试。",
   "usage.signIn": "agy 尚未登录。",
   "usage.failed": "无法读取额度，请重试。",

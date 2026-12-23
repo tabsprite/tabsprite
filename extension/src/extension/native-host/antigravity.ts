@@ -10,7 +10,7 @@ import { NativeHostClient } from './client';
 import { listen } from './listen';
 import { savePlan } from './provider';
 
-/** What `agy` reports as its models' window. */
+/** The window `agy` 1.6.2 reports for its models. A run stores what `agy` reports then, which goes before this. */
 const WINDOW = 1_048_576;
 
 async function execute(cmd: AntigravityCommand, signal: AbortSignal): Promise<AntigravityReply> {

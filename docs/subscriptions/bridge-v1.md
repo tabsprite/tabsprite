@@ -202,7 +202,7 @@ Keep credentials through transient failures.
 and return `{ installed: false } | { installed: true; version: string; signedIn: boolean }`.
 `antigravity.models` takes empty `params` and returns `{ models: string[] }`, the ids `agy models` lists.
 `antigravity.usage` takes empty `params` and returns what is left of each limit that Gemini models share, from
-`agy usage --json`, which uses none of it. Hosts from 0.6.0 have it.
+`agy usage --json`, which uses none of it. An older host does not have it.
 
 ```ts
 type Usage = { limits: { window: '5h' | 'weekly'; remaining: number; resetsAt?: string }[] };
@@ -233,12 +233,14 @@ type AgentEvent =
   | { type: 'text'; text: string }
   | { type: 'thinking' }
   | { type: 'call'; callId: string; name: string; input: Record<string, unknown> }
+  | { type: 'context'; used: number; window: number }
   | { type: 'turn'; end: 'complete' | 'interrupted' | 'cut' | 'refused' | 'limit' | 'failed'; usage?: Usage };
 type Usage = { input: number; output: number; cacheRead: number; reasoning: number };
 ```
 
 - A `prompt` starts a turn, and the next one waits for its `turn`. `interrupt` ends the turn and keeps
   the conversation. Text from `agy` about its own failures becomes `limit` or `failed`, never `text`.
+- `context` is `agy`'s own count, in tokens, of the conversation after a step, and the model's window.
 - Every `call` gets one `result`. The client's idle deadline runs only while no call is open, because a
   call can wait for the user. The host ends a task after 12 hours.
 - `forbidden` means that `agy` used something other than the task's tools. `auth_required` means that it

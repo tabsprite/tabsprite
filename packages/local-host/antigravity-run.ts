@@ -184,6 +184,7 @@ const update = z.object({
   name: z.string().optional(),
   status: z.string().optional(),
 });
+const size = z.object({ used: z.int().positive(), size: z.int().positive() });
 const textContent = z.object({ text: z.string() });
 const permission = z.object({
   toolCall: z.object({ name: z.string() }),
@@ -311,6 +312,11 @@ export async function runTask({ binary, env, relay, task, signal, send, inputs, 
       }
       if (method !== 'session/update') return undefined;
       const u = update.parse(params.update);
+      if (u.sessionUpdate === 'usage_update') {
+        const { data } = size.safeParse(params.update);
+        if (data) emit({ type: 'context', used: data.used, window: data.size });
+        return;
+      }
       if (u.sessionUpdate === 'agent_message_chunk') {
         const text = textContent.safeParse(u.content).data?.text;
         if (!text) return;

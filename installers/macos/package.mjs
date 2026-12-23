@@ -60,7 +60,7 @@ writeFileSync(
   join(stage, 'distribution.xml'),
   `<?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="2">
-  <title>TabSprite</title>
+  <title>TabSprite ${version}</title>
   <background file="logo.png" alignment="bottomleft" scaling="none" mime-type="image/png" />
   <background-darkAqua file="logo.png" alignment="bottomleft" scaling="none" mime-type="image/png" />
   <welcome file="welcome.html" />
@@ -76,6 +76,10 @@ writeFileSync(
 );
 const resources = join(stage, 'resources');
 cpSync(join(here, 'resources'), resources, { recursive: true });
+for (const language of ['en', 'zh-Hans', 'zh-Hant']) {
+  const welcome = join(resources, `${language}.lproj`, 'welcome.html');
+  writeFileSync(welcome, readFileSync(welcome, 'utf8').replace('{{version}}', version));
+}
 const output = join(dist, 'TabSprite-Host-macOS.pkg');
 rmSync(output, { force: true });
 run(

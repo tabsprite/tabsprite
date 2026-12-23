@@ -54,6 +54,7 @@ export function assistantDisplay(entry: EntryOf<'message'>): Extract<DisplayEntr
     at: entry.at,
     model: entry.meta?.model,
     usage: entry.meta?.usage,
+    context: entry.meta?.context,
     durationMs: entry.meta?.durationMs,
     runStartedAt: entry.meta?.runStartedAt,
     stopReason: entry.meta?.stopReason,

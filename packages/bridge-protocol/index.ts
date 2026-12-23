@@ -128,6 +128,8 @@ export const agentEvent = z.discriminatedUnion('type', [
   /** Still at work, with nothing to show. */
   z.strictObject({ type: z.literal('thinking') }),
   z.strictObject({ type: z.literal('call'), callId: id, name, input: z.record(z.string(), z.unknown()) }),
+  /** The conversation's size after a step of the model, and the model's window, in tokens. */
+  z.strictObject({ type: z.literal('context'), used: count, window: z.int().positive() }),
   z.strictObject({
     type: z.literal('turn'),
     /** `limit`: the account's quota is used up. `failed`: `agy` could not go on. `cut`: a limit on the turn's length. */

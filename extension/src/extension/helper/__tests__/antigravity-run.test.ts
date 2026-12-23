@@ -204,7 +204,9 @@ describe('a run on agy', () => {
     const person = new FakeHost();
     helper(async agy => {
       await agy.prompt();
-      expect((await agy.call('click', { target: { ref: 'a1' } })).text).toContain('hand-over: the user did the step');
+      expect((await agy.call('click', { target: { ref: 'a1' } })).text).toContain(
+        'hand-over: the user pressed Done for the step',
+      );
       await agy.call('done', { outcome: 'success', summary: 'Paid.' });
     });
     const { events } = await run(layer, { host: person });

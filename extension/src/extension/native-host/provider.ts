@@ -1,6 +1,6 @@
 // The ChatGPT plan as one of the configured providers: its entry in the providers, and the transport its runs use.
-import { AGY, byPrice } from '@src/llm/antigravity';
-import { PLAN, PlanError, planRoles } from '@src/llm/plan';
+import type { AGY } from '@src/llm/antigravity';
+import { PLAN, PlanError, byPrice, isPlan, planRoles } from '@src/llm/plan';
 import { planFetch } from '@src/llm/chatgpt';
 import { providersStorage, settingsStorage, usableModel } from '@src/store/settings';
 import type { ModelEntry, ProviderConfig } from '@src/store/settings';
@@ -14,21 +14,18 @@ import { NativeHostClient } from './client';
 export const KEY = 'tabsprite.chatgpt.registration';
 
 /**
- * Writes a plan's provider with the models its account lists: the suggested ones first, or Antigravity's by price. The
- * recommended one is the default only when no model is usable yet: a default the user has is never changed.
+ * Writes a plan's provider with the models its account lists, by price. The recommended one is the default only when no
+ * model is usable yet: a default the user has is never changed.
  */
 export async function savePlan(id: typeof PLAN | typeof AGY, name: string, models: ModelEntry[]): Promise<void> {
-  const roles = planRoles(models.map(m => m.name));
-  const order = [...roles.keys()];
-  const rank = (model: string) => (roles.has(model) ? order.indexOf(model) : order.length);
-  const listed = id === AGY ? byPrice(models) : [...models].sort((a, b) => rank(a.name) - rank(b.name));
+  const listed = byPrice(models, m => m.name);
   await providersStorage.set(list => {
     const old = list.find(p => p.id === id);
     const entries = listed.map(m => ({ ...old?.models.find(o => o.name === m.name), ...m }));
     const provider: ProviderConfig = { id, kind: id, name, models: entries };
     return old ? list.map(p => (p.id === id ? provider : p)) : [...list, provider];
   });
-  const model = order[0] ?? listed[0]?.name;
+  const model = [...planRoles(models.map(m => m.name)).keys()][0] ?? listed[0]?.name;
   const providers = await providersStorage.get();
   if (model)
     await settingsStorage.set(s =>
@@ -36,11 +33,11 @@ export async function savePlan(id: typeof PLAN | typeof AGY, name: string, model
     );
 }
 
-/** Puts an Antigravity list saved in another order in order of price, so nobody has to refresh it. */
-export async function orderAgyModels(): Promise<void> {
-  const ordered = (p: ProviderConfig) => (p.id === AGY ? { ...p, models: byPrice(p.models) } : p);
-  const saved = (await providersStorage.get()).find(p => p.id === AGY);
-  if (!saved || ordered(saved).models.every((m, i) => m === saved.models[i])) return;
+/** Puts the plans' lists saved in another order in order of price, so nobody has to refresh them. */
+export async function orderPlanModels(): Promise<void> {
+  const ordered = (p: ProviderConfig) => (isPlan(p.id) ? { ...p, models: byPrice(p.models, m => m.name) } : p);
+  const saved = await providersStorage.get();
+  if (saved.every(p => ordered(p).models.every((m, i) => m === p.models[i]))) return;
   await providersStorage.set(list => list.map(ordered));
 }
 

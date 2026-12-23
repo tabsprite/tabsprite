@@ -25,6 +25,18 @@ const FAMILIES: Array<[PlanRole, RegExp]> = [
   ['complex', /^gemini-(?:(\d+)(?:\.(\d+))?-)?neon$/],
 ];
 
+/**
+ * Each vendor's families from the cheapest to the dearest per token, by their API prices: a plan's quota is spent in
+ * proportion. Helium and Hydrogen cost the same.
+ */
+const BY_PRICE = [/-luna/, /-terra/, /-sol/, /-astra/, /-helium/, /-hydrogen/, /-neon/, /-carbon/];
+
+/** A plan's models from the cheapest to the dearest. Those of one family keep their order; of no known one, come last. */
+export function byPrice<M>(models: M[], name: (model: M) => string): M[] {
+  const rank = (model: M) => BY_PRICE.findIndex(family => family.test(name(model))) + 1 || BY_PRICE.length + 1;
+  return [...models].sort((a, b) => rank(a) - rank(b));
+}
+
 /** The newest listed model of each family, by role. A family the account does not list has none. */
 export function planRoles(models: string[]): Map<string, PlanRole> {
   const roles = new Map<string, PlanRole>();

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Field, Notice, Select } from '@src/ui/components';
-import { planRoles } from '@src/llm/plan';
+import { byPrice, planRoles } from '@src/llm/plan';
 import { CHATGPT_PORT, HOST_PACKAGE } from '@src/ui/chatgpt';
 import type { PlanCommand, PlanReply } from '@src/ui/chatgpt';
 import { t } from '@src/ui/i18n';
@@ -87,7 +87,7 @@ export function ChatGPTSection() {
           }
           break;
         case 'models':
-          setModels(reply.models);
+          setModels(byPrice(reply.models, m => m.slug));
           setModel([...planRoles(reply.models.map(m => m.slug)).keys()][0] ?? reply.models[0]?.slug ?? '');
           if (!reply.models.length) setNotice('chatgpt.empty');
           break;

@@ -8,7 +8,7 @@ import { setLanguage, t } from '@src/ui/i18n';
 import { BridgeError } from '../../../../packages/bridge-protocol/index';
 import { NativeHostClient } from './client';
 import { listen } from './listen';
-import { orderAgyModels, savePlan } from './provider';
+import { savePlan } from './provider';
 
 /** The window `agy` 1.6.2 reports for its models. A run stores what `agy` reports then, which goes before this. */
 const WINDOW = 1_048_576;
@@ -44,7 +44,6 @@ function failure(error: unknown): AntigravityReply {
 }
 
 export function listenForAntigravity() {
-  void orderAgyModels().catch(() => undefined);
   const command = z.strictObject({ op: z.enum(['status', 'install', 'signIn', 'models']) });
   // The welcome page has the same steps, for free start.
   listen(ANTIGRAVITY_PORT, command, execute, failure, ['/options.html', '/welcome.html']);

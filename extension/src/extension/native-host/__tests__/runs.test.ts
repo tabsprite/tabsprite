@@ -11,7 +11,7 @@ import type { PanelEvent } from '@src/ui/protocol';
 import { BridgeError } from '../../../../../packages/bridge-protocol/index';
 import type { Turn } from '../../../../../packages/bridge-protocol/index';
 import { NativeHostClient } from '../client';
-import { KEY, orderAgyModels, saveModels, savePlan } from '../provider';
+import { KEY, orderPlanModels, saveModels, savePlan } from '../provider';
 
 vi.mock('../../layer', () => ({
   addPromptRoute: () => undefined,
@@ -120,10 +120,10 @@ async function manager() {
   return { runs, events, connection, send, ended };
 }
 
-it('lists the suggested model first, and makes it the default only when there is no usable model', async () => {
-  await saveModels(MODELS);
+it('lists the models by price, and makes the suggested one the default only when there is no usable model', async () => {
+  await saveModels([...MODELS, { slug: 'gpt-6-luna', display_name: 'Luna' }]);
   const [plan] = await providersStorage.get();
-  expect(plan.models.map(m => m.name)).toEqual(['gpt-6.1-terra', 'gpt-6.3-astra']);
+  expect(plan.models.map(m => m.name)).toEqual(['gpt-6-luna', 'gpt-6.1-terra', 'gpt-6.3-astra']);
   expect((await settingsStorage.get()).defaultModel).toEqual(TERRA);
 
   await providersStorage.set([METERED]);
@@ -289,13 +289,19 @@ describe('on Antigravity', () => {
   it('puts a list saved in another order in order of price, and leaves the rest', async () => {
     const [paid, plan] = await providersStorage.get();
     const names = ['gemini-helium', 'gemini-4-neon', 'gemini-4-carbon', 'gemini-4-hydrogen'];
-    await providersStorage.set([paid, { ...plan, models: names.map(name => ({ name, ...profile })) }]);
-    await orderAgyModels();
-    const [first, second] = await providersStorage.get();
+    const chatgpt = { id: 'chatgpt', kind: 'chatgpt' as const, name: 'ChatGPT' };
+    await providersStorage.set([
+      paid,
+      { ...plan, models: names.map(name => ({ name, ...profile })) },
+      { ...chatgpt, models: [{ name: 'gpt-6.1-terra' }, { name: 'gpt-6-luna' }] },
+    ]);
+    await orderPlanModels();
+    const [first, second, third] = await providersStorage.get();
     expect(first).toEqual(METERED);
     expect(second.models).toEqual([0, 3, 1, 2].map(i => ({ name: names[i], ...profile })));
+    expect(third.models.map(m => m.name)).toEqual(['gpt-6-luna', 'gpt-6.1-terra']);
     const write = vi.spyOn(providersStorage, 'set');
-    await orderAgyModels();
+    await orderPlanModels();
     expect(write).not.toHaveBeenCalled();
   });
 

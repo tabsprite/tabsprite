@@ -3,7 +3,7 @@ import { CHATGPT_PORT } from '@src/ui/chatgpt';
 import type { PlanCommand, PlanReply } from '@src/ui/chatgpt';
 import { BridgeError, id } from '../../../../packages/bridge-protocol/index';
 import { NativeHostClient } from './client';
-import { KEY, saveModels } from './provider';
+import { KEY, orderPlanModels, saveModels } from './provider';
 import { listen } from './listen';
 import { probe } from './probe';
 
@@ -80,6 +80,7 @@ function failure(error: unknown): PlanReply {
 }
 
 export function listenForChatGPT() {
+  void orderPlanModels().catch(() => undefined);
   // Settings may request only the fixed probe, never arbitrary model input or a URL.
   const command = z.union([
     z.strictObject({ op: z.enum(['status', 'signIn', 'signInOther']) }),

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createModel, planRoles } from '@src/llm';
+import { byPrice } from '@src/llm/plan';
 import { planTurn } from '@src/llm/chatgpt';
 
 describe('planRoles', () => {
@@ -16,6 +17,18 @@ describe('planRoles', () => {
   it('suggests nothing the account does not list', () => {
     expect(planRoles(['gpt-6.3-astra', 'gpt-6-terra-preview']).size).toBe(0);
   });
+});
+
+it('lists the models from the cheapest family to the dearest', () => {
+  const listed = ['gpt-6.3-astra', 'gpt-5.5', 'gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6-sol', 'gpt-6-luna'];
+  expect(byPrice(listed, name => name)).toEqual([
+    'gpt-6-luna',
+    'gpt-6.1-terra',
+    'gpt-6.2-sol',
+    'gpt-6-sol',
+    'gpt-6.3-astra',
+    'gpt-5.5',
+  ]);
 });
 
 it('makes no plan model without the host transport', () => {

@@ -3,6 +3,12 @@
   // Extends WXT's generated config only for its alias paths (from wxt.config.ts).
   "extends": "./.wxt/tsconfig.json",
   "compilerOptions": {
+    // Replaces the generated paths, so @src is repeated. ../packages takes zod from here.
+    "paths": {
+      "@src": ["./src"],
+      "@src/*": ["./src/*"],
+      "zod": ["./node_modules/zod"]
+    },
     "allowJs": true,
     "noEmit": true,
     "target": "esnext",

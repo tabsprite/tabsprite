@@ -81,8 +81,70 @@ jobs:
           path: release/chrome-web-store-*.zip
           if-no-files-found: error
 
-  draft:
+  # The package of the ChatGPT plan's helper, signed and notarized. A release without it would break the download
+  # link in Settings, so missing secrets fail the release. AGENTS.md lists them.
+  helper:
     needs: build
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: packages
+    env:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          check-latest: true
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run macos
+      - run: pnpm test
+      - name: Sign, notarize and package
+        env:
+          CERTIFICATES: ${{ secrets.MACOS_CERTIFICATES }}
+          CERTIFICATES_PASSWORD: ${{ secrets.MACOS_CERTIFICATES_PASSWORD }}
+          NOTARY_KEY: ${{ secrets.MACOS_NOTARY_KEY }}
+          MACOS_NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          MACOS_NOTARY_ISSUER: ${{ secrets.MACOS_NOTARY_ISSUER }}
+        run: |
+          for name in CERTIFICATES CERTIFICATES_PASSWORD NOTARY_KEY MACOS_NOTARY_KEY_ID MACOS_NOTARY_ISSUER; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The secret for $name is not set"
+              exit 1
+            fi
+          done
+          umask 077
+          keychain=$RUNNER_TEMP/signing.keychain-db
+          password=$(openssl rand -hex 32)
+          trap 'security delete-keychain "$keychain"; rm -f "$RUNNER_TEMP"/signing.p12 "$RUNNER_TEMP"/notary.p8' EXIT
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          base64 --decode <<<"$CERTIFICATES" >"$RUNNER_TEMP/signing.p12"
+          printf '%s\n' "$NOTARY_KEY" >"$RUNNER_TEMP/notary.p8"
+          security import "$RUNNER_TEMP/signing.p12" -k "$keychain" -P "$CERTIFICATES_PASSWORD" \
+            -T /usr/bin/codesign -T /usr/bin/productbuild
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          identity() {
+            security find-identity -v "$keychain" | sed -n "s/.*\"\(Developer ID $1: .*\)\"/\1/p" | head -1
+          }
+          export MACOS_APPLICATION=$(identity Application) MACOS_INSTALLER=$(identity Installer)
+          export MACOS_NOTARY_KEY=$RUNNER_TEMP/notary.p8
+          pnpm run pkg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: helper
+          path: packages/dist/TabSprite-Helper-macOS.pkg
+          if-no-files-found: error
+
+  draft:
+    needs: [build, helper]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -95,11 +157,15 @@ jobs:
         with:
           name: release
           path: release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: helper
+          path: release
       - name: Create the draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=${GITHUB_REF_NAME#v}
           sed "s/{{version}}/$version/g" .github/release-notes.md >notes.md
-          gh release create "$GITHUB_REF_NAME" "release/tabsprite-$version.zip" \
+          gh release create "$GITHUB_REF_NAME" "release/tabsprite-$version.zip" release/TabSprite-Helper-macOS.pkg \
             --draft --verify-tag --title "TabSprite $version" --generate-notes --notes-file notes.md

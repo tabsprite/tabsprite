@@ -8,7 +8,16 @@ import { createOpenAI } from '@ai-sdk/openai';
 import type { LanguageModel } from 'ai';
 
 export type ProviderKind =
-  'anthropic' | 'openai' | 'gemini' | 'openai-compatible' | 'ollama' | 'lmstudio' | 'openrouter' | 'bedrock';
+  | 'anthropic'
+  | 'openai'
+  | 'gemini'
+  | 'openai-compatible'
+  | 'ollama'
+  | 'lmstudio'
+  | 'openrouter'
+  | 'bedrock'
+  | 'chatgpt'
+  | 'antigravity';
 
 /** Everything needed to call one model. The key is passed in; src/llm never reads storage. */
 export interface ModelSpec {
@@ -185,6 +194,23 @@ export function createModel(spec: ModelSpec, options: CreateModelOptions = {}): 
         model: openai.responses(modelName),
         providerOptions: { openai: { strictJsonSchema: false, store: false } },
       };
+    }
+    case 'chatgpt': {
+      // The ChatGPT plan: the Responses API through the helper, which holds the credentials. Without that transport
+      // there is no request at all. The placeholder key and the address keep the SDK from reading the environment.
+      if (!fetch) throw new Error('A ChatGPT plan model needs TabSprite Helper.');
+      const openai = createOpenAI({ apiKey: 'helper-only', baseURL: 'https://api.openai.com/v1', fetch });
+      return {
+        spec,
+        model: openai.responses(modelName),
+        providerOptions: { openai: { strictJsonSchema: false, store: false } },
+      };
+    }
+    case 'antigravity': {
+      // `agy` runs the whole task. Anything here that calls the model by itself is refused, with no request sent.
+      const refuse = () => Promise.reject(new Error('Antigravity models run tasks only through agy.'));
+      const none = createOpenAI({ apiKey: 'none', baseURL: 'http://127.0.0.1', fetch: refuse });
+      return { spec, model: none.responses(modelName) };
     }
     case 'bedrock': {
       const problem = bedrockProblem(spec.baseUrl, apiKey);

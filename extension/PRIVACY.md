@@ -10,7 +10,7 @@ TabSprite is licensed under the Apache License 2.0. All source code is public in
 
 ## At a glance
 
-TabSprite keeps its data in your browser and sends it only to services you chose: the AI provider you set up and, if you connect one, your own Telegram bot. We, the developers, receive none of it, with one exception: if you connect Telegram with a QR code, our [pairing service](#connecting-with-a-qr-code) briefly handles your Telegram ID, name and username and the new bot's token.
+TabSprite keeps its data in your browser and sends it only to services you chose, including your AI provider and your own Telegram bot. The [experimental ChatGPT plan connection](#experimental-chatgpt-plan-connection) also uses a local credential store on your Mac, if you set it up. We, the developers, receive none of this data. If you connect Telegram with a QR code, our [pairing service](#connecting-with-a-qr-code) briefly handles your Telegram ID, name and username and the new bot's token.
 
 | Data | What it is | Where it is kept | Who it is sent to |
 | --- | --- | --- | --- |
@@ -42,7 +42,29 @@ To work, TabSprite sends data directly from your browser to the AI providers you
 - **Your model provider** (for example Anthropic, OpenAI, Google, OpenRouter, or a local server such as Ollama): your messages, your attachments, the content of the tabs the agent works in, for models that can see images, screenshots of those tabs, and the date, time and time zone.
 - **Your voice model provider** (OpenAI or Google), only if you turn on voice input: the audio of each recording. Recordings are not kept.
 
-How these providers handle your data is governed by their own privacy policies. If you use a local model, the data stays on your computer.
+How these providers handle your data is governed by their own privacy policies. On the free tier of Google's Gemini API, which **Free start with a Gemini API key** sets up, Google may use what is sent to improve its products, and people may read some of it; its [terms](https://ai.google.dev/gemini-api/terms) say how, and where this does not apply. If you use a local model, the data stays on your computer.
+
+## Experimental ChatGPT plan connection
+
+When you choose a ChatGPT plan model for a task, everything the task sends to its model goes to OpenAI through the local program: your messages, including those from Telegram, the files you attach, the addresses, titles, text and screenshots of the task's pages, and the results of the agent's actions. The local program passes this on without storing it. Other models do not use it.
+
+The optional [installer](../packages/README.md#install) records the IDs of the TabSprite extensions it serves and the local program's path on your Mac. The registration applies across Chrome profiles for the same macOS user. When you connect, the host reports its version to the settings page. Updating or removing the program leaves your account files in place.
+
+On macOS, TabSprite asks for native messaging access when you click **Connect TabSprite Helper**. TabSprite Helper is a separate program on your Mac, called the local program below. When you choose **Continue with ChatGPT**, OpenAI handles sign-in and consent. The local program receives the callback on a temporary loopback port and validates the returned identity. It stores the registration, a random host identifier, the verified subject and the session credentials in an owner-only file under `~/Library/Application Support/TabSprite/ChatGPT/`. This file is outside Chrome and is not separately encrypted. For finding faults, `helper.log` in the same folder records steps, error types and HTTP statuses, never credentials, account details or content. It stays on your Mac.
+
+Chrome stores an opaque registration reference. The extension receives sign-in and permission status, a local account label, available model names and the model's responses. The program sends authenticated model list requests directly to OpenAI. **Test** sends two sample turns with a generated color square and a simulated tool result. These requests can consume ChatGPT usage or available credits. The test sends no browsing history, page content, real screenshots or Telegram tasks.
+
+Sign out in the ChatGPT plan section before uninstalling. The local program attempts remote revocation and removes session credentials locally. It retains the registration mapping for later sign-in. Clearing browser data or uninstalling the extension leaves the host and its files in place. See the [host removal instructions](../packages/README.md#removal).
+
+## Experimental Google account connection (Antigravity)
+
+Settings → Google account can set up Google's command line program `agy` on your Mac, through the same local program. When you click **Download and install agy**, the local program downloads it from Google, checks Google's signature and puts it in `~/.local/bin`. Like any download, this shows Google your IP address. When you click **Sign in with Google**, `agy` opens Google's sign-in page in your default browser and keeps the credentials itself. TabSprite does not read them. The extension learns only whether `agy` is installed, its version, whether it is signed in and which models it lists. `agy` is Google's program, under Google's terms and privacy policy, and stays on your Mac when you remove TabSprite.
+
+When you open **Usage and context** in Settings or in the side panel, `agy` asks Google how much of your quota is left, and the extension shows it without storing it.
+
+**Test** beside a model sends one small task to Google through `agy`: a generated color square, a fixed prompt and a simulated tool result. It can use some of your quota, and sends nothing of your browser.
+
+When you choose a model of your Google account for a task, everything the task sends to its model goes to Google through `agy`: your messages, including those from Telegram, earlier messages of the conversation, your custom instructions, the files you attach, the addresses, titles, text and screenshots of the task's pages, and the results of the agent's actions. While the task runs, `agy` keeps this in a temporary folder that only your macOS user can read. The local program deletes the folder when the task ends, or at the next task if it was cut off. TabSprite starts `agy` with its telemetry turned off. Google's terms say how Google uses what it receives to provide the service. Antigravity's own **Enable Telemetry** setting, on other uses of `agy` or the Antigravity app, is yours to change there.
 
 ## What is sent to Telegram
 
@@ -89,4 +111,4 @@ We may update this policy. Changes are published in the GitHub repository.
 
 Questions or concerns? Write to [support@tabsprite.com](mailto:support@tabsprite.com), or open an issue in the [GitHub repository](https://github.com/tabsprite/tabsprite/issues). Issues are public: do not put private information in them.
 
-Last updated: December 19, 2026
+Last updated: December 21, 2026

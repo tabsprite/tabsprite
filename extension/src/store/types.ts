@@ -103,6 +103,8 @@ export interface MessageMeta {
   /** What the SDK's reasoning option was given for the request, after the row's map; absent when nothing was sent. */
   reasoning?: WireEffort;
   usage?: Usage;
+  /** The conversation's size in tokens after the reply, as `agy` counts it. */
+  context?: number;
   durationMs?: number;
   stopReason?: string;
   runId?: string;

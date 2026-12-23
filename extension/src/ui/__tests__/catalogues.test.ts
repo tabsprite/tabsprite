@@ -6,7 +6,12 @@ import en from '../locales/en.json';
 import zhCN from '../locales/zh_CN.json';
 import zhTW from '../locales/zh_TW.json';
 
-const SAME_IN_EVERY_LANGUAGE = new Set(['act.other', 'models.fix.ollama.linux', 'settings.nav.telegram']);
+const SAME_IN_EVERY_LANGUAGE = new Set([
+  'act.other',
+  'models.fix.ollama.linux',
+  'settings.nav.telegram',
+  'chatgpt.signIn',
+]);
 const catalogues: Record<string, Record<string, string>> = { zh_CN: zhCN, zh_TW: zhTW };
 const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort();
 
@@ -25,6 +30,9 @@ export function untranslated(catalogue: Record<string, string>): {
 }
 
 describe('UI catalogues', () => {
+  it('keeps the ChatGPT sign-in label in every catalogue', () => {
+    for (const locale of [en, zhCN, zhTW]) expect(locale['chatgpt.signIn']).toBe('Continue with ChatGPT');
+  });
   for (const [language, catalogue] of Object.entries(catalogues)) {
     it(`${language} has every key, translated, and nothing else`, () => {
       expect(untranslated(catalogue)).toEqual({ missing: [], extra: [], same: [] });

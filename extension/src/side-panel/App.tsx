@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncE
 import { capabilityOf, DEFAULT_SETTINGS, keysStorage, providersStorage, settingsStorage } from '@src/store/settings';
 import type { ProviderConfig } from '@src/store/settings';
 import type { LivePair, ModelRef, PermissionMode } from '@src/store/types';
+import { isPlan, planRoles } from '@src/llm/plan';
 import { makePair } from '@src/llm/profiles';
 import type { ReasoningEffort } from '@src/llm/catalogue';
 import { useStorage } from '@src/ui/hooks';
@@ -21,6 +22,7 @@ import { Transcript } from './Transcript';
 import { HistoryDrawer } from './History';
 import { Cards, containsCardNumber } from './Cards';
 import { NoticeCard } from './NoticeCard';
+import { UsageMenu } from './UsageMenu';
 import { WhatsNewCard, useWhatsNew } from './WhatsNewCard';
 import { RatingCard, ratingMovedOn, useRatingCard } from './RatingCard';
 import { TabBar } from './TabBar';
@@ -187,14 +189,16 @@ export function App() {
 
   const models: ModelChoice[] = useMemo(
     () =>
-      providers.flatMap(p =>
-        p.models
+      providers.flatMap(p => {
+        const roles = isPlan(p.id) ? planRoles(p.models.map(m => m.name)) : undefined;
+        return p.models
           .filter(m => !m.noToolCalling)
           .map(m => {
             const ref = { providerId: p.id, model: m.name };
-            return { ref, label: `${m.name} · ${p.name}`, name: m.name, capability: capabilityOf(providers, ref) };
-          }),
-      ),
+            const capability = capabilityOf(providers, ref);
+            return { ref, label: `${m.name} · ${p.name}`, name: m.name, capability, role: roles?.get(m.name) };
+          });
+      }),
     [providers],
   );
 
@@ -512,6 +516,7 @@ export function App() {
         models={models}
         noModel={providersRead && !models.length}
         history={history}
+        usage={<UsageMenu entries={state.entries} providers={providers} model={model} />}
         notice={
           <>
             {/* The What's new card comes first; the notices below still show under it. The rating card waits for it (useRatingCard). */}

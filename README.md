@@ -37,7 +37,7 @@ Try a task of your own on a site you use.
 
 - **Work in your own browser.** TabSprite reads pages, follows links, compares information across tabs and fills in forms using your existing sign-ins.
 - **Stay connected.** Pair your own Telegram bot to send tasks, follow progress, answer questions and get results on your phone.
-- **Choose your model.** Use a cloud provider with your API key or a local model through Ollama or LM Studio.
+- **Choose your model.** Use a cloud provider with your API key or a local model through Ollama or LM Studio. On a Mac with Apple silicon, you can also use your ChatGPT plan (experimental): **Settings → ChatGPT plan** has the download and the steps.
 - **Review changes.** In Ask mode, TabSprite asks before changes it detects, such as submitting a form. Detection is best effort. [Site permissions](#stay-safe) can change when it asks.
 - **Handle sensitive steps yourself.** Payments, sign-ins, passwords and account access requests go back to you at the computer.
 
@@ -130,7 +130,7 @@ Yes. Connect Ollama or LM Studio in **Settings → Providers**. For a first test
 
 ### Is TabSprite free?
 
-TabSprite is free and open source. Your model provider may charge for usage.
+TabSprite itself is completely free and open source. Your model provider may charge for usage. Without a subscription, use Google's free quota: on a Mac with Apple silicon, choose **Free start with Google** and sign in with a Google account. On other computers, choose **Free start with a Gemini API key**. With the free key, Google may use what you send to improve its products, so keep private pages out of it.
 
 ### How is TabSprite related to Nanobrowser?
 
@@ -156,6 +156,8 @@ Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**
 | --- | --- |
 | [`extension/`](extension) | The Chrome extension, including the [Telegram integration](extension/src/telegram). The Nanobrowser fork is kept in sync with `git subtree`. |
 | [`worker/`](worker) | The optional QR pairing service. |
+| [`packages/`](packages) | Shared protocol and experimental macOS helper for running tasks on a ChatGPT plan or Google's Antigravity CLI. |
+| [`installers/macos/`](installers/macos) | Per-user installation and updates for the optional helper. See the [local setup instructions](packages/README.md). |
 | [`AGENTS.md`](AGENTS.md) | Architecture, security rules and guidance for contributors. |
 
 The other documents in `extension/`, such as its README and contributing guide, are Nanobrowser's own and describe that project.

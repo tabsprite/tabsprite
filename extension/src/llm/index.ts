@@ -5,6 +5,7 @@ export * from './errors';
 export * from './overflow';
 export * from './stream';
 export * from './profiles';
+export * from './plan';
 export {
   findRow,
   isCloudEndpoint,

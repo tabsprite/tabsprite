@@ -1,6 +1,6 @@
 // Choosing a model and reasoning effort from Telegram (`/model`), following the same rules as the side panel's picker.
-import { makePair } from '@src/llm';
-import type { ReasoningEffort, ReasoningSupport } from '@src/llm';
+import { isPlan, makePair, planRoles } from '@src/llm';
+import type { PlanRole, ReasoningEffort, ReasoningSupport } from '@src/llm';
 import { capabilityOf, usableModel } from '@src/store/settings';
 import type { ProviderConfig, Settings } from '@src/store/settings';
 import type { LivePair, ModelRef } from '@src/store/types';
@@ -14,6 +14,8 @@ export interface ListedModel {
   name: string;
   label: string;
   capability?: ReasoningSupport;
+  /** What a ChatGPT plan model is suggested for. */
+  role?: PlanRole;
 }
 
 export type ModelPress = { kind: 'model'; key: string } | { kind: 'effort'; effort: ReasoningEffort };
@@ -36,8 +38,9 @@ export function modelKey(ref: ModelRef): string {
 export function listModels(providers: ProviderConfig[]): ListedModel[] {
   const activeProviders = providers.filter(p => p.models.some(m => !m.noToolCalling));
   const withProvider = activeProviders.length > 1;
-  return activeProviders.flatMap(p =>
-    p.models
+  return activeProviders.flatMap(p => {
+    const roles = isPlan(p.id) ? planRoles(p.models.map(m => m.name)) : undefined;
+    return p.models
       .filter(m => !m.noToolCalling)
       .map(m => {
         const ref: ModelRef = { providerId: p.id, model: m.name };
@@ -47,9 +50,10 @@ export function listModels(providers: ProviderConfig[]): ListedModel[] {
           name: m.name,
           label: withProvider ? `${p.name} · ${m.name}` : m.name,
           capability: capabilityOf(providers, ref),
+          role: roles?.get(m.name),
         };
-      }),
-  );
+      });
+  });
 }
 
 /** The effort pills a model offers, matching the side panel's `effortRow`. */
@@ -134,7 +138,10 @@ export function modelCard(
     shown.length < pool.length && t('telegram.model.more', { shown: shown.length, total: pool.length }),
   ].filter(line => typeof line === 'string');
   const buttons: Button[][] = shown.map(m => [
-    { text: `${m.key === chosenKey ? '✓ ' : ''}${plain(m.label, 48)}`, data: `model:${m.key}` },
+    {
+      text: `${m.key === chosenKey ? '✓ ' : ''}${plain(m.label, 48)}${m.role ? ` · ${t(`chatgpt.role.${m.role}`)}` : ''}`,
+      data: `model:${m.key}`,
+    },
   ]);
   if (effort) {
     buttons.push(

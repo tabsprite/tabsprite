@@ -129,6 +129,8 @@ export type DisplayEntry =
       at: string;
       model?: ModelRef;
       usage?: Usage;
+      /** The conversation's size in tokens, on a reply of `agy`. */
+      context?: number;
       durationMs?: number;
       /** When the run that wrote the reply began. */
       runStartedAt?: string;

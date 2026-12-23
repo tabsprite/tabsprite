@@ -16,6 +16,8 @@ export const PROVIDER_KINDS: readonly ProviderKind[] = [
   'lmstudio',
   'openrouter',
   'bedrock',
+  'chatgpt',
+  'antigravity',
 ];
 export const BROWSERS = ['chrome', 'edge', 'other'] as const;
 export const LANGUAGES = ['en', 'zh_CN', 'zh_TW'] as const;

@@ -19,6 +19,9 @@ import { canSendAnalytics } from './analytics-build';
 import { SettingsCard, SettingsRow } from './SettingsCard';
 import { BrowserFeaturesRow } from './BrowserFeaturesCard';
 import { listProblem, testModel } from './model-test';
+import { FREE_GEMINI } from './free-start';
+import { FreeStart } from './FreeStart';
+import { PlanStartCard, useAppleSilicon } from './PlanStart';
 import { EdgeExtensionsIcon, ExtensionsIcon, Logo, PinIcon, SlantedPinIcon } from '@src/ui/icons';
 
 const STEPS: MessageKey[] = ['welcome.step.welcome', 'welcome.step.model', 'tips.title'];
@@ -164,8 +167,13 @@ function WelcomeStep() {
 }
 
 function ModelStep() {
-  const [choice, setChoice] = useState<'local' | 'cloud' | null>(null);
-  const options: Array<{ id: 'local' | 'cloud'; label: MessageKey; hint: MessageKey }> = [
+  const appleSilicon = useAppleSilicon();
+  const [choice, setChoice] = useState<'free' | 'plan' | 'local' | 'cloud' | null>(null);
+  const options: Array<{ id: 'free' | 'plan' | 'local' | 'cloud'; label: MessageKey; hint: MessageKey }> = [
+    appleSilicon
+      ? { id: 'free', label: 'google.title', hint: 'google.hint' }
+      : { id: 'free', label: 'free.title', hint: 'free.hint' },
+    ...(appleSilicon ? [{ id: 'plan', label: 'plans.title', hint: 'plans.hint' } as const] : []),
     { id: 'local', label: 'welcome.model.local', hint: 'welcome.model.localHint' },
     { id: 'cloud', label: 'welcome.model.cloud', hint: 'welcome.model.cloudHint' },
   ];
@@ -186,7 +194,13 @@ function ModelStep() {
           </button>
         ))}
       </div>
-      {choice ? <ModelSetup key={choice} local={choice === 'local'} /> : null}
+      {choice === 'free' ? (
+        <FreeStart then="free.thenNext" />
+      ) : choice === 'plan' ? (
+        <PlanStartCard />
+      ) : choice ? (
+        <ModelSetup key={choice} local={choice === 'local'} />
+      ) : null}
     </>
   );
 }
@@ -194,8 +208,6 @@ function ModelStep() {
 const LOCAL: ProviderKind[] = ['ollama', 'lmstudio'];
 // The cloud providers in the welcome page's order, OpenAI first.
 const CLOUD: ProviderKind[] = ['openai', 'anthropic', 'gemini', 'openrouter'];
-/** Works with a free Gemini key, so it is suggested to those who have no key yet. */
-const FREE_GEMINI = 'gemini-3.5-flash-lite';
 
 /** Connect to a server or a provider, pick a model, test its tool calling and make it the default. */
 function ModelSetup({ local }: { local: boolean }) {

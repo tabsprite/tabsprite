@@ -5,6 +5,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { listModels, MAX_CONTEXT_WINDOW, MIN_CONTEXT_WINDOW } from '@src/llm';
 import type { ConnectionResult, ModelList, ProviderKind } from '@src/llm';
+import { AGY } from '@src/llm/antigravity';
+import { isPlan, PLAN } from '@src/llm/plan';
 import type { ReasoningEffort } from '@src/llm/catalogue';
 import {
   autoWindow,
@@ -24,6 +26,7 @@ import type { ModelRef } from '@src/store/types';
 import { newId } from '@src/store/conversations';
 import { Button, Input, Notice, Select } from '@src/ui/components';
 import { SettingsCard } from './SettingsCard';
+import { FreeStartSetting } from './FreeStart';
 import { VoiceCard } from './VoiceCard';
 import { listProblem, saveTest, testModel, wholeTestOnAdd } from './model-test';
 import { effortRow } from '@src/side-panel/ModelMenu';
@@ -88,6 +91,8 @@ const PRESETS: Array<{ id: string; label: string; baseUrl: string; keyUrl: strin
 const VENDORS: ProviderKind[] = ['openai', 'anthropic', 'gemini', 'bedrock'];
 const CHOICES: Array<{ value: string; label: string }> = [
   ...VENDORS.map(kind => ({ value: kind, label: kindInfo(kind).label })),
+  { value: PLAN, label: 'ChatGPT' },
+  { value: AGY, label: 'Google account' },
   ...PRESETS.map(p => ({ value: p.id, label: p.label })),
   ...KINDS.filter(k => !VENDORS.includes(k.kind)).map(k => ({ value: k.kind, label: k.label })),
 ];
@@ -127,6 +132,8 @@ export function ProvidersSection() {
   const settings = useStorage(settingsStorage, DEFAULT_SETTINGS);
 
   const add = async (choice: string) => {
+    // A plan has no key: it is set up in its own section, which adds it here.
+    if (isPlan(choice)) return void (location.hash = choice);
     const preset = PRESETS.find(p => p.id === choice);
     const kind = preset ? 'openai-compatible' : (choice as ProviderKind);
     const info = kindInfo(kind);
@@ -155,6 +162,7 @@ export function ProvidersSection() {
   return (
     <section className="flex flex-col gap-6">
       <h2 className="sr-only">{t('settings.nav.providers')}</h2>
+      <FreeStartSetting />
       <SettingsCard
         title={t('models.defaultModel')}
         description={t('models.defaultModelHint')}
@@ -201,9 +209,9 @@ export function ProvidersSection() {
         <Notice tone="ok">{t('models.keysNote')}</Notice>
         {providers.length ? (
           <ul className="divide-y divide-nb-border border-y border-nb-border">
-            {providers.map(p => (
-              <ProviderItem key={p.id} provider={p} />
-            ))}
+            {providers.map(p =>
+              isPlan(p.id) ? <PlanItem key={p.id} provider={p} /> : <ProviderItem key={p.id} provider={p} />,
+            )}
           </ul>
         ) : null}
         <AddProvider onAdd={choice => void add(choice)} />
@@ -277,9 +285,10 @@ function WindowField({ model, providers }: { model: ModelRef; providers: Provide
  */
 function AddProvider({ onAdd }: { onAdd: (choice: string) => void }) {
   const [choice, setChoice] = useState<string>(CHOICES[0].value);
+  const choices = CHOICES.map(c => (isPlan(c.value) ? { ...c, label: t(`${c.value}.title`) } : c));
   return (
     <div className="mt-4 flex items-center gap-8 self-center">
-      <ChoiceMenu label={t('models.addProvider')} choices={CHOICES} value={choice} onChoose={setChoice} />
+      <ChoiceMenu label={t('models.addProvider')} choices={choices} value={choice} onChoose={setChoice} />
       <Button
         variant="primary"
         className="inline-flex items-center gap-1.5 border border-nb-accent"
@@ -400,6 +409,29 @@ function Line({ label, children }: { label: string; children: ReactNode }) {
       <span className="text-nb-muted sm:pt-1.5">{label}</span>
       <div className="flex min-w-0 flex-col gap-2">{children}</div>
     </>
+  );
+}
+
+/** A plan in the list: its models, and a link to the section that manages it. */
+function PlanItem({ provider }: { provider: ProviderConfig }) {
+  const id = provider.id === AGY ? AGY : PLAN;
+  return (
+    <li className="flex flex-col gap-2 py-6">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">{t(`${id}.title`)}</span>
+        <span className="flex-1" />
+        <Button onClick={() => void (location.hash = id)}>{t('chatgpt.manage')}</Button>
+        <button
+          type="button"
+          aria-label={t('models.removeProvider')}
+          title={t('models.removeProvider')}
+          className={ICON_BUTTON}
+          onClick={() => void providersStorage.set(list => list.filter(p => p.id !== id))}>
+          <TrashIcon size={16} />
+        </button>
+      </div>
+      <p className="text-sm text-nb-muted">{provider.models.map(m => m.name).join(' · ')}</p>
+    </li>
   );
 }
 

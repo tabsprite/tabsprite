@@ -1,5 +1,5 @@
 // The composer's context button: a ring that fills with the conversation's context. It opens the numbers behind it, the
-// tokens the conversation used and what is left with the model's provider.
+// tokens the conversation used and how much of the provider's quota is used.
 import { useEffect, useRef, useState } from 'react';
 import { AGY } from '@src/llm/antigravity';
 import { autoWindow, findModel } from '@src/store/settings';

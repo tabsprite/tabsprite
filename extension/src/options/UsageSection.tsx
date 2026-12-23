@@ -1,4 +1,4 @@
-// Settings → Usage and context: what is left with each provider, and each model's context window.
+// Settings → Usage and context: how much of each provider's quota is used, and each model's context window.
 import { autoWindow, providersStorage } from '@src/store/settings';
 import type { ProviderConfig } from '@src/store/settings';
 import { useStorage } from '@src/ui/hooks';

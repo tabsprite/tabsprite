@@ -1,5 +1,5 @@
-// What is left with one provider, for Settings → Usage and the side panel. Only `agy` reports it; the others get a link
-// to the page where the provider shows it.
+// How much of one provider's quota is used, for Settings → Usage and the side panel. Only `agy` reports it; the others
+// get a link to the page where the provider shows it.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ProviderKind } from '@src/llm';
 import type { ProviderConfig } from '@src/store/settings';
@@ -45,10 +45,10 @@ function Limit({ limit }: { limit: QuotaLimit }) {
     <div className="flex flex-col gap-1">
       <div className="flex justify-between gap-2">
         <span>{label}</span>
-        {/* Rounded down, so that only a full limit says 100% and an empty one never looks usable. */}
-        <span>{t('usage.left', { percent: Math.floor(limit.remaining * 100) })}</span>
+        {/* Rounded up, so that only an untouched limit says 0% and a used up one never looks usable. */}
+        <span>{t('usage.used', { percent: 100 - Math.floor(limit.remaining * 100) })}</span>
       </div>
-      <Meter label={label} value={limit.remaining} low={limit.remaining < 0.2} />
+      <Meter label={label} value={1 - limit.remaining} low={limit.remaining < 0.2} />
       {time ? <span className="text-nb-muted">{t('usage.resets', { time })}</span> : null}
     </div>
   );

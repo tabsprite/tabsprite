@@ -172,6 +172,7 @@ export function PlanPage({
       {children}
       <Notice>{note}</Notice>
       <Step title={t('plans.host')} done={!!host}>
+        <p className="text-sm text-nb-muted">{t('plans.hostHint')}</p>
         {host && (
           <p className="text-sm">
             {host.version ? t('chatgpt.connected', { version: host.version }) : t('google.connected')}

@@ -458,7 +458,7 @@ export class RunManager {
         await controller.closeSession(session);
         text = [
           before,
-          `hand-over: the user did the step (${String(details.reason)}) and gave the tab back.`,
+          `hand-over: the user pressed Done for the step (${String(details.reason)}) and gave the tab back. Whether they did it was not checked: see what the page shows before you say so.`,
           seen.text,
         ]
           .filter(Boolean)

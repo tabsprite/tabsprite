@@ -81,7 +81,7 @@ defineScenario({
         .join(' | ')}; ${run.end.outcome}`,
       handovers.length === 1 &&
         handovers[0] === 'pay' &&
-        /hand-over: the user did the step \(pay\)/.test(run.results.p ?? '') &&
+        /hand-over: the user pressed Done for the step \(pay\)/.test(run.results.p ?? '') &&
         /snapshot · tab/.test(run.results.p ?? '') &&
         run.end.outcome === 'success',
     );

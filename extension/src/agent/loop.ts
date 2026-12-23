@@ -614,7 +614,7 @@ export class AgentLoop {
     );
     await this.writer.run({ pendingPrompt: undefined });
     if (answer === 'given-back') {
-      // The user did the step: the model gets a full observation of the page, as after ask_user takeover.
+      // The user says the step is done: the model gets a full observation of the page, as after ask_user takeover.
       const seen = await this.options.layer.call('snapshot', { tabId }, this.options.signal);
       return {
         ...outcome,
@@ -631,7 +631,7 @@ export class AgentLoop {
             : outcome.text,
           details.reason === 'prompt'
             ? "hand-over: the user did the step (prompt): they answered the page's prompt dialog themselves and gave the tab back. The dialog is closed; do not ask for its answer."
-            : `hand-over: the user did the step (${details.reason}) and gave the tab back.`,
+            : `hand-over: the user pressed Done for the step (${details.reason}) and gave the tab back. Whether they did it was not checked: see what the page shows before you say so.`,
           seen.text,
         ].join('\n'),
       };

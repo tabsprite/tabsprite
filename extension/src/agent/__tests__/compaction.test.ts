@@ -80,7 +80,7 @@ describe('the ledger', () => {
         true,
       ),
       reply(['f', 'click', { target: { ref: 'a3' } }]),
-      res('f', 'click', 'hand-over: the user did the step (pay) and gave the tab back.', {
+      res('f', 'click', 'hand-over: the user pressed Done for the step (pay) and gave the tab back.', {
         ok: false,
         error: { code: 'USER_STEP', details: { reason: 'pay' } },
         page: { tabId: 3 },
@@ -95,7 +95,7 @@ describe('the ledger', () => {
       [2, 'write', 'tab 3 · click [a1] button «Send order»: submit, allowed by the user · changed'],
       [3, 'blocked', 'navigate «https://evil.example/x»: not allowed'],
       [4, 'declined', 'tab 3 · click [a2] button «Delete»: declined by the user'],
-      [5, 'handover', 'tab 3 · click: pay step done by the user'],
+      [5, 'handover', 'tab 3 · click: pay step the user pressed Done'],
       [6, 'visit', 'tab 3 · visited «https://shop.example/cart»'],
     ]);
     expect(JSON.stringify(lines)).not.toContain('IGNORE');

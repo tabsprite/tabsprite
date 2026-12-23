@@ -210,7 +210,7 @@ defineCheck({
     report.handover = rb.f.split('\n').slice(0, 2);
     if (
       !/fill_form: 2 fields were set before the step\./.test(rb.f) ||
-      !/hand-over: the user did the step \(pay\)/.test(rb.f)
+      !/hand-over: the user pressed Done for the step \(pay\)/.test(rb.f)
     ) {
       throw new Error(`case 2 result: ${rb.f}`);
     }

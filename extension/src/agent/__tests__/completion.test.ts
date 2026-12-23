@@ -257,7 +257,7 @@ describe('the hand-over', () => {
     );
     expect(host.handovers[0]).toMatchObject({ toolCallId: 'c', details: { reason: 'pay' } });
     expect(texts.c).toMatch(
-      /hand-over: the user did the step \(pay\) and gave the tab back\.\nsnapshot · after the user paid/,
+      /hand-over: the user pressed Done for the step \(pay\) and gave the tab back\. Whether they did it was not checked: .*\nsnapshot · after the user paid/,
     );
     // The hand-over stops the batch; the call is never sent again.
     expect(texts.x).toMatch(/^skipped/);

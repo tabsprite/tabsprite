@@ -3,6 +3,7 @@
 import type { ToolRow } from '@src/ui/protocol';
 import { t } from '@src/ui/i18n';
 import type { MessageKey } from '@src/ui/i18n';
+import { failedTarget, failureReason, notDoneLabel } from '@src/ui/failed-step';
 
 interface LeanResult {
   ok?: boolean;
@@ -23,6 +24,8 @@ export interface ActivityLine {
   label: string;
   /** "no effect", "submit · allowed by you" and the like. */
   tags: string[];
+  /** Why the step failed. */
+  reason?: string;
   /** Detail lines: an address the agent wrote, requests seen during an unclassified action. */
   details: string[];
 }
@@ -73,7 +76,7 @@ export function activityLine(row: ToolRow): ActivityLine {
   const result = row.result as LeanResult | undefined;
   const receipt = result?.receipt;
   // The receipt's target without its ref: "[a2] button «Send»" reads as "button «Send»".
-  const target = (receipt?.target ?? '').replace(/^\[[^\]]*\]\s*/, '');
+  const target = (receipt?.target ?? failedTarget(row)).replace(/^\[[^\]]*\]\s*/, '');
   const tags: string[] = [];
   const details: string[] = [];
   let label: string;
@@ -97,7 +100,7 @@ export function activityLine(row: ToolRow): ActivityLine {
     const fields = Array.isArray(args.fields) ? args.fields.length : 0;
     label = t(args.submit ? 'act.fillSubmit' : 'act.fill', { count: fields });
   } else if (row.tool === 'press') {
-    label = t('act.press', { keys: String(args.keys ?? '') });
+    label = t(notDoneLabel(row) ?? 'act.press', { keys: String(args.keys ?? '') });
   } else if (row.tool === 'opened') {
     // The outline the loop sent with the user's message when the run began, without the page's title.
     label = t('act.snapshot');
@@ -106,7 +109,11 @@ export function activityLine(row: ToolRow): ActivityLine {
   } else if (row.tool === 'find') {
     label = t('act.find', { what: String(args.name ?? args.text ?? args.role ?? '') });
   } else {
-    label = t(LABELS[row.tool] ?? 'act.other', { target, tool: row.tool, title: result?.page?.title ?? '' });
+    label = t(notDoneLabel(row) ?? LABELS[row.tool] ?? 'act.other', {
+      target,
+      tool: row.tool,
+      title: result?.page?.title ?? '',
+    });
   }
   if (receipt?.effect?.verdict === 'none') tags.push(t('act.noEffect'));
   if (receipt?.sensitive) {
@@ -128,6 +135,5 @@ export function activityLine(row: ToolRow): ActivityLine {
     }
     details.push(t('act.downloaded', { name: d.name, from }));
   }
-  if (result?.error) tags.push(result.error.code);
-  return { label, tags, details };
+  return { label, tags, reason: failureReason(row), details };
 }

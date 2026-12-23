@@ -42,6 +42,10 @@ describe('a step', () => {
     expect(stepLine(row('click', {}, { status: 'skipped' }))).toBeNull();
     expect(stepLine(row('done'))).toBeNull();
     expect(stepLine(row('click', { target: { name: 'Go' } }, { status: 'failed' }))).toBe('✗ Clicked Go');
+    const error = { code: 'USER_STEP', delivered: false, details: { target: 'link «Billing»' } };
+    expect(stepLine(row('click', {}, { status: 'failed', result: { error } }))).toBe(
+      "✗ Couldn't click link «Billing» · left for you to do",
+    );
   });
 
   it('belongs to the last run only', () => {

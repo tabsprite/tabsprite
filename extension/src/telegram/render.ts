@@ -1,5 +1,6 @@
 // What the owner reads in Telegram: a run's end, a card that waits, and long texts in parts. The texts go out without
 // a parse mode, so nothing in them is markup.
+import { failedTarget, failureReason, notDoneLabel } from '@src/ui/failed-step';
 import { t } from '@src/ui/i18n';
 import type { MessageKey } from '@src/ui/i18n';
 import type { DisplayEntry, OpenPrompt, ToolRow } from '@src/ui/protocol';
@@ -142,7 +143,8 @@ export function stepLine(row: ToolRow): string | null {
   const receipt = (row.result as { receipt?: { target?: string } } | undefined)?.receipt;
   // The receipt's target without its ref. A step that failed has none, but the call may name what it was after.
   const target = plain(
-    receipt?.target?.replace(/^\[[^\]]*\]\s*/, '') ?? (args.target as { name?: string } | undefined)?.name,
+    receipt?.target?.replace(/^\[[^\]]*\]\s*/, '') ??
+      (failedTarget(row).replace(/^\[[^\]]*\]\s*/, '') || (args.target as { name?: string } | undefined)?.name),
     80,
   );
   const tab = plain(args.tabId, 20);
@@ -162,13 +164,14 @@ export function stepLine(row: ToolRow): string | null {
       count: Array.isArray(args.fields) ? args.fields.length : 0,
     });
   else
-    text = t(STEPS[row.tool] ?? 'act.other', {
+    text = t(notDoneLabel(row) ?? STEPS[row.tool] ?? 'act.other', {
       target,
       tool: plain(row.tool, 40),
       keys: plain(args.keys, 40),
       what: plain(args.name ?? args.text ?? args.role, 80),
     });
-  return `${row.status === 'failed' ? '✗' : '✓'} ${text.trim()}`;
+  if (row.status === 'done') return `✓ ${text.trim()}`;
+  return ['✗ ' + text.trim(), plain(failureReason(row), 80)].filter(Boolean).join(' · ');
 }
 
 /** The steps of the run that began at `startedAt`, from the stored conversation. */

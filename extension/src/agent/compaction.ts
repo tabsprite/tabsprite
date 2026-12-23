@@ -134,7 +134,7 @@ export function ledgerLines(groups: Unit[], turns: Map<string, number>): LedgerL
       if (code === 'USER_STEP' || out.text.startsWith('hand-over:') || /\nhand-over:/.test(out.text)) {
         const reason = r?.error?.details?.reason;
         const outcome = /gave the tab back/.test(out.text)
-          ? 'done by the user'
+          ? 'the user pressed Done'
           : /cancelled/.test(out.text)
             ? 'cancelled by the user'
             : 'handed to the user';

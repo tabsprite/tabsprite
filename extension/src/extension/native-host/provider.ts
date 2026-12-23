@@ -1,5 +1,5 @@
 // The ChatGPT plan as one of the configured providers: its entry in the providers, and the transport its runs use.
-import type { AGY } from '@src/llm/antigravity';
+import { AGY } from '@src/llm/antigravity';
 import { PLAN, PlanError, byPrice, isPlan, planRoles } from '@src/llm/plan';
 import { planFetch } from '@src/llm/chatgpt';
 import { providersStorage, settingsStorage, usableModel } from '@src/store/settings';
@@ -33,12 +33,16 @@ export async function savePlan(id: typeof PLAN | typeof AGY, name: string, model
     );
 }
 
-/** Puts the plans' lists saved in another order in order of price, so nobody has to refresh them. */
-export async function orderPlanModels(): Promise<void> {
-  const ordered = (p: ProviderConfig) => (isPlan(p.id) ? { ...p, models: byPrice(p.models, m => m.name) } : p);
+/** Brings saved plans up to date: the models in order of price, and the Google account's name in the user's language. */
+export async function refreshPlans(): Promise<void> {
+  await setLanguage((await settingsStorage.get()).uiLanguage);
+  const fresh = (p: ProviderConfig): ProviderConfig =>
+    isPlan(p.id)
+      ? { ...p, name: p.id === AGY ? t('antigravity.name') : p.name, models: byPrice(p.models, m => m.name) }
+      : p;
   const saved = await providersStorage.get();
-  if (saved.every(p => ordered(p).models.every((m, i) => m === p.models[i]))) return;
-  await providersStorage.set(list => list.map(ordered));
+  if (JSON.stringify(saved.map(fresh)) === JSON.stringify(saved)) return;
+  await providersStorage.set(list => list.map(fresh));
 }
 
 export async function saveModels(models: Result['models.list']['models']): Promise<void> {

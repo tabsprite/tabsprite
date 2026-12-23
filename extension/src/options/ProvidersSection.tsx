@@ -92,7 +92,7 @@ const VENDORS: ProviderKind[] = ['openai', 'anthropic', 'gemini', 'bedrock'];
 const CHOICES: Array<{ value: string; label: string }> = [
   ...VENDORS.map(kind => ({ value: kind, label: kindInfo(kind).label })),
   { value: PLAN, label: 'ChatGPT' },
-  { value: AGY, label: 'Antigravity' },
+  { value: AGY, label: 'Google account' },
   ...PRESETS.map(p => ({ value: p.id, label: p.label })),
   ...KINDS.filter(k => !VENDORS.includes(k.kind)).map(k => ({ value: k.kind, label: k.label })),
 ];

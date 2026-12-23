@@ -20,7 +20,8 @@ async function execute(cmd: AntigravityCommand, signal: AbortSignal): Promise<An
   const at = new Date().toISOString();
   const fromApi = { at, contextWindow: WINDOW, vision: true, reasons: true, acceptsNone: false };
   const entries = models.map(name => ({ name, fromApi }));
-  if (entries.length) await savePlan(AGY, 'Antigravity', entries);
+  await setLanguage((await settingsStorage.get()).uiLanguage);
+  if (entries.length) await savePlan(AGY, t('antigravity.name'), entries);
   return { type: 'models', count: models.length };
 }
 

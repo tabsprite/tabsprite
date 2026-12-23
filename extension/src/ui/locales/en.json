@@ -262,7 +262,7 @@
   "card.kind.grant": "access grant",
   "card.kind.secret": "password or code",
   "card.kind.prompt": "page dialog",
-  "card.handover.pay": "Complete the payment on {site} yourself.",
+  "card.handover.pay": "The agent wants to use {target} on {site}. This may be a payment, so it is yours to do.",
   "card.handover.grant": "Review and grant the access on {site} yourself.",
   "card.handover.secret": "Enter your password or code on {site} yourself.",
   "card.handover.prompt": "Answer the dialog on {site}.",

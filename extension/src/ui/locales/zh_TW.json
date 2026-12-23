@@ -262,7 +262,7 @@
   "card.kind.grant": "授予存取權",
   "card.kind.secret": "密碼或驗證碼",
   "card.kind.prompt": "頁面對話框",
-  "card.handover.pay": "請在 {site} 上自行完成付款。",
+  "card.handover.pay": "代理程式想在 {site} 上操作 {target}。這一步可能涉及付款，請你自行完成。",
   "card.handover.grant": "請在 {site} 上自行檢查並授予存取權。",
   "card.handover.secret": "請在 {site} 上自行輸入密碼或驗證碼。",
   "card.handover.prompt": "請回答 {site} 上的對話框。",

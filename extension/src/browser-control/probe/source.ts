@@ -37,6 +37,8 @@ export interface FormFacts {
   /** class and test IDs (data-testid, data-test, data-qa), for the delete vocabulary. */
   classes: string;
   isLink: boolean;
+  /** The element is itself a plain link to another page of its own origin: that address, and the link's first line. */
+  pageLink: null | { url: string; heading: string };
   /** A button with no type or type=submit, or an input of type submit or image, that has a form owner. */
   submitter: boolean;
   /** A field Enter can submit from: an input that takes text, or a select. */
@@ -642,6 +644,16 @@ export function probeMain(): void {
 
     /** Facts the confirmation gate's classifier needs about the element and its form owner. */
     formFacts(el: Element) {
+      let pageLink: FormFacts['pageLink'] = null;
+      // A link with a role, a click attribute or an address on the same page is often a button in disguise.
+      if (el.matches('a[href]:not([role], [onclick], [download], [ping])')) {
+        const link = el as HTMLAnchorElement;
+        const samePage = link.pathname === location.pathname && link.search === location.search;
+        if (/^https?:$/.test(link.protocol) && link.origin === location.origin && !samePage) {
+          const lines = link.innerText.split('\n').map(line => line.trim());
+          pageLink = { url: link.href, heading: lines.find(Boolean) ?? '' };
+        }
+      }
       const tag = el.tagName.toLowerCase();
       const type = ((el as HTMLInputElement).type ?? '').toLowerCase();
       const testIds = ['data-testid', 'data-test', 'data-qa', 'data-test-id']
@@ -720,6 +732,7 @@ export function probeMain(): void {
         textEntry,
         searchField,
         isLink: !!el.closest('a[href], area[href]'),
+        pageLink,
         submitter: isSubmitterEl(el) && !!owner,
         field,
         form,

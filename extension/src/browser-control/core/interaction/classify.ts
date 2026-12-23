@@ -100,6 +100,30 @@ function onConsentPage(url: string | undefined): boolean {
 /** A generic confirmation label: pay when a money amount is next to it. */
 export const GENERIC_CONFIRM =
   /^(?:confirm|ok|okay|continue|next|proceed|agree|submit|yes|确认|确定|继续|下一步)(?:\b|$)/i;
+/**
+ * Whole titles of pages that show or manage billing, orders or keys. Opening one pays for nothing, although its title or
+ * the description under it holds sensitive words ("Billing: purchase credits and manage payment methods").
+ */
+const VIEW_TITLES = new RegExp(
+  `^(?:${[
+    'billing(?: (?:&|and) (?:payments?|invoices|usage|plans?))?',
+    '(?:billing|payments?|subscriptions?) (?:settings|history|overview|details)',
+    '(?:manage )?(?:billing|payment methods?|subscriptions?)',
+    '(?:my )?(?:subscriptions?|orders|purchases|invoices)',
+    '(?:purchase|order) history',
+    'api keys',
+    'usage',
+    '账单(?:与付款|和付款|管理|记录|设置)?',
+    '(?:付款|支付)(?:方式|记录|紀錄|历史|设置|設定|管理)',
+    '(?:购买|充值|订阅)(?:记录|历史)',
+    '订阅管理|管理订阅|我的订阅',
+    'API ?密钥',
+  ].join('|')})$`,
+  'i',
+);
+/** An address that acts when it is opened, whatever the link's title says. */
+const ACTION_PATH =
+  /(?:^|[/?&=_-])(?:buy|pay|purchase|checkout|subscribe|unsubscribe|delete|remove|cancel)(?:$|[/?&=_-])/i;
 const DELETE_CLASSES = /(^|[\s_-])(delete|remove|destroy|trash|discard)([\s_-]|$)/i;
 
 export interface ClassifyInput {
@@ -118,8 +142,21 @@ export interface Classification {
   reason: string;
 }
 
+/**
+ * Whether the element is a plain link to a page that only shows or manages things. The accessible name must begin with
+ * the title, so a link whose aria-label says something else is judged by that label.
+ */
+function opensViewPage(name: string, facts: FormFacts): boolean {
+  const link = facts.pageLink;
+  if (!link || !VIEW_TITLES.test(link.heading) || DELETE_CLASSES.test(facts.classes)) return false;
+  const { pathname, search } = new URL(link.url);
+  return name.toLowerCase().startsWith(link.heading.toLowerCase()) && !ACTION_PATH.test(pathname + search);
+}
+
 function byName(name: string, money: string, url?: string): Classification | null {
-  if (PAY_WORDS.test(name)) return { category: 'pay', reason: `the name ${quote(name)} is payment vocabulary` };
+  // Cancelling a subscription is destructive, not a payment, though the Chinese phrase holds the word for subscribing.
+  if (PAY_WORDS.test(name.replaceAll('取消订阅', '')))
+    return { category: 'pay', reason: `the name ${quote(name)} is payment vocabulary` };
   // Grant before submit, so a consent form's submit button is a grant.
   if (GRANT_WORDS.test(name)) return { category: 'grant', reason: `the name ${quote(name)} grants access` };
   if (AFFIRMATIVE.test(name.trim()) && onConsentPage(url)) {
@@ -172,6 +209,7 @@ export function classify(input: ClassifyInput): Classification {
       reason: `Enter submits the form (${facts.form.method.toUpperCase()} ${quote(facts.form.action)})`,
     };
   }
+  if (opensViewPage(name, facts)) return { category: null, reason: 'a link to a page that shows or manages things' };
   const named = byName(name, facts.money, input.url);
   if (named) return named;
   if (DELETE_CLASSES.test(facts.classes))

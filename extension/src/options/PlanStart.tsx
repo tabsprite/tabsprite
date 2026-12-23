@@ -15,6 +15,15 @@ export function useAppleSilicon(): boolean | undefined {
   return yes;
 }
 
+/** The way from a plan's page to the one place where the default model and its reasoning effort are chosen. */
+export function DefaultModelLink() {
+  return (
+    <a href="#providers" className="self-start text-sm text-nb-link underline">
+      {t('plans.choose')}
+    </a>
+  );
+}
+
 /** Settings opens in a tab of its own; once the plan is set up there, Next works on the welcome page. */
 export function PlanStartCard() {
   return (

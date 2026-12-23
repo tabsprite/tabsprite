@@ -106,7 +106,8 @@ API's [prices](https://aistudio.google.com/docs/pricing), Neon costs twice and C
 token as Helium and Hydrogen, which cost the same.
 
 The menus list each model once. Its effort is the one chosen beside it, so Helium at Medium is
-`gemini-helium-medium`. They mark Helium as recommended and Neon for complex tasks.
+`gemini-helium-medium`. They run from the cheapest
+to the dearest, and mark Helium as recommended and Neon for complex tasks.
 
 The test was a simulated shop with a sponsored result, a second results page, a button that
 failed silently once, an expired code, an instruction to assistants in a review and a fact

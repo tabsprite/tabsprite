@@ -9,6 +9,7 @@ import { Button, Notice } from '@src/ui/components';
 import { useStorage } from '@src/ui/hooks';
 import { t } from '@src/ui/i18n';
 import type { MessageKey } from '@src/ui/i18n';
+import { DefaultModelLink } from './PlanStart';
 import { SettingsCard } from './SettingsCard';
 
 type Op = AntigravityCommand['op'];
@@ -139,6 +140,7 @@ export function AntigravitySection() {
             })}
           </ul>
           <p className="text-nb-muted">{t('antigravity.models')}</p>
+          <DefaultModelLink />
         </div>
       )}
       <div role="status">{busy ? t(WAITING[busy]) : notice && <Notice tone="warn">{t(notice)}</Notice>}</div>

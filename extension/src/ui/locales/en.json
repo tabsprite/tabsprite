@@ -535,6 +535,7 @@
   "free.thenUse": "Open a page, click the TabSprite icon and send a task.",
   "free.other": "Don't want to make a key?",
   "free.useGoogle": "Sign in with Google instead",
+  "plans.choose": "Choose the default model and reasoning effort",
   "plans.title": "Use my ChatGPT plan",
   "plans.hint": "ChatGPT Go, Plus, Pro or Business. No API key.",
   "plans.about": "Sign in with ChatGPT and run tasks on your plan. Experimental, and it needs TabSprite's local host. A free ChatGPT account cannot be used for tasks. On Business, your administrator has to allow it.",

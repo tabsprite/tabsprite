@@ -6,6 +6,7 @@ import type { PlanCommand, PlanReply } from '@src/ui/chatgpt';
 import { t } from '@src/ui/i18n';
 import type { MessageKey } from '@src/ui/i18n';
 import { STORE_ID } from '../../../packages/bridge-protocol/store';
+import { DefaultModelLink } from './PlanStart';
 import { SettingsCard } from './SettingsCard';
 
 type Status = Extract<PlanReply, { type: 'status' }>['status'];
@@ -137,6 +138,7 @@ export function ChatGPTSection() {
       {status?.signedIn && models.length > 0 && (
         <>
           <Notice tone="ok">{t('chatgpt.ready')}</Notice>
+          <DefaultModelLink />
           <Field label={t('models.model')} hint={t('chatgpt.testHint')}>
             <Select value={model} disabled={busy} onChange={e => setModel(e.target.value)}>
               {models.map(m => (

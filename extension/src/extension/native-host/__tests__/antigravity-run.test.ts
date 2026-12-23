@@ -6,7 +6,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import type { LoopOptions } from '@src/agent/loop';
 import { FakeHost, FakeLayer, failed, ok, receipt } from '@src/agent/testing/fake-layer';
 import { toolsForRun } from '@src/agent/tools';
-import { agyModels } from '@src/llm/antigravity';
+import { agyModels, byPrice } from '@src/llm/antigravity';
 import { planRoles } from '@src/llm/plan';
 import { activeBranch, appendEntry, createConversation } from '@src/store/conversations';
 import { closeDb } from '@src/store/db';
@@ -345,6 +345,10 @@ it('offers one model for all its efforts, without orchestrators and other vendor
   ]);
   const models = agyModels([...ids, 'gemini-pro-orchestrator', 'gemini-half-low']);
   expect(models).toEqual(['gemini-helium', 'gemini-4-neon']);
+  const names = ['gemini-4-carbon', 'gemini-x', 'gemini-4-neon', 'gemini-4-hydrogen', 'gemini-helium'];
+  expect(byPrice(names.map(name => ({ name }))).map(m => m.name)).toEqual(
+    names.toReversed().toSpliced(3, 2, 'gemini-4-carbon', 'gemini-x'),
+  );
   expect([...planRoles(models)]).toEqual([
     ['gemini-helium', 'recommended'],
     ['gemini-4-neon', 'complex'],

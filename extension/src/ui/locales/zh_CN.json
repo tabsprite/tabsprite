@@ -74,6 +74,8 @@
   "usage.shared": "Antigravity 中的所有 Gemini 模型共用这些额度。",
   "usage.refresh": "刷新",
   "usage.reading": "正在读取…",
+  "usage.slow": "agy 响应较慢，请稍等或重试。",
+  "usage.retry": "重试",
   "usage.noLimits": "agy 没有返回此账号的额度信息。",
   "usage.host": "请安装本地宿主或更新到最新版本，才能在这里查看额度。",
   "usage.reload": "请在 Chrome 的扩展程序页面重新加载 TabSprite，然后重试。",

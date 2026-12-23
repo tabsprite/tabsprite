@@ -74,6 +74,8 @@
   "usage.shared": "All Gemini models in Antigravity share these limits.",
   "usage.refresh": "Refresh",
   "usage.reading": "Reading…",
+  "usage.slow": "agy is taking longer than usual. Wait a little, or try again.",
+  "usage.retry": "Try again",
   "usage.noLimits": "agy reported no limits for this account.",
   "usage.host": "Install or update the local host to the latest version to see the quota here.",
   "usage.reload": "Reload TabSprite in Chrome's extensions page, then try again.",

@@ -74,6 +74,8 @@
   "usage.shared": "Antigravity 中的所有 Gemini 模型共用這些額度。",
   "usage.refresh": "重新整理",
   "usage.reading": "正在讀取…",
+  "usage.slow": "agy 回應較慢，請稍候或重試。",
+  "usage.retry": "重試",
   "usage.noLimits": "agy 沒有傳回此帳號的額度資訊。",
   "usage.host": "請安裝本機主程式或更新到最新版本，才能在這裡查看額度。",
   "usage.reload": "請在 Chrome 的擴充功能頁面重新載入 TabSprite，然後重試。",

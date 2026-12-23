@@ -16,6 +16,8 @@ const PAGES: Partial<Record<ProviderKind, string>> = {
   openrouter: 'https://openrouter.ai/activity',
 };
 const LINK = 'text-nb-link underline';
+/** `agy` answers in about 3 seconds, but now and then takes a minute. */
+const SLOW_MS = 10_000;
 
 export function Meter({ label, value, low = false }: { label: string; value: number; low?: boolean }) {
   return (
@@ -54,6 +56,32 @@ function Limit({ limit }: { limit: QuotaLimit }) {
   );
 }
 
+/** Shown until the answer comes. After a while it offers to ask again, and still takes a late answer. */
+function Reading({ onRetry }: { onRetry: () => void }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (slow) return;
+    const timer = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => clearTimeout(timer);
+  }, [slow]);
+  return (
+    <div className="flex flex-col gap-2">
+      <p role="status">{t(slow ? 'usage.slow' : 'usage.reading')}</p>
+      {slow ? (
+        <button
+          type="button"
+          className={`self-start ${LINK}`}
+          onClick={() => {
+            setSlow(false);
+            onRetry();
+          }}>
+          {t('usage.retry')}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 function AgyQuota() {
   const [reply, setReply] = useState<QuotaReply>();
   const active = useRef<chrome.runtime.Port>();
@@ -83,7 +111,7 @@ function AgyQuota() {
       port?.disconnect();
     };
   }, [read]);
-  if (!reply) return <p role="status">{t('usage.reading')}</p>;
+  if (!reply) return <Reading onRetry={read} />;
   return (
     <div className="flex flex-col gap-2">
       {reply.type === 'error' ? (

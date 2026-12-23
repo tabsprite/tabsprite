@@ -151,7 +151,7 @@
   "card.kind.grant": "授予访问权限",
   "card.kind.secret": "密码或验证码",
   "card.kind.prompt": "页面对话框",
-  "card.handover.pay": "请在 {site} 上自己完成付款。",
+  "card.handover.pay": "智能体想在 {site} 上操作 {target}。这一步可能涉及付款，请你自己完成。",
   "card.handover.grant": "请在 {site} 上自己检查并授予访问权限。",
   "card.handover.secret": "请在 {site} 上自己输入密码或验证码。",
   "card.handover.prompt": "请回答 {site} 上的对话框。",

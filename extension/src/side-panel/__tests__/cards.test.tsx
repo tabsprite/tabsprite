@@ -30,7 +30,9 @@ describe('cards', () => {
   it('a detected payment opens the other card, with no Approve', () => {
     const html = render(card('handover', { reason: 'pay', site: 'dell.com', target: 'button «Pay»' }));
     expect(html).toMatch(/<h2[^>]*>TabSprite detected a step that is yours · payment<\/h2>/);
-    expect(html).toContain('Complete the payment on dell.com yourself.');
+    expect(html).toContain(
+      'The agent wants to use button «Pay» on dell.com. This may be a payment, so it is yours to do.',
+    );
     expect(html).not.toMatch(/Approve|>Allow</);
     expect(html).toMatch(/>Done</);
   });

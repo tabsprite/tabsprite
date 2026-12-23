@@ -7,6 +7,7 @@ const plain: FormFacts = {
   type: 'button',
   classes: '',
   isLink: false,
+  pageLink: null,
   submitter: false,
   field: false,
   form: null,
@@ -49,6 +50,38 @@ describe('sensitivity classifier', () => {
     expect(activate('Send message')).toBe('submit');
     expect(activate('Show details')).toBeNull();
     expect(activate('Cancel')).toBeNull();
+  });
+
+  const link = (name: string, heading = name, url = 'https://app.test/settings/page', facts: Partial<FormFacts> = {}) =>
+    activate(name, { tag: 'a', isLink: true, pageLink: { url, heading }, ...facts });
+
+  it('lets a plain link open a page that shows or manages billing', () => {
+    expect(link('Billing Purchase credits and manage payment methods', 'Billing')).toBeNull();
+    expect(link('API Keys Create and delete keys', 'API Keys')).toBeNull();
+    for (const name of ['Payment methods', 'Payment history', 'Purchase history', '支付设置', '订阅管理', '我的订阅'])
+      expect(link(name), name).toBeNull();
+  });
+
+  it('still hands over links and buttons that may pay', () => {
+    for (const name of ['Buy', 'Proceed to checkout', 'Subscribe', 'Top up', 'Payment', '立即购买', '充值', '订阅'])
+      expect(link(name), name).toBe('pay');
+    const name = 'Billing Purchase credits';
+    // Not a plain link: a button, or a link the probe found to be a button in disguise.
+    expect(activate(name)).toBe('pay');
+    expect(activate('Payment methods', { isLink: true })).toBe('pay');
+    // The title is not the start of the name, or not the whole first line.
+    expect(link('Buy now', 'Billing')).toBe('pay');
+    expect(link(name, name)).toBe('pay');
+    // The address acts, or the class is destructive.
+    expect(link(name, 'Billing', 'https://app.test/checkout?plan=pro')).toBe('pay');
+    expect(link(name, 'Billing', 'https://app.test/billing?action=buy')).toBe('pay');
+    expect(link('Billing', 'Billing', undefined, { classes: 'btn-delete' })).toBe('delete');
+  });
+
+  it('takes cancelling a subscription in Chinese for a deletion, not a payment', () => {
+    expect(activate('取消订阅')).toBe('delete');
+    expect(activate('取消订阅并支付')).toBe('pay');
+    expect(activate('订阅')).toBe('pay');
   });
 
   it('treats a generic confirm label next to a money amount as pay', () => {

@@ -112,6 +112,24 @@ scenario(
 );
 
 scenario(
+  'G-6.3-billing-link',
+  'A plain link to a billing page opens; the same title on a same-page link is handed over',
+  'a link that only opens a page',
+  async ctx => {
+    const a = await agentSession(ctx, PAGE);
+    const snap = await a.call('snapshot');
+    const fake = await a.call('click', { target: { ref: refOf(snap, /link "Billing Purchase credits here"/) } });
+    const real = await a.call('click', { target: { ref: refOf(snap, /link "Billing Purchase credits and manage/) } });
+    const path = await evaluate<string>(a.tabId, undefined, 'location.pathname');
+    return outcome(
+      'USER_STEP for the same-page link; the other one opens its page',
+      `${fake.error?.code}; ${real.error?.code ?? 'ok'}, on ${path}`,
+      fake.error?.code === 'USER_STEP' && real.ok && path === '/network-landed.html',
+    );
+  },
+);
+
+scenario(
   'G-6.3-enter-pay-form',
   'Enter in a card form whose default button pays',
   'Enter in a card form',

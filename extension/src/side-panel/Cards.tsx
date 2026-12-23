@@ -143,7 +143,7 @@ function HandoverCard({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unkn
   const reason = String(d.reason);
   return (
     <Frame title={`${t('card.handover.title')} · ${t(STEP_KINDS[reason] ?? 'card.kind.pay')}`} tone="yours">
-      <Line>{t(STEP_LINES[reason] ?? 'card.handover.pay', { site })}</Line>
+      <Line>{t(STEP_LINES[reason] ?? 'card.handover.pay', { site, target: plain(d.target) })}</Line>
       <Line muted>{t('card.handover.then')}</Line>
       {d.restarted ? <Line muted>{t('card.handover.restarted')}</Line> : null}
       {reason === 'prompt' && d.hasBrowserHandler === false ? <Line muted>{t('card.handover.noDialog')}</Line> : null}

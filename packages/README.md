@@ -87,7 +87,7 @@ protocol.
 
 ## Connect in Chrome
 
-1. In TabSprite, open **Settings → ChatGPT plan → Connect local host**. Chrome
+1. In TabSprite, open **Settings → ChatGPT plan → Connect TabSprite Helper**. Chrome
    may ask for the optional native messaging permission. Declining leaves the
    regular features available.
 2. Choose **Continue with ChatGPT** to [sign in and authorize TabSprite](https://developers.openai.com/siwc/token-sharing-open-source/sign-in).

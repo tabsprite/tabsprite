@@ -34,7 +34,7 @@ export interface PermissionLists {
   optional_permissions: chrome.runtime.ManifestOptionalPermission[];
 }
 
-/** Only Connect local host may request native messaging. Keep it out of the welcome grant and autorun grants. */
+/** Only Connect TabSprite Helper may request native messaging. Keep it out of the welcome grant and autorun grants. */
 export function permissionLists(build: 'product' | 'autorun'): PermissionLists {
   return build === 'product'
     ? { permissions: [...REQUIRED_PERMISSIONS], optional_permissions: [...OPTIONAL_PERMISSIONS, 'nativeMessaging'] }

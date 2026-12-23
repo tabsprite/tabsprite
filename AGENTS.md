@@ -172,6 +172,7 @@ To release:
 ## Licence and naming
 
 - The product is **TabSprite** in everything users or the model see; `src/ui/__tests__/branding.test.ts` checks the catalogues and page titles. After merging upstream, look for its name, logo and links in what came in.
+- The program in `packages/` is **TabSprite Helper** (TabSprite 助手) to users. "Host" stays its name in code and file names.
 - Internal names stay upstream's: the `nanobrowser` database, the `nb.` storage keys, the `[Nanobrowser note:` label (a security boundary) and the `metadata.nanobrowser` fields of shortcuts. Renaming them would break stored data or make merges harder.
 - Nothing may point users to Nanobrowser's services as if they were ours. The rating card (`RATING_ENABLED` in `src/store/rating.ts`) and the uninstall page are off until TabSprite has its own.
 - Apache-2.0 grants no trademark rights, so don't use the Nanobrowser name or logo as ours; "based on Nanobrowser" is fine.

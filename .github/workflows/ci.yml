@@ -43,7 +43,7 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       # After the extension, which must build with its own dependencies only.
-      - name: Check the native host and shared protocol
+      - name: Check the helper and shared protocol
         working-directory: packages
         run: |
           pnpm install --frozen-lockfile
@@ -51,8 +51,8 @@ jobs:
           pnpm test
           pnpm build
 
-  # The host's executable and an unsigned package, which only macOS can build.
-  host:
+  # The helper's executable and an unsigned package, which only macOS can build.
+  helper:
     runs-on: macos-15
     timeout-minutes: 15
     defaults:

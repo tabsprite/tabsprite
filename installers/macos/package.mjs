@@ -1,9 +1,9 @@
-// Puts the built host in an installer package. With the MACOS_* variables it is signed with a Developer ID and
+// Puts the built helper in an installer package. With the MACOS_* variables it is signed with a Developer ID and
 // notarized; without them it opens only on the Mac that built it. Run it after `pnpm run macos`.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { HOST } from '../../packages/bridge-protocol/index.ts';
+import { HELPER_ID } from '../../packages/bridge-protocol/index.ts';
 
 const here = import.meta.dirname;
 const packages = resolve(here, '../../packages');
@@ -29,8 +29,8 @@ const title = `TabSprite Helper ${version}`;
 const scripts = join(stage, 'scripts');
 rmSync(stage, { recursive: true, force: true });
 mkdirSync(scripts, { recursive: true });
-const host = join(scripts, 'tabsprite-helper');
-copyFileSync(join(dist, 'tabsprite-helper'), host);
+const helper = join(scripts, 'tabsprite-helper');
+copyFileSync(join(dist, 'tabsprite-helper'), helper);
 copyFileSync(join(here, 'postinstall'), join(scripts, 'postinstall'));
 const notices = [
   ['Node.js', join(dist, 'NODE_LICENSE')],
@@ -46,17 +46,17 @@ if (signed) {
   const entitlements = join(here, 'entitlements.plist');
   run(
     '/usr/bin/codesign',
-    ...['--force', '--timestamp', '--options', 'runtime', '--identifier', HOST],
-    ...['--entitlements', entitlements, '--sign', application, host],
+    ...['--force', '--timestamp', '--options', 'runtime', '--identifier', HELPER_ID],
+    ...['--entitlements', entitlements, '--sign', application, helper],
   );
 }
-run('/usr/bin/codesign', '--verify', '--strict', host);
+run('/usr/bin/codesign', '--verify', '--strict', helper);
 
-// No payload: the host's own installer puts it in place, with its checks. macOS keeps no receipt of it.
+// No payload: the helper's own installer puts it in place, with its checks. macOS keeps no receipt of it.
 const component = join(stage, 'helper.pkg');
 run(
   '/usr/bin/pkgbuild',
-  ...['--nopayload', '--scripts', scripts, '--identifier', HOST, '--version', version, component],
+  ...['--nopayload', '--scripts', scripts, '--identifier', HELPER_ID, '--version', version, component],
 );
 writeFileSync(
   join(stage, 'distribution.xml'),
@@ -71,8 +71,8 @@ writeFileSync(
   <domains enable_anywhere="false" enable_currentUserHome="true" enable_localSystem="false" />
   <volume-check><allowed-os-versions><os-version min="13.5" /></allowed-os-versions></volume-check>
   <choices-outline><line choice="helper" /></choices-outline>
-  <choice id="helper" title="TabSprite Helper"><pkg-ref id="${HOST}" /></choice>
-  <pkg-ref id="${HOST}" version="${version}">helper.pkg</pkg-ref>
+  <choice id="helper" title="TabSprite Helper"><pkg-ref id="${HELPER_ID}" /></choice>
+  <pkg-ref id="${HELPER_ID}" version="${version}">helper.pkg</pkg-ref>
 </installer-gui-script>
 `,
 );

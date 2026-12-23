@@ -1,7 +1,7 @@
 import { planTurn } from '@src/llm/chatgpt';
 import type { ModelMessage } from '@src/llm';
 import { BridgeError } from '../../../../packages/bridge-protocol/index';
-import type { NativeHostClient } from './client';
+import type { HelperClient } from './client';
 
 // The tests of a model use only a synthetic red square and a tool with no browser effects.
 const RED = 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGO4YGCAFTEMLQkA2ntMAeuWKpoAAAAASUVORK5CYII=';
@@ -21,7 +21,7 @@ const ASK = 'Use report_color with the single English color word for this square
 const isRed = (input: unknown) => (input as { color?: string })?.color?.toLowerCase() === 'red';
 const newReceipt = () => crypto.randomUUID().slice(0, 8);
 
-export async function probe(client: NativeHostClient, accountRef: string, model: string, signal: AbortSignal) {
+export async function probe(client: HelperClient, accountRef: string, model: string, signal: AbortSignal) {
   const selection = Object.freeze({ accountRef, model });
   const messages: ModelMessage[] = [
     {
@@ -59,7 +59,7 @@ export async function probe(client: NativeHostClient, accountRef: string, model:
 }
 
 /** The same test as one small task on `agy`, at Low: it has to see the picture, call the tool and read its result. */
-export async function probeAgy(client: NativeHostClient, model: string, signal: AbortSignal) {
+export async function probeAgy(client: HelperClient, model: string, signal: AbortSignal) {
   const over = new AbortController();
   const answer = Promise.withResolvers<void>();
   const wrong = () => answer.reject(new BridgeError('upstream_error'));

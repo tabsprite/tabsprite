@@ -1,6 +1,6 @@
 # Run contract for subscription models
 
-[ADR 0001](adr-0001-local-host.md) keeps model selection in the extension. This contract
+[ADR 0001](adr-0001-helper.md) keeps model selection in the extension. This contract
 defines the snapshot for one run. Only the ChatGPT route uses [bridge v1](bridge-v1.md).
 
 ## As implemented
@@ -68,7 +68,7 @@ can occur on a generic endpoint. A model name, server response or URL alone cann
 establish local billing. Until a local configuration is explicit, keep such endpoints
 in the generic row. Only offer a confirmed local backend for a local continuation.
 
-`accountRef` is a host-generated, opaque identifier bound to one validated registration.
+`accountRef` is a helper-generated, opaque identifier bound to one validated registration.
 It conveys no authority. A new account or workspace gets a different reference even
 when labels match. `accountLabel` is a local display alias, such as “Personal 1”.
 Use the reference for equality. Never use email or an OAuth client ID as the
@@ -101,7 +101,7 @@ reference. Keep account data out of model input, Telegram messages, exports and 
    requires a new user choice at the computer. Do not change remote `ask` mode.
 
 The plan path bypasses API-key lookup and ignores environment keys. Never fall back
-to the SDK's default network transport when the host is absent. Keep the existing
+to the SDK's default network transport when the helper is absent. Keep the existing
 [1,024-token connection probe](../../extension/src/llm/connection.ts) for legacy providers.
 For a plan test, list models and send one short streamed tool probe with no output
 limit. A successful list alone does not demonstrate tool support.
@@ -136,7 +136,7 @@ the user. Neither a new ordinary message nor a generic resume can clear the stop
 | --- | --- |
 | HTTP 429 or SSE `response.failed` | Raise `BillingStop`, pause immediately and suppress all automatic retries. Preserve the specific cause. A failed stream alone does not prove quota exhaustion. |
 | HTTP 403, including `subscription_sharing_user_not_eligible` | Explain the restriction and end this attempt. No retry or OAuth loop. |
-| HTTP 503 before the stream | Only the host may retry with bounded backoff. Preserve credentials. After exhaustion, surface unavailability. |
+| HTTP 503 before the stream | Only the helper may retry with bounded backoff. Preserve credentials. After exhaustion, surface unavailability. |
 | Missing grant, account mismatch or terminal refresh failure | Block inference. Offer account recovery on the computer. |
 | Cancel, disconnect, invalid stream or EOF without completion | Discard pending tool calls. Never infer success or automatically resubmit the turn. |
 
@@ -161,5 +161,5 @@ any metered future task.
   429 or stream a second tool call followed by `response.failed`. Restart the worker
   and exercise each resume choice. Assert no automatic inference, one submit in total,
   no execution of partial calls, preserved verification state and no metered request.
-- Run the legacy provider suite without the host or permission. Existing selection,
+- Run the legacy provider suite without the helper or permission. Existing selection,
   probes and local calls must still work.

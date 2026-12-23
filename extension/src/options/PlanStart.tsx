@@ -4,7 +4,7 @@ import { t } from '@src/ui/i18n';
 import { SettingsCard } from './SettingsCard';
 
 /**
- * Whether this is a Mac with Apple silicon, the only computer the local host runs on; undefined until Chrome answers.
+ * Whether this is a Mac with Apple silicon, the only computer the helper runs on; undefined until Chrome answers.
  * An Intel build of Chrome under Rosetta says no; the plans' own sections in Settings are there either way.
  */
 export function useAppleSilicon(): boolean | undefined {

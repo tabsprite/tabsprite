@@ -1,4 +1,4 @@
-// One port of the settings page, or of another page of ours that is allowed, carries one command to the host and one reply back. Closing it cancels the command.
+// One port of the settings page, or of another page of ours that is allowed, carries one command to the helper and one reply back. Closing it cancels the command.
 import type { z } from 'zod';
 import { BridgeError } from '../../../../packages/bridge-protocol/index';
 

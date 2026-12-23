@@ -1,7 +1,7 @@
 # Native messaging protocol v1
 
-[ADR 0001](adr-0001-local-host.md) defines the trust boundary. The service worker is
-the client. The local host serves five operations for the ChatGPT
+[ADR 0001](adr-0001-helper.md) defines the trust boundary. The service worker is
+the client. The helper serves five operations for the ChatGPT
 plan, four that [set up `agy`](#antigravity-setup) and one that [runs a task on it](#antigravity-tasks).
 Neither side can send credentials or arbitrary HTTP requests. Only a task on `agy` can ask for
 browser tools, and only those its request named.
@@ -17,8 +17,8 @@ Validate the source and operation of each UI command before forwarding it.
   bytes containing one JSON object. The count excludes its own four bytes. Handle
   partial reads and multiple frames per read. Use binary stdio on Windows.
 - Reject zero, oversized or truncated frames, invalid UTF-8 and invalid JSON.
-  Enforce limits before allocation. Client to host is at most 64 MiB per frame.
-  Host to client is at most **768 KiB** per frame, below Chrome's 1 MiB limit.
+  Enforce limits before allocation. Client to helper is at most 64 MiB per frame.
+  Helper to client is at most **768 KiB** per frame, below Chrome's 1 MiB limit.
   Measure the serialized envelope including JSON escaping. Reject oversized
   client requests locally. Never truncate a conversation or image.
 - stdout carries frames only. Use strict Zod schemas on both ends, including
@@ -33,7 +33,7 @@ Validate the source and operation of each UI command before forwarding it.
 All fields are required unless marked optional. Omit absent fields. Use 1–64 ASCII
 letters, digits, underscores or hyphens for `requestId` and `accountRef`. A request
 ID is unique within its connection, including the handshake. Account references
-are scoped to the host installation and the registration described in the
+are scoped to the helper installation and the registration described in the
 [run contract](run-contract.md).
 
 ```ts
@@ -91,8 +91,8 @@ type ClientFrame = { requestId: string } & (
   | { [K in Capability]: { type: 'request'; method: K; params: Params[K] } }[Capability]
   | { type: 'cancel' }
 );
-type HostFrame = { requestId: string } & (
-  | { type: 'hello-ack'; protocol: 1; hostVersion: string; capabilities: Capability[] }
+type HelperFrame = { requestId: string } & (
+  | { type: 'hello-ack'; protocol: 1; helperVersion: string; capabilities: Capability[] }
   | { type: 'stream-chunk'; seq: number; channel: 'authorize' | 'result' | 'sse'; data: string }
   | { type: 'stream-end'; count: number }
   | ({
@@ -115,7 +115,7 @@ type HostFrame = { requestId: string } & (
    or ordinary traffic before negotiation. Reject a method outside the negotiated
    set with `unsupported_capability` before any side effect. A change to required
    fields or existing message semantics needs a new protocol version. A new
-   capability does not: a client names only the one it is about to use, and a host
+   capability does not: a client names only the one it is about to use, and a helper
    that does not know it closes the connection before any side effect.
 2. A request ID correlates one method, zero or more chunks and exactly one terminal
    `stream-end` or `error` while connected. IDs may interleave. Count chunks per ID
@@ -144,7 +144,7 @@ frames negotiate just the status operation for this client.
 
 ```jsonl
 {"type":"hello","requestId":"h","protocol":1,"extensionVersion":"0.3.0","capabilities":["auth.status"]}
-{"type":"hello-ack","requestId":"h","protocol":1,"hostVersion":"0.1.0","capabilities":["auth.status"]}
+{"type":"hello-ack","requestId":"h","protocol":1,"helperVersion":"0.1.0","capabilities":["auth.status"]}
 {"type":"request","requestId":"r1","method":"auth.status","params":{}}
 {"type":"stream-chunk","requestId":"r1","seq":0,"channel":"result","data":"{\"signedIn\":false}"}
 {"type":"stream-end","requestId":"r1","count":1}
@@ -177,7 +177,7 @@ Bind a temporary `http://127.0.0.1:<port>/auth/callback` before opening the brow
 Use the identical callback URI for exchange. Request the six scopes `openid`,
 `profile`, `email`, `offline_access`, `resource.invoke` and `chatgpt.tokens.use.direct`
 for `https://api.openai.com/v1`. Use fresh state, nonce and PKCE S256 for each attempt.
-Keep the verifier, callback handling, exchange and tokens inside the host.
+Keep the verifier, callback handling, exchange and tokens inside the helper.
 Close the listener on every exit path.
 
 Validate state, callback identity, ID token signature, issuer, audience, expiry,
@@ -202,7 +202,7 @@ Keep credentials through transient failures.
 and return `{ installed: false } | { installed: true; version: string; signedIn: boolean }`.
 `antigravity.models` takes empty `params` and returns `{ models: string[] }`, the ids `agy models` lists.
 `antigravity.usage` takes empty `params` and returns what is left of each limit that Gemini models share, from
-`agy usage --json`, which uses none of it. An older host does not have it.
+`agy usage --json`, which uses none of it. An older helper does not have it.
 
 ```ts
 type Usage = { limits: { window: '5h' | 'weekly'; remaining: number; resetsAt?: string }[] };
@@ -221,14 +221,14 @@ type AgentTask = {
   instructions: string;
   tools: { name: string; description: string; parameters: Record<string, unknown> }[];
 };
-// Client to host, during the request.
+// Client to helper, during the request.
 type AgentInputFrame = { type: 'agent-input'; requestId: string; input: AgentInput };
 type AgentInput =
   | { type: 'prompt'; parts: ({ text: string } | { image: Image })[] }
   | { type: 'result'; callId: string; text: string; isError: boolean; image?: Image }
   | { type: 'interrupt' };
 type Image = { mimeType: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'; data: string };
-// Host to client: one JSON object a line, on the `agent` channel.
+// Helper to client: one JSON object a line, on the `agent` channel.
 type AgentEvent =
   | { type: 'text'; text: string }
   | { type: 'thinking' }
@@ -242,15 +242,15 @@ type Usage = { input: number; output: number; cacheRead: number; reasoning: numb
   the conversation. Text from `agy` about its own failures becomes `limit` or `failed`, never `text`.
 - `context` is `agy`'s own count, in tokens, of the conversation after a step, and the model's window.
 - Every `call` gets one `result`. The client's idle deadline runs only while no call is open, because a
-  call can wait for the user. The host ends a task after 12 hours.
+  call can wait for the user. The helper ends a task after 12 hours.
 - `forbidden` means that `agy` used something other than the task's tools. `auth_required` means that it
-  is not signed in. The host stops `agy` and deletes the task's folder before it answers.
+  is not signed in. The helper stops `agy` and deletes the task's folder before it answers.
 
 ## Data operations
 
-Only the host constructs the HTTP method, destination, headers and bearer credential.
+Only the helper constructs the HTTP method, destination, headers and bearer credential.
 Reject redirects. Do not forward SDK headers or accept an endpoint, API key, proxy,
-file path or arbitrary fetch options. The host's internal OAuth traffic is separate
+file path or arbitrary fetch options. The helper's internal OAuth traffic is separate
 from these [two supported API calls](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference).
 
 | Method | Fixed destination | Success |
@@ -261,7 +261,7 @@ from these [two supported API calls](https://developers.openai.com/siwc/token-sh
 The extension projects the SDK body onto `Turn`. Convert trusted system instructions
 to `instructions` or developer messages. Keep page and tool data at their original
 privilege. Send nonempty, ordered history, including previous calls and their outputs
-by `call_id`. Images are inline image data URLs for compatible models only. The host
+by `call_id`. Images are inline image data URLs for compatible models only. The helper
 validates the projection independently, treats function parameter schemas as bounded
 JSON data and never dereferences URLs or executes a tool. Reject unknown fields or
 unsupported tool types. Use only the exact selected slug for that account.
@@ -269,7 +269,7 @@ unsupported tool types. Use only the exact selected slug for that account.
 Rebuild the upstream request with `store: false` and `stream: true`. The allowlist
 excludes `previous_response_id`, `max_output_tokens`, sampling overrides and all
 other [unsupported fields](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations).
-The bridge carries flat function definitions. Stage B must verify how the host maps
+The bridge carries flat function definitions. Stage B must verify how the helper maps
 them to namespaces or `additional_tools` and back to original function names.
 Do not assume the ordinary API-key tool layout works on this route.
 
@@ -281,12 +281,12 @@ and request ID. Never include raw upstream bodies or stack traces. Use the
 [OpenAI recovery guidance](https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery).
 
 - HTTP 429 and SSE `response.failed` terminate with `billing_stop`. Classify by
-  status or parsed event, never by matching display text. The host must recognize
+  status or parsed event, never by matching display text. The helper must recognize
   failure before forwarding that event. Send the typed error in its place. The
   client maps the request ID back to the run ID for `BillingStop`.
 - HTTP 403 maps to `forbidden`. HTTP 401 blocks inference with `auth_required`.
   A missing grant maps to `grant_missing`. Never reconnect OAuth automatically.
-- HTTP 503 permits at most two host retries with backoff before any stream opens,
+- HTTP 503 permits at most two helper retries with backoff before any stream opens,
   then `unavailable`. No retries after stream start. Other upstream failures
   return `upstream_error`.
 - Parse SSE across arbitrary read boundaries. A clean HTTP EOF, `[DONE]`, text or a

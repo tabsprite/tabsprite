@@ -2,7 +2,7 @@
 
 **Accepted for the macOS proof of concept** · Decision of 2026-12-19, recorded 2026-12-21.
 
-Stage A specifies the design. It ships no provider, host, permission or change to data flow.
+Stage A specifies the design. It ships no provider, helper, permission or change to data flow.
 See the [build and test baseline](baseline.md), [run contract](run-contract.md) and
 [native messaging protocol v1](bridge-v1.md).
 
@@ -25,12 +25,12 @@ Windows and Linux only after the macOS beta.
 | Boundary | Responsibility |
 | --- | --- |
 | Extension | `RunManager` fixes the backend. The existing agent plans and uses tools. Browser control enforces site rules and page-content boundaries. `PromptBroker` remains the only approval point. |
-| Extension service worker | `src/extension/native-host/` owns the port, validates callers and injects a transport through the model factory's `fetch` interface. Keep Chrome APIs out of `src/llm/` and worker imports out of options. |
-| Local host | `packages/local-host/` holds credentials, handles a temporary OAuth callback and sends restricted requests to OpenAI. It has no browser tools, shell interface, generic proxy, public listener or authority to approve actions. |
-| Shared contract | `packages/bridge-protocol/` will validate v1 at both ends. The installer registers an absolute executable path and exact allowed extension origins. Host and extension can update independently. |
+| Extension service worker | `src/extension/helper/` owns the port, validates callers and injects a transport through the model factory's `fetch` interface. Keep Chrome APIs out of `src/llm/` and worker imports out of options. |
+| Helper | `packages/helper/` holds credentials, handles a temporary OAuth callback and sends restricted requests to OpenAI. It has no browser tools, shell interface, generic proxy, public listener or authority to approve actions. |
+| Shared contract | `packages/bridge-protocol/` will validate v1 at both ends. The installer registers an absolute executable path and exact allowed extension origins. Helper and extension can update independently. |
 
 The user opts in from settings on the computer. Only then may the extension request
-`nativeMessaging` and connect. Close idle ports. A missing or incompatible host blocks
+`nativeMessaging` and connect. Close idle ports. A missing or incompatible helper blocks
 only the selected plan route. API keys, local models, voice input, existing storage keys
 and the Cloudflare pairing Worker retain their current paths.
 
@@ -42,7 +42,7 @@ during the proof of concept. A successful login alone cannot authorize inference
 Telegram remains an owner-only private chat in `ask` mode. A remote run uses the same
 frozen selection and billing stops. Keep sign-in, account changes, credit settings,
 payment, secrets and handovers at the computer. No subscription credentials, account
-labels, login links or host diagnostics go to Telegram.
+labels, login links or helper diagnostics go to Telegram.
 
 ## Alternatives on hold
 
@@ -54,7 +54,7 @@ Any future integration must delegate the session to the user's own `agy`. Never 
 it as inference for TabSprite's agent. Reconsider only with a separate design for a
 run-scoped tool gateway, enforced tool isolation, approval, cancellation and verification
 of outcomes. A successful process exit cannot clear outstanding verification work.
-Update of 2026-12-22: a [proof of concept](antigravity-poc.md) lets the host install `agy`
+Update of 2026-12-22: a [proof of concept](antigravity-poc.md) lets the helper install `agy`
 and start its sign-in. Later that day tasks followed, with
 [the separate design](antigravity-poc.md#running-tasks) this section asks for. The tool
 gateway is the extension's existing browser layer, reached by a run-scoped relay.
@@ -68,7 +68,7 @@ starting any delegated integration.
 
 ## Consequences and evidence still needed
 
-The host adds installation, signing, notarization, updates and process startup costs.
+The helper adds installation, signing, notarization, updates and process startup costs.
 Keep it optional. Revisit the runtime choice if measured size or latency is unacceptable.
 Review the preview documentation again before implementation. A paid product or remote
 service requires a new decision and a review of OpenAI's onboarding requirements.
@@ -79,7 +79,7 @@ Stage B must demonstrate all six items before treating the plan route as viable.
 2. Exercise SDK function definitions, tool calls, results and stateless multi-turn replay.
 3. Send an image to a compatible model.
 4. Simulate HTTP 429 and a failed stream after a browser write. Observe one write, a pause and zero metered requests.
-5. Race two host processes against one rotating session without reusing a refresh token.
+5. Race two helper processes against one rotating session without reusing a refresh token.
 6. Verify optional permission acquisition, the upgrade path without disablement and Chrome Web Store acceptance. Record store evidence separately from local checks.
 
 Stage C covers installation and updates, settings, billing safeguards, provider and Telegram

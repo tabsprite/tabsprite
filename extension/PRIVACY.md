@@ -54,7 +54,7 @@ On macOS, TabSprite asks for native messaging access when you click **Connect Ta
 
 Chrome stores an opaque registration reference. The extension receives sign-in and permission status, a local account label, available model names and the model's responses. The program sends authenticated model list requests directly to OpenAI. **Test** sends two sample turns with a generated color square and a simulated tool result. These requests can consume ChatGPT usage or available credits. The test sends no browsing history, page content, real screenshots or Telegram tasks.
 
-Sign out in the ChatGPT plan section before uninstalling. The host attempts remote revocation and removes session credentials locally. It retains the registration mapping for later sign-in. Clearing browser data or uninstalling the extension leaves the host and its files in place. See the [host removal instructions](../packages/README.md#removal).
+Sign out in the ChatGPT plan section before uninstalling. The local program attempts remote revocation and removes session credentials locally. It retains the registration mapping for later sign-in. Clearing browser data or uninstalling the extension leaves the host and its files in place. See the [host removal instructions](../packages/README.md#removal).
 
 ## Experimental Google account connection (Antigravity)
 

@@ -6,7 +6,7 @@ import { ANTIGRAVITY_PORT, QUOTA_PORT } from '@src/ui/antigravity';
 import type { AntigravityCommand, AntigravityReply, QuotaReply } from '@src/ui/antigravity';
 import { setLanguage, t } from '@src/ui/i18n';
 import { BridgeError } from '../../../../packages/bridge-protocol/index';
-import { NativeHostClient } from './client';
+import { HelperClient } from './client';
 import { listen } from './listen';
 import { probeAgy } from './probe';
 import { savePlan } from './provider';
@@ -15,20 +15,20 @@ import { savePlan } from './provider';
 const WINDOW = 1_048_576;
 
 async function execute(cmd: AntigravityCommand, signal: AbortSignal): Promise<AntigravityReply> {
-  const client = new NativeHostClient();
+  const client = new HelperClient();
   if (cmd.op === 'probe') {
     try {
       await probeAgy(client, cmd.model, signal);
       return { type: 'passed' };
     } catch (error) {
-      // The host stops a task in which `agy` uses anything but the tools it was given.
+      // The helper stops a task in which `agy` uses anything but the tools it was given.
       if (error instanceof BridgeError && error.code === 'forbidden') return { type: 'error', reason: 'tools' };
       throw error;
     }
   }
   if (cmd.op !== 'models') {
     const status = await client.call(`antigravity.${cmd.op}`, {}, signal);
-    return { type: 'status', status, hostVersion: client.hostVersion };
+    return { type: 'status', status, helperVersion: client.helperVersion };
   }
   const models = agyModels((await client.call('antigravity.models', {}, signal)).models);
   const at = new Date().toISOString();
@@ -41,11 +41,11 @@ async function execute(cmd: AntigravityCommand, signal: AbortSignal): Promise<An
 
 function failure(error: unknown): AntigravityReply {
   switch (error instanceof BridgeError ? error.code : 'unavailable') {
-    // A host from before this feature closes the connection, so it looks like a missing one.
+    // A helper from before this feature closes the connection, so it looks like a missing one.
     case 'unavailable':
     case 'version_mismatch':
     case 'unsupported_capability':
-      return { type: 'error', reason: 'host' };
+      return { type: 'error', reason: 'helper' };
     case 'forbidden':
       return { type: 'error', reason: 'signature' };
     case 'auth_denied':
@@ -75,23 +75,23 @@ export function listenForAntigravity() {
     z.strictObject({}),
     async (_, signal) => ({
       type: 'quota',
-      limits: (await new NativeHostClient().call('antigravity.usage', {}, signal)).limits,
+      limits: (await new HelperClient().call('antigravity.usage', {}, signal)).limits,
     }),
     error => {
       const code = error instanceof BridgeError ? error.code : 'unavailable';
       if (code === 'auth_required') return { type: 'error', reason: 'signIn' };
-      // A host from before this feature closes the connection, so it looks like a missing one.
-      const host = ['unavailable', 'version_mismatch', 'unsupported_capability'].includes(code);
-      return { type: 'error', reason: host ? 'host' : 'failed' };
+      // A helper from before this feature closes the connection, so it looks like a missing one.
+      const helper = ['unavailable', 'version_mismatch', 'unsupported_capability'].includes(code);
+      return { type: 'error', reason: helper ? 'helper' : 'failed' };
     },
     ['/options.html', '/sidepanel.html'],
   );
 }
 
-/** Why no task can start on `agy` now, as far as Chrome knows. The host checks the rest. */
+/** Why no task can start on `agy` now, as far as Chrome knows. The helper checks the rest. */
 export async function antigravityProblem(): Promise<string | undefined> {
   await setLanguage((await settingsStorage.get()).uiLanguage);
-  if (!(await chrome.permissions.contains({ permissions: ['nativeMessaging'] }))) return t('antigravity.run.host');
+  if (!(await chrome.permissions.contains({ permissions: ['nativeMessaging'] }))) return t('antigravity.run.helper');
   if (typeof chrome.runtime.connectNative !== 'function') return t('chatgpt.reload');
   return undefined;
 }
@@ -107,7 +107,7 @@ export function antigravityReason(error: unknown): string {
     case 'unavailable':
     case 'version_mismatch':
     case 'unsupported_capability':
-      return t('antigravity.run.host');
+      return t('antigravity.run.helper');
     default:
       return t('antigravity.run.failed', { code });
   }

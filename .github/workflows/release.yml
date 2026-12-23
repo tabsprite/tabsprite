@@ -81,9 +81,9 @@ jobs:
           path: release/chrome-web-store-*.zip
           if-no-files-found: error
 
-  # The package of the ChatGPT plan's local host, signed and notarized. A release without it would break the download
+  # The package of the ChatGPT plan's helper, signed and notarized. A release without it would break the download
   # link in Settings, so missing secrets fail the release. AGENTS.md lists them.
-  host:
+  helper:
     needs: build
     runs-on: macos-15
     timeout-minutes: 45
@@ -139,12 +139,12 @@ jobs:
           pnpm run pkg
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: host
+          name: helper
           path: packages/dist/TabSprite-Helper-macOS.pkg
           if-no-files-found: error
 
   draft:
-    needs: [build, host]
+    needs: [build, helper]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -159,7 +159,7 @@ jobs:
           path: release
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: host
+          name: helper
           path: release
       - name: Create the draft release
         env:

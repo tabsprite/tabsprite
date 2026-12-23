@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { CHATGPT_PORT } from '@src/ui/chatgpt';
 import { BridgeError } from '../../../../../packages/bridge-protocol/index';
-import { NativeHostClient } from '../client';
+import { HelperClient } from '../client';
 import { listenForChatGPT } from '../index';
 
 afterEach(() => {
@@ -17,7 +17,7 @@ function open(sender = settings, granted = true) {
   const reply = Promise.withResolvers<unknown>();
   const set = vi.fn();
   const contains = vi.fn(async () => granted);
-  const call = vi.spyOn(NativeHostClient.prototype, 'call').mockResolvedValue({ signedIn: false });
+  const call = vi.spyOn(HelperClient.prototype, 'call').mockResolvedValue({ signedIn: false });
   let receive!: (value: unknown) => void;
   const port = {
     name: CHATGPT_PORT,
@@ -55,10 +55,10 @@ it.each([{ id: 'other' }, { frameId: 1 }, { url: settings.url.replace('options.h
   },
 );
 
-it('checks the optional permission before contacting the host', async () => {
+it('checks the optional permission before contacting the helper', async () => {
   const { receive, reply, call, contains } = open(settings, false);
   receive({ op: 'status' });
-  expect(await reply).toEqual({ type: 'error', reason: 'host' });
+  expect(await reply).toEqual({ type: 'error', reason: 'helper' });
   expect(contains).toHaveBeenCalledWith({ permissions: ['nativeMessaging'] });
   expect(call).not.toHaveBeenCalled();
 });
@@ -71,7 +71,7 @@ it('rejects arbitrary prompts even from settings', () => {
 });
 
 it.each(['version_mismatch', 'unsupported_capability'] as const)(
-  'suggests updating the host for %s without retrying sign-in',
+  'suggests updating the helper for %s without retrying sign-in',
   async code => {
     const { receive, reply, call } = open();
     call.mockRejectedValue(new BridgeError(code));
@@ -91,7 +91,7 @@ it('checks the saved registration and refuses a different active account', async
 });
 
 it.each([{ op: 'signOut' }, { op: 'models' }, { op: 'probe', model: 'test' }])(
-  'blocks stale settings commands before sending %j to the host',
+  'blocks stale settings commands before sending %j to the helper',
   async cmd => {
     const { call, receive, reply } = open();
     receive({ ...cmd, accountRef: 'old' });

@@ -1,4 +1,4 @@
-// Runs on `agy`, with a fake host that plays its part: what a task is given, that calls go through the browser layer
+// Runs on `agy`, with a fake helper that plays its part: what a task is given, that calls go through the browser layer
 // and our checks, and how a run ends.
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,7 +16,7 @@ import type { AgentEvent as PanelAgentEvent } from '@src/ui/protocol';
 import { BridgeError } from '../../../../../packages/bridge-protocol/index';
 import type { AgentEvent, AgentInput, AgentTask } from '../../../../../packages/bridge-protocol/index';
 import { DelegatedRun } from '../antigravity-run';
-import { NativeHostClient } from '../client';
+import { HelperClient } from '../client';
 
 type End = Extract<AgentEvent, { type: 'turn' }>['end'];
 type Result = Extract<AgentInput, { type: 'result' }>;
@@ -40,9 +40,9 @@ afterEach(async () => {
   globalThis.indexedDB = new IDBFactory();
 });
 
-function host(play: (agy: Agy) => Promise<void>) {
+function helper(play: (agy: Agy) => Promise<void>) {
   let closed = false;
-  vi.spyOn(NativeHostClient.prototype, 'agent').mockImplementation((task, signal, emit) => {
+  vi.spyOn(HelperClient.prototype, 'agent').mockImplementation((task, signal, emit) => {
     const ended = Promise.withResolvers<never>();
     signal.addEventListener('abort', () => {
       closed = true;
@@ -125,7 +125,7 @@ describe('a run on agy', () => {
     let task!: AgentTask;
     let prompt = '';
     let result!: Result;
-    const fake = host(async agy => {
+    const fake = helper(async agy => {
       task = agy.task;
       prompt = await agy.prompt();
       agy.say('Adding ');
@@ -166,7 +166,7 @@ describe('a run on agy', () => {
 
   it("keeps agy's count of the context with each reply, and learns a window that changed", async () => {
     const learn = vi.spyOn(settings, 'learnFacts').mockResolvedValue();
-    host(async agy => {
+    helper(async agy => {
       await agy.prompt();
       agy.context(12_000, 100_000);
       agy.say('Looking.');
@@ -186,7 +186,7 @@ describe('a run on agy', () => {
   it('refuses a tool the run does not have, and never sends it to the layer', async () => {
     const layer = new FakeLayer();
     let text = '';
-    host(async agy => {
+    helper(async agy => {
       await agy.prompt();
       text = (await agy.call('eval', { code: '1' })).text;
       agy.say('Sorry.');
@@ -202,7 +202,7 @@ describe('a run on agy', () => {
     const details = { reason: 'pay', target: 'Pay', site: 'x', hasBrowserHandler: false };
     const layer = new FakeLayer({ click: () => failed('USER_STEP', 'pay', { details: details as never }) });
     const person = new FakeHost();
-    host(async agy => {
+    helper(async agy => {
       await agy.prompt();
       expect((await agy.call('click', { target: { ref: 'a1' } })).text).toContain('hand-over: the user did the step');
       await agy.call('done', { outcome: 'success', summary: 'Paid.' });
@@ -216,7 +216,7 @@ describe('a run on agy', () => {
 
   it('takes a success whose result was not seen as partial, after refusing it once', async () => {
     let first!: Result;
-    host(async agy => {
+    helper(async agy => {
       await agy.prompt();
       await agy.call('click', { target: { ref: 'a1' } });
       first = await agy.call('done', { outcome: 'success', summary: 'Done.' });
@@ -229,7 +229,7 @@ describe('a run on agy', () => {
 
   it('asks once for done after an action, then takes plain words as partial', async () => {
     let asked = '';
-    host(async agy => {
+    helper(async agy => {
       await agy.prompt();
       await agy.call('click', { target: { ref: 'a1' } });
       agy.say('All good.');
@@ -248,7 +248,7 @@ describe('a run on agy', () => {
     ['failed', '(failed)'],
     ['refused', '(refused)'],
   ] as const)('ends as failed when a turn ends as %s', async (end, words) => {
-    host(async agy => {
+    helper(async agy => {
       await agy.prompt();
       agy.end(end);
     });
@@ -257,15 +257,15 @@ describe('a run on agy', () => {
   });
 
   it('does not take silence for success', async () => {
-    host(async agy => {
+    helper(async agy => {
       await agy.prompt();
       agy.end();
     });
     expect((await run(new FakeLayer())).end.status).toBe('failed');
   });
 
-  it('explains why the host ended the task, and keeps what was said', async () => {
-    host(async agy => {
+  it('explains why the helper ended the task, and keeps what was said', async () => {
+    helper(async agy => {
       await agy.prompt();
       agy.say('Let me see');
       agy.fail('forbidden');
@@ -281,7 +281,7 @@ describe('a run on agy', () => {
     let skipped!: Result;
     let told = '';
     let interrupts = 0;
-    host(async agy => {
+    helper(async agy => {
       await agy.prompt();
       queue.push('Oat milk!');
       skipped = await agy.call('click', { target: { ref: 'a1' } });
@@ -307,7 +307,7 @@ describe('a run on agy', () => {
   it('stops on repeated failures, and lets agy say honestly what it did', async () => {
     let note = '';
     let late!: Result;
-    host(async agy => {
+    helper(async agy => {
       await agy.prompt();
       for (let i = 0; i < 5; i++) await agy.call('click', { target: { ref: `a${i}` } });
       agy.end('interrupted');
@@ -324,7 +324,7 @@ describe('a run on agy', () => {
   });
 
   it('ends at the turn limit, open to Continue', async () => {
-    host(async agy => {
+    helper(async agy => {
       await agy.prompt();
       await agy.call('snapshot', {});
       await agy.call('snapshot', {});
@@ -338,7 +338,7 @@ describe('a run on agy', () => {
 
   it('stops at once when the user presses Stop', async () => {
     const controller = new AbortController();
-    const fake = host(async agy => {
+    const fake = helper(async agy => {
       await agy.prompt();
       agy.say('Working');
       controller.abort();

@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { runInstaller } from '../../installers/macos/cli.mts';
-import { HOST } from '../bridge-protocol/index.ts';
+import { HELPER_ID } from '../bridge-protocol/index.ts';
 import { Vault } from './storage.ts';
 import { Accounts } from './accounts.ts';
 import { Antigravity, route } from './antigravity.ts';
@@ -20,9 +20,9 @@ async function main() {
   if (origin?.startsWith('--')) return runInstaller(process.argv.slice(2));
   if (!/^chrome-extension:\/\/[a-p]{32}\/$/.test(origin)) throw new Error();
   // Use the manifest packaged alongside this executable, independent of Chrome's cwd.
-  const filename = join(dirname(process.argv[1]), HOST + '.json');
+  const filename = join(dirname(process.argv[1]), HELPER_ID + '.json');
   const manifest = JSON.parse(await readFile(filename, 'utf8'));
-  if (manifest.name !== HOST || manifest.path !== process.argv[1] || !manifest.allowed_origins?.includes(origin))
+  if (manifest.name !== HELPER_ID || manifest.path !== process.argv[1] || !manifest.allowed_origins?.includes(origin))
     throw new Error();
   const directory = join(homedir(), 'Library', 'Application Support', 'TabSprite', 'ChatGPT');
   enableLog(join(directory, 'helper.log'));

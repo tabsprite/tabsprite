@@ -44,7 +44,7 @@ function project(model: string, value: string): Turn {
 }
 
 /**
- * A reply's event without the namespace the host puts the tools in. The SDK would keep it with each call in the
+ * A reply's event without the namespace the helper puts the tools in. The SDK would keep it with each call in the
  * conversation, and send it to a provider that has no such namespace once the user changes the model.
  */
 function withoutNamespace(block: string): string {
@@ -60,8 +60,8 @@ function withoutNamespace(block: string): string {
 }
 
 /**
- * The fetch a plan model's client uses: each request goes to the host as a projected body, and the reply streams back.
- * The stream closes only once the host confirmed its last frame, so a cut reply is an error and releases no tool call.
+ * The fetch a plan model's client uses: each request goes to the helper as a projected body, and the reply streams back.
+ * The stream closes only once the helper confirmed its last frame, so a cut reply is an error and releases no tool call.
  */
 export function planFetch(model: string, transport: Transport): typeof fetch {
   return async (url, init) => {
@@ -91,7 +91,7 @@ export function planFetch(model: string, transport: Transport): typeof fetch {
   };
 }
 
-/** One turn outside a run, for the connection test: no retry, and a failure keeps the host's own code. */
+/** One turn outside a run, for the connection test: no retry, and a failure keeps the helper's own code. */
 export async function planTurn(
   model: string,
   transport: Transport,

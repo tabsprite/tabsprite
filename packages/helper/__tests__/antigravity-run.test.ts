@@ -8,7 +8,7 @@ import { PassThrough } from 'node:stream';
 import { test, type TestContext } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { agentEvent, clientFrame } from '../../bridge-protocol/index.ts';
-import type { AgentEvent, AgentInput, HostFrame } from '../../bridge-protocol/index.ts';
+import type { AgentEvent, AgentInput, HelperFrame } from '../../bridge-protocol/index.ts';
 import { RELAY } from '../antigravity-run.ts';
 import { Antigravity, route } from '../antigravity.ts';
 import { serve } from '../port.ts';
@@ -76,11 +76,11 @@ function fixture(t: TestContext) {
   const agy = new Antigravity(home, {
     others: [],
     verify: async () => true,
-    relay: [process.execPath, resolve('local-host/main.ts'), RELAY],
+    relay: [process.execPath, resolve('helper/main.ts'), RELAY],
   });
   const input = new PassThrough({ objectMode: true });
   const events: AgentEvent[] = [];
-  const terminal = Promise.withResolvers<HostFrame>();
+  const terminal = Promise.withResolvers<HelperFrame>();
   let changed = Promise.withResolvers<void>();
   const done = serve(
     input,

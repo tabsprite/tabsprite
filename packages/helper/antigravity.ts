@@ -14,7 +14,7 @@ import { BridgeError } from '../bridge-protocol/index.ts';
 import type { AgentTask, PlanOperation, Result } from '../bridge-protocol/index.ts';
 import { runTask } from './antigravity-run.ts';
 import { log } from './log.ts';
-import type { Handler, Host, Inputs, Send } from './port.ts';
+import type { Handler, Helper, Inputs, Send } from './port.ts';
 
 // What https://antigravity.google/cli/install.sh reads.
 const MANIFEST = 'https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/darwin_arm64.json';
@@ -227,8 +227,8 @@ export class Antigravity {
   }
 }
 
-/** Sends each operation to the part of the host that serves it. */
-export function route(antigravity: Antigravity, plan: Handler<PlanOperation>): Host {
+/** Sends each operation to the part of the helper that serves it. */
+export function route(antigravity: Antigravity, plan: Handler<PlanOperation>): Helper {
   return (op, signal, send, inputs) => {
     switch (op.method) {
       case 'antigravity.status':

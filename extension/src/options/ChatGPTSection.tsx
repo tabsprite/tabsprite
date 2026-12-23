@@ -23,9 +23,9 @@ export function ChatGPTSection() {
     port.send(cmd);
   }
   function receive(reply: PlanReply | null, cmd: PlanCommand) {
-    if (!reply || (reply.type === 'error' && (reply.reason === 'host' || reply.reason === 'update'))) {
+    if (!reply || (reply.type === 'error' && (reply.reason === 'helper' || reply.reason === 'update'))) {
       setStatus(undefined);
-      setProblem(reply?.type === 'error' && reply.reason === 'update' ? 'chatgpt.update' : 'chatgpt.host');
+      setProblem(reply?.type === 'error' && reply.reason === 'update' ? 'chatgpt.update' : 'chatgpt.helper');
       return;
     }
     switch (reply.type) {
@@ -53,7 +53,12 @@ export function ChatGPTSection() {
         if (cmd.op === 'probe') setResults(r => ({ ...r, [cmd.model]: 'plans.passed' }));
         break;
       case 'signedOut':
-        setStatus({ type: 'status', status: { signedIn: false }, registered: true, hostVersion: status?.hostVersion });
+        setStatus({
+          type: 'status',
+          status: { signedIn: false },
+          registered: true,
+          helperVersion: status?.helperVersion,
+        });
         if (!reply.confirmed) setProblem('chatgpt.unconfirmed');
         break;
     }
@@ -74,7 +79,7 @@ export function ChatGPTSection() {
           </a>
         </>
       }
-      host={status && { version: status.hostVersion }}
+      helper={status && { version: status.helperVersion }}
       signedIn={!!account?.canInfer}
       waiting={busy && busy.op !== 'probe' ? (busy.op === 'models' ? 'plans.listing' : 'chatgpt.waiting') : undefined}
       problem={problem}

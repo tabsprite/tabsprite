@@ -31,10 +31,10 @@ export function AntigravitySection() {
     switch (reply.type) {
       case 'error': {
         const { reason } = reply;
-        if (reason === 'host') setStatus(undefined);
+        if (reason === 'helper') setStatus(undefined);
         const text: MessageKey =
-          reason === 'host' || reason === 'reload' ? `chatgpt.${reason}` : `antigravity.${reason}`;
-        if (cmd.op === 'probe' && reason !== 'host') setResults(r => ({ ...r, [cmd.model]: text }));
+          reason === 'helper' || reason === 'reload' ? `chatgpt.${reason}` : `antigravity.${reason}`;
+        if (cmd.op === 'probe' && reason !== 'helper') setResults(r => ({ ...r, [cmd.model]: text }));
         else setProblem(text);
         break;
       }
@@ -71,7 +71,7 @@ export function AntigravitySection() {
           </p>
         </>
       }
-      host={status && { version: status.hostVersion }}
+      helper={status && { version: status.helperVersion }}
       signedIn={signedIn}
       waiting={busy && busy.op !== 'probe' ? WAITING[busy.op] : undefined}
       problem={problem}

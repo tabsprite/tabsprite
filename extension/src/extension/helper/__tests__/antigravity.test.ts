@@ -4,7 +4,7 @@ import { ANTIGRAVITY_PORT, QUOTA_PORT } from '@src/ui/antigravity';
 import { BridgeError } from '../../../../../packages/bridge-protocol/index';
 import type { AgentEvent, AgentInput } from '../../../../../packages/bridge-protocol/index';
 import { listenForAntigravity } from '../antigravity';
-import { NativeHostClient } from '../client';
+import { HelperClient } from '../client';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -14,7 +14,7 @@ afterEach(() => {
 function open(name = ANTIGRAVITY_PORT, page = 'options.html#antigravity') {
   const reply = Promise.withResolvers<unknown>();
   const disconnect = vi.fn();
-  const call = vi.spyOn(NativeHostClient.prototype, 'call').mockResolvedValue({ installed: false });
+  const call = vi.spyOn(HelperClient.prototype, 'call').mockResolvedValue({ installed: false });
   let receive!: (value: unknown) => void;
   let close!: () => void;
   const port = {
@@ -38,7 +38,7 @@ function open(name = ANTIGRAVITY_PORT, page = 'options.html#antigravity') {
   return { call, receive, close, disconnect, reply: reply.promise };
 }
 
-it.each(['status', 'install', 'signIn'])('passes %s to the host without parameters', async op => {
+it.each(['status', 'install', 'signIn'])('passes %s to the helper without parameters', async op => {
   const { call, receive, reply } = open();
   receive({ op });
   expect(await reply).toEqual({ type: 'status', status: { installed: false } });
@@ -70,7 +70,7 @@ describe('the test of a model', () => {
   /** `agy`, which does what `act` says once it is asked. */
   function agy(act: (emit: (event: AgentEvent) => void, input: AgentInput) => void) {
     const ended = Promise.withResolvers<never>();
-    const agent = vi.spyOn(NativeHostClient.prototype, 'agent').mockImplementation((_task, signal, emit) => {
+    const agent = vi.spyOn(HelperClient.prototype, 'agent').mockImplementation((_task, signal, emit) => {
       signal.addEventListener('abort', () => ended.reject(new BridgeError('cancelled')));
       return { ended: ended.promise, send: input => queueMicrotask(() => act(emit, input)) };
     });
@@ -119,7 +119,7 @@ it('refuses anything beside the fixed operations', () => {
 });
 
 it.each([
-  ['unavailable', 'host'],
+  ['unavailable', 'helper'],
   ['forbidden', 'signature'],
   ['auth_denied', 'signInFailed'],
   ['auth_required', 'signedOut'],
@@ -151,7 +151,7 @@ it.each(['options.html#usage', 'sidepanel.html', 'sidepanel.html#tab=1'])('tells
 
 it.each([
   ['auth_required', 'signIn'],
-  ['unavailable', 'host'],
+  ['unavailable', 'helper'],
   ['internal_error', 'failed'],
 ] as const)('explains %s as %s when the quota cannot be read', async (code, reason) => {
   const { call, receive, reply } = open(QUOTA_PORT);

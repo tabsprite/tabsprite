@@ -11,8 +11,8 @@
   },
   "scripts": {
     "type-check": "tsc --noEmit",
-    "test": "node --test local-host/__tests__/*.test.ts",
-    "build": "esbuild local-host/main.ts --bundle --platform=node --target=node26 --format=cjs --outfile=dist/helper.cjs",
+    "test": "node --test helper/__tests__/*.test.ts",
+    "build": "esbuild helper/main.ts --bundle --platform=node --target=node26 --format=cjs --outfile=dist/helper.cjs",
     "macos": "pnpm build && node build-macos.mjs",
     "pkg": "node ../installers/macos/package.mjs"
   },

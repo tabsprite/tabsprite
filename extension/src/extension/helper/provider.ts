@@ -8,9 +8,9 @@ import { setLanguage, t } from '@src/ui/i18n';
 import type { MessageKey } from '@src/ui/i18n';
 import { BridgeError, id } from '../../../../packages/bridge-protocol/index';
 import type { Result } from '../../../../packages/bridge-protocol/index';
-import { NativeHostClient } from './client';
+import { HelperClient } from './client';
 
-/** The account signed in here, as the host's opaque reference. */
+/** The account signed in here, as the helper's opaque reference. */
 export const KEY = 'tabsprite.chatgpt.registration';
 
 /**
@@ -77,7 +77,7 @@ function reason(code: BridgeError['code']): MessageKey {
     case 'unsupported_capability':
       return 'chatgpt.update';
     case 'unavailable':
-      return 'chatgpt.run.host';
+      return 'chatgpt.run.helper';
     default:
       return 'chatgpt.run.failed';
   }
@@ -89,9 +89,9 @@ export async function plan(model: string): Promise<{ fetch: typeof fetch } | { p
   const saved = id.safeParse((await chrome.storage.local.get(KEY))[KEY]);
   if (!saved.success) return { problem: t('chatgpt.run.signIn') };
   if (!(await chrome.permissions.contains({ permissions: ['nativeMessaging'] })))
-    return { problem: t('chatgpt.run.host') };
+    return { problem: t('chatgpt.run.helper') };
   if (typeof chrome.runtime.connectNative !== 'function') return { problem: t('chatgpt.reload') };
-  const client = new NativeHostClient();
+  const client = new HelperClient();
   const explain = (error: unknown): never => {
     const code = error instanceof BridgeError ? error.code : 'internal_error';
     throw new PlanError(t(reason(code), { code }));

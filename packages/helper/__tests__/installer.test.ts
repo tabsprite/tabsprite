@@ -23,7 +23,7 @@ function fixture(t: TestContext) {
   const dir = mkdtempDisposableSync(join(tmpdir(), 'TabSprite test 文-'));
   t.after(() => dir.remove());
   const home = dir.path;
-  const source = join(home, 'test-host');
+  const source = join(home, 'test-helper');
   const support = join(home, 'Library', 'Application Support');
   const credentials = join(support, 'TabSprite', 'ChatGPT');
   const folder = join(support, 'TabSprite', 'Helper');
@@ -46,11 +46,11 @@ test('installs one exact origin, updates atomically and uninstalls without touch
   assert.equal(manage('--check', id, env), 'checked');
   assert.equal(statSync(registration).mode & 0o777, 0o600);
   assert.equal(statSync(binary).mode & 0o777, 0o700);
-  const host = JSON.parse(readFileSync(registration, 'utf8'));
-  assert.equal(host.path, binary);
-  assert.equal(host.name, 'com.tabsprite.chatgpt');
-  assert.equal(host.type, 'stdio');
-  assert.deepEqual(host.allowed_origins, ['chrome-extension://' + id + '/']);
+  const helper = JSON.parse(readFileSync(registration, 'utf8'));
+  assert.equal(helper.path, binary);
+  assert.equal(helper.name, 'com.tabsprite.chatgpt');
+  assert.equal(helper.type, 'stdio');
+  assert.deepEqual(helper.allowed_origins, ['chrome-extension://' + id + '/']);
   assert.deepEqual(readFileSync(join(folder, name)), readFileSync(registration));
   const original = statSync(binary);
   const chrome = statSync(registration);
@@ -68,7 +68,7 @@ test('installs one exact origin, updates atomically and uninstalls without touch
   assert.equal(readFileSync(account, 'utf8'), 'untouched');
 });
 
-test('signature failure preserves the working host and registration and removes staging files', t => {
+test('signature failure preserves the working helper and registration and removes staging files', t => {
   const { env, binary, folder, registration } = fixture(t);
   manage('--install', id, env);
   const before = readFileSync(registration);

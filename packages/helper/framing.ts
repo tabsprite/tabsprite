@@ -1,6 +1,6 @@
 import { endianness } from 'node:os';
 import { MAX_REPLY, MAX_REQUEST, BridgeError } from '../bridge-protocol/index.ts';
-import type { HostFrame } from '../bridge-protocol/index.ts';
+import type { HelperFrame } from '../bridge-protocol/index.ts';
 
 const little = endianness() === 'LE';
 
@@ -33,7 +33,7 @@ export async function* frames(input: AsyncIterable<Uint8Array>): AsyncGenerator<
   if (offset || payload) throw new BridgeError('invalid_request');
 }
 
-export function encode(frame: HostFrame): Buffer {
+export function encode(frame: HelperFrame): Buffer {
   const json = JSON.stringify(frame);
   const bytes = Buffer.byteLength(json);
   if (bytes > MAX_REPLY) throw new BridgeError('too_large');

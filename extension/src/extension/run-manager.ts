@@ -70,7 +70,7 @@ import { Journal } from './journal';
 import type { Sink } from './journal';
 import { AGY } from '@src/llm/antigravity';
 import { isPlan } from '@src/llm/plan';
-import { DelegatedRun } from './native-host/antigravity-run';
+import { DelegatedRun } from './helper/antigravity-run';
 import { t } from '@src/ui/i18n';
 import { keepPlan, livePair, ModelUnavailable, resolveModel } from './models';
 import { count, deleteKeepingChoices, noteActivity, observe, runEnded, runModel, runStarted } from './analytics';

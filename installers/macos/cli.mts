@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import { isSea } from 'node:sea';
 import { STORE_ID } from '../../packages/bridge-protocol/store.ts';
-import { messages } from '../../packages/local-host/messages.ts';
+import { messages } from '../../packages/helper/messages.ts';
 import { actions, InstallerError, manage } from './installer.mts';
 
 export function runInstaller(args: string[]) {

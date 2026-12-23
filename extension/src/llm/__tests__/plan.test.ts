@@ -31,11 +31,11 @@ it('lists the models from the cheapest family to the dearest', () => {
   ]);
 });
 
-it('makes no plan model without the host transport', () => {
-  expect(() => createModel({ kind: 'chatgpt', modelName: 'gpt-6.1-terra' })).toThrow('local host');
+it('makes no plan model without the helper transport', () => {
+  expect(() => createModel({ kind: 'chatgpt', modelName: 'gpt-6.1-terra' })).toThrow('TabSprite Helper');
 });
 
-it("keeps the host's tool namespace out of the conversation, and leaves the arguments alone", async () => {
+it("keeps the helper's tool namespace out of the conversation, and leaves the arguments alone", async () => {
   const args = JSON.stringify({ namespace: 'tabsprite' });
   const item = { type: 'function_call', id: 'fc_1', call_id: 'c1', name: 'look', namespace: 'tabsprite' };
   const events = [

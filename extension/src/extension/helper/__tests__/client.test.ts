@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { BridgeError, MAX_REPLY } from '../../../../../packages/bridge-protocol/index';
 import type { Operation } from '../../../../../packages/bridge-protocol/index';
-import { NativeHostClient } from '../client';
+import { HelperClient } from '../client';
 import { probe } from '../probe';
 import { planTurn } from '@src/llm/chatgpt';
 import { permissionLists } from '@src/ui/manifest-permissions';
@@ -39,7 +39,7 @@ function native(reply: (request: Operation) => unknown[]) {
               type: 'hello-ack',
               requestId: 'hello',
               protocol: 1,
-              hostVersion: '0.2.0',
+              helperVersion: '0.2.0',
               capabilities: value.capabilities,
             }),
           );
@@ -54,7 +54,7 @@ function native(reply: (request: Operation) => unknown[]) {
     };
   });
   vi.stubGlobal('chrome', { runtime: { connectNative, getManifest: () => ({ version: '1' }) } });
-  return { disconnect, sent, client: new NativeHostClient() };
+  return { disconnect, sent, client: new HelperClient() };
 }
 function sse(...items: unknown[]) {
   const data = items.map(item => 'data: ' + JSON.stringify(item) + '\n\n').join('');
@@ -79,13 +79,13 @@ const toolEvents = [
   { type: 'response.output_item.done', output_index: 0, item: call },
 ];
 
-it('gets the host version from the same handshake as the status check', async () => {
+it('gets the helper version from the same handshake as the status check', async () => {
   const { client, sent } = native(() => [
     { type: 'stream-chunk', channel: 'result', seq: 0, data: '{"signedIn":false}' },
     { type: 'stream-end', count: 1 },
   ]);
   await expect(client.call('auth.status', {}, new AbortController().signal)).resolves.toEqual({ signedIn: false });
-  expect(client.hostVersion).toBe('0.2.0');
+  expect(client.helperVersion).toBe('0.2.0');
   expect(sent).toHaveLength(1);
 });
 
@@ -109,7 +109,7 @@ it('sends the SDK image, validates a namespaced tool call and replays its receip
   expect(request).toContain('data:image/png;base64,');
   expect(request).toContain('"role":"developer"');
   expect(request).toContain('"type":"function_call_output"');
-  expect(request).not.toMatch(/local-host-only|Authorization|headers|max_output_tokens|fc_1|previous_response_id/);
+  expect(request).not.toMatch(/helper-only|Authorization|headers|max_output_tokens|fc_1|previous_response_id/);
 });
 
 it.each(['http_429', 'response_failed'] as const)(
@@ -213,13 +213,13 @@ it('carries a task on agy both ways, and stops the clock while a call is open', 
       instructions: 'x',
       tools: [{ name: 'a', description: '', parameters: {} }],
     };
-    const port = new NativeHostClient().agent(task, new AbortController().signal, e => events.push(e));
+    const port = new HelperClient().agent(task, new AbortController().signal, e => events.push(e));
     let ended: unknown;
     port.ended.catch(error => (ended = error.code));
-    // Sent before the host has answered: kept, and in order.
+    // Sent before the helper has answered: kept, and in order.
     port.send({ type: 'prompt', parts: [{ text: 'go' }] });
     const capabilities = ['antigravity.run'];
-    receive({ type: 'hello-ack', requestId: 'hello', protocol: 1, hostVersion: '0.5.0', capabilities });
+    receive({ type: 'hello-ack', requestId: 'hello', protocol: 1, helperVersion: '0.5.0', capabilities });
     expect(posted.map(p => p.type)).toEqual(['hello', 'request', 'agent-input']);
     const { requestId } = posted[1];
     let seq = 0;

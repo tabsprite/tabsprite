@@ -1,7 +1,7 @@
-// Browser-safe contract shared with the Node host. Keep zod errors inside the parsing process.
+// Browser-safe contract shared with the Node helper. Keep zod errors inside the parsing process.
 import { z } from 'zod';
 
-export const HOST = 'com.tabsprite.chatgpt';
+export const HELPER_ID = 'com.tabsprite.chatgpt';
 export const PROTOCOL = 1;
 export const MAX_REQUEST = 64 * 1024 * 1024;
 export const MAX_REPLY = 768 * 1024;
@@ -91,7 +91,7 @@ export const turn = z.strictObject({
 export type Turn = z.infer<typeof turn>;
 const target = z.strictObject({ accountRef: id });
 
-// A task `agy` runs with its own loop, using only the tools given here. The host carries each call to the extension
+// A task `agy` runs with its own loop, using only the tools given here. The helper carries each call to the extension
 // and its result back. Nothing in it names a program, a path or a setting.
 const image = z.strictObject({
   mimeType: z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/gif']),
@@ -215,12 +215,12 @@ const issue = z.union([
   error.extend({ code: z.literal('billing_stop'), cause: z.literal('response_failed') }),
   error.extend({ code: failure, status: z.int().min(100).max(599).optional() }),
 ]);
-export const hostFrame = z.union([
+export const helperFrame = z.union([
   z.strictObject({
     type: z.literal('hello-ack'),
     requestId: id,
     protocol: z.literal(PROTOCOL),
-    hostVersion: label,
+    helperVersion: label,
     capabilities: methods,
   }),
   z.strictObject({
@@ -233,10 +233,10 @@ export const hostFrame = z.union([
   z.strictObject({ type: z.literal('stream-end'), requestId: id, count: z.int().nonnegative() }),
   issue,
 ]);
-export type HostFrame = z.infer<typeof hostFrame>;
-export type Channel = Extract<HostFrame, { type: 'stream-chunk' }>['channel'];
+export type HelperFrame = z.infer<typeof helperFrame>;
+export type Channel = Extract<HelperFrame, { type: 'stream-chunk' }>['channel'];
 export type Failure = z.infer<typeof failure>;
-export type StopCause = Extract<HostFrame, { code: 'billing_stop' }>['cause'];
+export type StopCause = Extract<HelperFrame, { code: 'billing_stop' }>['cause'];
 
 // Never carry upstream exceptions or arbitrary text across the port.
 export class BridgeError extends Error {
@@ -275,7 +275,7 @@ export function checkAuthorization(value: string, returning: boolean): boolean {
   );
 }
 
-// The host parses upstream bytes. The client independently checks that even a
+// The helper parses upstream bytes. The client independently checks that even a
 // syntactically clean port close cannot turn a partial model turn into success.
 export class Events {
   #buffer = '';

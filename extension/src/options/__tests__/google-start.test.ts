@@ -28,8 +28,8 @@ it('does only the steps that are left', async () => {
 });
 
 it('stops at the first problem', async () => {
-  const error = (reason: 'host' | 'signature' | 'signInFailed'): AntigravityReply => ({ type: 'error', reason });
-  expect(await run({ status: error('host') })).toEqual({ problem: 'host', asked: ['status'] });
+  const error = (reason: 'helper' | 'signature' | 'signInFailed'): AntigravityReply => ({ type: 'error', reason });
+  expect(await run({ status: error('helper') })).toEqual({ problem: 'helper', asked: ['status'] });
   expect(await run({ status: missing, install: error('signature') })).toEqual({
     problem: 'signature',
     asked: ['status', 'install'],

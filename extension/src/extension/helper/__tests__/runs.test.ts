@@ -1,4 +1,4 @@
-// Runs on a plan, ChatGPT's in most tests, through the real run manager, loop and SDK with a fake host: what a turn sends, and that a
+// Runs on a plan, ChatGPT's in most tests, through the real run manager, loop and SDK with a fake helper: what a turn sends, and that a
 // refusal ends the run with nothing sent again and no other model used.
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,7 +10,7 @@ import { modelCard } from '@src/telegram/model';
 import type { PanelEvent } from '@src/ui/protocol';
 import { BridgeError } from '../../../../../packages/bridge-protocol/index';
 import type { Turn } from '../../../../../packages/bridge-protocol/index';
-import { NativeHostClient } from '../client';
+import { HelperClient } from '../client';
 import { KEY, refreshPlans, saveModels, savePlan } from '../provider';
 
 vi.mock('../../layer', () => ({
@@ -73,10 +73,10 @@ afterEach(async () => {
   globalThis.indexedDB = new IDBFactory();
 });
 
-/** A host that answers each turn with the next of `replies`: a text, or the code it refuses with. */
-function host(...replies: Array<string | BridgeError | Promise<BridgeError>>) {
+/** A helper that answers each turn with the next of `replies`: a text, or the code it refuses with. */
+function helper(...replies: Array<string | BridgeError | Promise<BridgeError>>) {
   const sent: Turn[] = [];
-  vi.spyOn(NativeHostClient.prototype, 'stream').mockImplementation(async (ref, body, _signal, emit) => {
+  vi.spyOn(HelperClient.prototype, 'stream').mockImplementation(async (ref, body, _signal, emit) => {
     expect(ref).toBe('mine');
     sent.push(body);
     const reply = await (replies.shift() ?? new BridgeError('internal_error'));
@@ -168,14 +168,14 @@ it('marks the suggested model on its Telegram button', async () => {
 
 it('runs a task on the plan with its tools and effort', async () => {
   await saveModels(MODELS);
-  const sent = host('Hello there.', 'Hello there.', 'Hello there.');
+  const sent = helper('Hello there.', 'Hello there.', 'Hello there.');
   const { send, ended, connection } = await manager();
   await send('Say hello', TERRA);
   await ended();
   expect(sent[0]).toMatchObject({ model: 'gpt-6.1-terra', reasoning: { effort: 'medium' } });
   expect(sent[0].tools?.map(tool => tool.name)).toContain('done');
   expect(await getRun(connection.conversationId!)).toMatchObject({ model: { provider: 'chatgpt' } });
-  expect(JSON.stringify(sent)).not.toMatch(/local-host-only|test-only-metered-key/);
+  expect(JSON.stringify(sent)).not.toMatch(/helper-only|test-only-metered-key/);
   expect(network).not.toHaveBeenCalled();
 });
 
@@ -185,7 +185,7 @@ it.each(['http_429', 'response_failed', 'auth_required', 'unavailable'] as const
     await providersStorage.set([METERED]);
     await saveModels(MODELS);
     const refusal = Promise.withResolvers<BridgeError>();
-    const sent = host(refusal.promise);
+    const sent = helper(refusal.promise);
     const { runs, send, ended, events, connection } = await manager();
     await send('Do it', TERRA);
     await vi.waitFor(() => expect(sent).toHaveLength(1), 5000);
@@ -208,7 +208,7 @@ it('asks for a choice instead of moving to the default when the browser forgot t
   await providersStorage.set([METERED]);
   await saveModels(MODELS);
   await settingsStorage.set(s => ({ ...s, defaultModel: { providerId: 'paid', model: 'gpt-6-sol' } }));
-  const sent = host(new BridgeError('http_429'));
+  const sent = helper(new BridgeError('http_429'));
   const { runs, send, ended, connection } = await manager();
   await send('Do it', TERRA);
   await ended();
@@ -238,7 +238,7 @@ it('asks for a choice instead of moving to the default when the browser forgot t
 it('says to sign in when no account is registered', async () => {
   await saveModels(MODELS);
   delete local[KEY];
-  const sent = host();
+  const sent = helper();
   const { send, ended, connection } = await manager();
   await send('Do it', TERRA);
   await ended();
@@ -259,7 +259,7 @@ describe('on Antigravity', () => {
   /** `agy`, whose one turn says `text` and ends as `end`. */
   function agy(end: Promise<'complete' | 'limit'>, text = '') {
     const tasks: string[] = [];
-    vi.spyOn(NativeHostClient.prototype, 'agent').mockImplementation((task, signal, emit) => {
+    vi.spyOn(HelperClient.prototype, 'agent').mockImplementation((task, signal, emit) => {
       tasks.push(task.model);
       const ended = new Promise<never>((_, reject) =>
         signal.addEventListener('abort', () => reject(new BridgeError('cancelled'))),

@@ -53,7 +53,7 @@ interface Options {
   exhausted: () => Promise<boolean>;
 }
 
-/** Folders left by a host that was killed. The name has the process id. */
+/** Folders left by a helper that was killed. The name has the process id. */
 async function sweep() {
   for (const name of await readdir(tmpdir()).catch(() => [])) {
     const pid = Number(new RegExp(`^${FOLDER}(\\d+)-`).exec(name)?.[1]);

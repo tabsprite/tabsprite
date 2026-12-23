@@ -1,11 +1,11 @@
-// The page of an account whose models run tasks through the local host, the same for ChatGPT and Google: the host, the
+// The page of an account whose models run tasks through the helper, the same for ChatGPT and Google: the helper, the
 // account, then its models, each step open once the one before it is done.
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { planRoles } from '@src/llm/plan';
 import { providersStorage } from '@src/store/settings';
 import type { ProviderConfig } from '@src/store/settings';
-import { HOST_PACKAGE } from '@src/ui/chatgpt';
+import { HELPER_PACKAGE } from '@src/ui/chatgpt';
 import { Button, Notice } from '@src/ui/components';
 import { useStorage } from '@src/ui/hooks';
 import { t } from '@src/ui/i18n';
@@ -17,7 +17,7 @@ import { SettingsCard } from './SettingsCard';
 
 /**
  * One command at a time to the worker, over a port of its own; closing it cancels the command. `receive` gets the reply,
- * or null when the port was lost. `first` is sent on opening the page once Chrome may reach the host.
+ * or null when the port was lost. `first` is sent on opening the page once Chrome may reach the helper.
  */
 export function usePlanPort<C extends object, R extends object>(
   name: string,
@@ -48,7 +48,7 @@ export function usePlanPort<C extends object, R extends object>(
     port.onMessage.addListener(finish);
     port.postMessage(cmd);
   }
-  /** False when the user does not let Chrome reach the host. */
+  /** False when the user does not let Chrome reach the helper. */
   async function connect(): Promise<boolean> {
     const granted = await chrome.permissions.request({ permissions: ['nativeMessaging'] }).catch(() => false);
     if (granted) send(first);
@@ -81,12 +81,12 @@ function Step({ title, done, children }: { title: string; done: boolean; childre
   );
 }
 
-function HostInstall({ open }: { open: boolean }) {
+function HelperInstall({ open }: { open: boolean }) {
   return (
     <details open={open} className="rounded-lg border border-nb-border p-3 text-sm">
       <summary className="cursor-pointer font-medium">{t('chatgpt.install')}</summary>
       <p className="my-3 text-nb-muted">{t('chatgpt.steps')}</p>
-      <a href={HOST_PACKAGE} className="text-nb-link underline">
+      <a href={HELPER_PACKAGE} className="text-nb-link underline">
         {t('chatgpt.download')}
       </a>
       {chrome.runtime.id !== STORE_ID && (
@@ -111,7 +111,7 @@ export function PlanPage({
   title,
   about,
   note,
-  host,
+  helper,
   account,
   signedIn,
   waiting,
@@ -129,8 +129,8 @@ export function PlanPage({
   title: string;
   about: string;
   note: ReactNode;
-  /** The local host answered, with its version when it says one. */
-  host?: { version?: string };
+  /** The helper answered, with its version when it says one. */
+  helper?: { version?: string };
   /** Who is signed in, in words, and the buttons and hints of the account step. */
   account: ReactNode;
   /** Signed in, and allowed to run tasks. */
@@ -171,26 +171,26 @@ export function PlanPage({
     <SettingsCard title={title} description={about} className="flex flex-col gap-5">
       {children}
       <Notice>{note}</Notice>
-      <Step title={t('plans.host')} done={!!host}>
-        <p className="text-sm text-nb-muted">{t('plans.hostHint')}</p>
-        {host && (
+      <Step title={t('plans.helper')} done={!!helper}>
+        <p className="text-sm text-nb-muted">{t('plans.helperHint')}</p>
+        {helper && (
           <p className="text-sm">
-            {host.version ? t('chatgpt.connected', { version: host.version }) : t('google.connected')}
+            {helper.version ? t('chatgpt.connected', { version: helper.version }) : t('google.connected')}
           </p>
         )}
-        <Button className="self-start" variant={host ? undefined : 'primary'} disabled={busy} onClick={onConnect}>
-          {t(host ? 'chatgpt.refresh' : 'chatgpt.connect')}
+        <Button className="self-start" variant={helper ? undefined : 'primary'} disabled={busy} onClick={onConnect}>
+          {t(helper ? 'chatgpt.refresh' : 'chatgpt.connect')}
         </Button>
-        {!host && status}
-        <HostInstall open={!host && !busy} />
+        {!helper && status}
+        <HelperInstall open={!helper && !busy} />
       </Step>
-      {host && (
+      {helper && (
         <Step title={t('plans.account')} done={signedIn}>
           {account}
           {!signedIn && status}
         </Step>
       )}
-      {host && signedIn && (
+      {helper && signedIn && (
         <Step title={t('plans.models')} done={models.length > 0}>
           {models.length > 0 && (
             <>

@@ -23,7 +23,7 @@ import { t } from '@src/ui/i18n';
 import type { ToolRow } from '@src/ui/protocol';
 import type { AgentEvent, AgentInput } from '../../../../packages/bridge-protocol/index';
 import { antigravityReason } from './antigravity';
-import { NativeHostClient } from './client';
+import { HelperClient } from './client';
 import type { AgentTaskPort } from './client';
 
 type Prompt = Extract<AgentInput, { type: 'prompt' }>['parts'];
@@ -159,7 +159,7 @@ export class DelegatedRun extends AgentLoop {
         parameters: parameters as Record<string, unknown>,
       })),
     };
-    this.#port = new NativeHostClient().agent(task, AbortSignal.any([signal, this.#close.signal]), event => {
+    this.#port = new HelperClient().agent(task, AbortSignal.any([signal, this.#close.signal]), event => {
       this.#events.push(event);
       this.#wake.resolve();
     });

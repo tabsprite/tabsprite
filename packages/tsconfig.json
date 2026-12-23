@@ -12,5 +12,5 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["bridge-protocol", "local-host"]
+  "include": ["bridge-protocol", "helper"]
 }

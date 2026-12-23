@@ -3,7 +3,7 @@
 **Reproduced on 2026-12-21.** Two independent exports of
 [`cbd66b16d55972198f2c8c5dff7b5f87b45920ab`](https://github.com/tabsprite/tabsprite/commit/cbd66b16d55972198f2c8c5dff7b5f87b45920ab)
 gave the same test counts and the same bytes across all 34 extension output files.
-This is the pre-subscription reference for [ADR 0001](adr-0001-local-host.md).
+This is the pre-subscription reference for [ADR 0001](adr-0001-helper.md).
 The working branch started at `b22f599`. Its intervening changes to documentation
 and a Worker maintenance script are outside this measurement.
 

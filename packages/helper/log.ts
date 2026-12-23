@@ -4,7 +4,7 @@ import { appendFileSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 let file: string | undefined;
-// Off until the host enables it, so tests write nothing.
+// Off until the helper enables it, so tests write nothing.
 export function enableLog(path: string) {
   file = path;
 }

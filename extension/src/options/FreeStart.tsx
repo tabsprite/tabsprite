@@ -1,5 +1,5 @@
 // Free start, on the welcome page and, until there is a model, in Settings → Providers: signing in with Google where the
-// local host runs, a free Gemini key elsewhere or for those who prefer it.
+// helper runs, a free Gemini key elsewhere or for those who prefer it.
 import { useState } from 'react';
 import { providersStorage } from '@src/store/settings';
 import type { ProviderConfig } from '@src/store/settings';

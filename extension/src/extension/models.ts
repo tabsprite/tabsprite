@@ -17,8 +17,8 @@ import {
 import type { LivePair, RunRecord } from '@src/store/types';
 import type { ResolvedModel } from '@src/agent/run';
 import { t } from '@src/ui/i18n';
-import { antigravityProblem } from './native-host/antigravity';
-import { plan } from './native-host/provider';
+import { antigravityProblem } from './helper/antigravity';
+import { plan } from './helper/provider';
 
 export class ModelUnavailable extends Error {}
 

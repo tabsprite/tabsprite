@@ -30,7 +30,7 @@ export type State = z.infer<typeof stateSchema>;
 export type Registration = z.infer<typeof registration>;
 export type Session = z.infer<typeof session>;
 
-// SQLite's write reservation works across native host processes and dies with the
+// SQLite's write reservation works across helper processes and dies with the
 // process. No PID checks, stale lock deletion or long-lived helper. Store no secrets
 // in the lock file.
 export class Vault {

@@ -3,13 +3,13 @@ import { settingsStorage } from '@src/store/settings';
 import { CHATGPT_PORT } from '@src/ui/chatgpt';
 import type { PlanCommand, PlanReply } from '@src/ui/chatgpt';
 import { BridgeError, id } from '../../../../packages/bridge-protocol/index';
-import { NativeHostClient } from './client';
+import { HelperClient } from './client';
 import { KEY, refreshPlans, saveModels } from './provider';
 import { listen } from './listen';
 import { probe } from './probe';
 
 async function execute(cmd: PlanCommand, signal: AbortSignal): Promise<PlanReply> {
-  const client = new NativeHostClient();
+  const client = new HelperClient();
   const saved = id.optional().safeParse((await chrome.storage.local.get(KEY))[KEY]);
   if (!saved.success) throw new BridgeError('account_mismatch');
   const ref = saved.data;
@@ -24,7 +24,7 @@ async function execute(cmd: PlanCommand, signal: AbortSignal): Promise<PlanReply
       type: 'status',
       status,
       registered: ref !== undefined || status.signedIn,
-      hostVersion: client.hostVersion,
+      helperVersion: client.helperVersion,
     };
   }
   if (cmd.op === 'signIn' || cmd.op === 'signInOther') {
@@ -36,7 +36,7 @@ async function execute(cmd: PlanCommand, signal: AbortSignal): Promise<PlanReply
       type: 'status',
       status: { signedIn: true, ...account },
       registered: true,
-      hostVersion: client.hostVersion,
+      helperVersion: client.helperVersion,
     };
   }
   if (!('accountRef' in cmd)) throw new BridgeError('invalid_request');
@@ -69,7 +69,7 @@ function failure(error: unknown): PlanReply {
     case 'unsupported_capability':
       return { type: 'error', reason: 'update' };
     case 'unavailable':
-      return { type: 'error', reason: 'host' };
+      return { type: 'error', reason: 'helper' };
     case 'auth_denied':
     case 'auth_required':
     case 'forbidden':

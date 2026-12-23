@@ -1,9 +1,9 @@
-// Free start on a Mac with Apple silicon: a Google account and no API key. The user installs the local host, and once
+// Free start on a Mac with Apple silicon: a Google account and no API key. The user installs the helper, and once
 // it answers, one button does the rest.
 import { useEffect, useRef, useState } from 'react';
 import { ANTIGRAVITY_PORT } from '@src/ui/antigravity';
 import type { AntigravityCommand, AntigravityReply } from '@src/ui/antigravity';
-import { HOST_PACKAGE } from '@src/ui/chatgpt';
+import { HELPER_PACKAGE } from '@src/ui/chatgpt';
 import { Button, Notice } from '@src/ui/components';
 import { CheckIcon } from '@src/ui/icons';
 import { t } from '@src/ui/i18n';
@@ -23,7 +23,7 @@ const LINK = 'text-nb-link underline';
 
 function problemText(problem: GoogleProblem | 'permission'): MessageKey {
   if (problem === 'permission' || problem === 'reload') return `chatgpt.${problem}`;
-  return problem === 'host' ? 'google.host' : `antigravity.${problem}`;
+  return problem === 'helper' ? 'google.helper' : `antigravity.${problem}`;
 }
 
 export function GoogleStartCard({ then, onKey }: { then: MessageKey; onKey: () => void }) {
@@ -31,7 +31,7 @@ export function GoogleStartCard({ then, onKey }: { then: MessageKey; onKey: () =
   const [doing, setDoing] = useState<GoogleOp>();
   const [problem, setProblem] = useState<GoogleProblem | 'permission'>();
   const [ready, setReady] = useState(false);
-  // The local host answered: the second step is open.
+  // The helper answered: the second step is open.
   const [connected, setConnected] = useState(false);
   // Closing the port also stops a download or a sign-in that is under way.
   const close = () => {
@@ -60,7 +60,7 @@ export function GoogleStartCard({ then, onKey }: { then: MessageKey; onKey: () =
   const settle = (failed?: GoogleProblem) => {
     setDoing(undefined);
     setProblem(failed);
-    if (failed === 'host' || failed === 'reload') setConnected(false);
+    if (failed === 'helper' || failed === 'reload') setConnected(false);
   };
   const check = async () => {
     setProblem(undefined);
@@ -81,7 +81,7 @@ export function GoogleStartCard({ then, onKey }: { then: MessageKey; onKey: () =
     settle(failed);
     setReady(!failed);
   };
-  // Once Chrome may reach the host, look for it on opening and whenever the user comes back, as after installing it.
+  // Once Chrome may reach the helper, look for it on opening and whenever the user comes back, as after installing it.
   useEffect(() => {
     if (connected) return;
     const look = async () => {
@@ -114,7 +114,7 @@ export function GoogleStartCard({ then, onKey }: { then: MessageKey; onKey: () =
       <ol className="flex list-decimal flex-col gap-4 pl-5">
         <li>
           <p>{t('google.install')}</p>
-          <a href={HOST_PACKAGE} className={LINK}>
+          <a href={HELPER_PACKAGE} className={LINK}>
             {t('chatgpt.download')}
           </a>
           {chrome.runtime.id !== STORE_ID && (

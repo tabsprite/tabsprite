@@ -12,9 +12,9 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
-import { HOST } from '../../packages/bridge-protocol/index.ts';
+import { HELPER_ID } from '../../packages/bridge-protocol/index.ts';
 
-const filename = HOST + '.json';
+const filename = HELPER_ID + '.json';
 const executable = 'tabsprite-helper';
 // Copied here by the package, which embeds Node and other projects' code.
 const licences = 'THIRD_PARTY_LICENSES.txt';
@@ -36,7 +36,7 @@ export function manifest(path: string, ids: string[]) {
   return (
     JSON.stringify(
       {
-        name: HOST,
+        name: HELPER_ID,
         description: 'TabSprite Helper',
         path,
         type: 'stdio',

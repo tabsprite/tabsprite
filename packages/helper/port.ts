@@ -1,5 +1,5 @@
-import { BridgeError, clientFrame, hostFrame, PROTOCOL, results, MAX_REQUEST } from '../bridge-protocol/index.ts';
-import type { AgentInput, Operation, Channel, HostFrame, Capability } from '../bridge-protocol/index.ts';
+import { BridgeError, clientFrame, helperFrame, PROTOCOL, results, MAX_REQUEST } from '../bridge-protocol/index.ts';
+import type { AgentInput, Operation, Channel, HelperFrame, Capability } from '../bridge-protocol/index.ts';
 import { pieces } from './framing.ts';
 import { describe, log } from './log.ts';
 import metadata from '../package.json' with { type: 'json' };
@@ -8,7 +8,7 @@ export type Send = (channel: Exclude<Channel, 'result'>, data: string) => Promis
 /** What the client sends to an operation under way, in order. */
 export type Inputs = AsyncIterable<AgentInput>;
 export type Handler<O extends Operation = Operation> = (op: O, signal: AbortSignal, send: Send) => Promise<unknown>;
-export type Host = (op: Operation, signal: AbortSignal, send: Send, inputs: Inputs) => Promise<unknown>;
+export type Helper = (op: Operation, signal: AbortSignal, send: Send, inputs: Inputs) => Promise<unknown>;
 
 class Inbox implements Inputs {
   #waiting: AgentInput[] = [];
@@ -36,21 +36,21 @@ const TIMEOUTS: Partial<Record<Capability, number>> = {
   'antigravity.run': 12 * 3_600_000,
 };
 
-function failure(requestId: string, error: unknown): HostFrame {
+function failure(requestId: string, error: unknown): HelperFrame {
   const code = error instanceof BridgeError ? error.code : 'internal_error';
   if (code === 'http_429') return { requestId, type: 'error', code: 'billing_stop', cause: code, status: 429 };
   if (code === 'response_failed') return { requestId, type: 'error', code: 'billing_stop', cause: code };
   return { requestId, type: 'error', code };
 }
 
-export async function serve(input: AsyncIterable<unknown>, write: (frame: HostFrame) => Promise<void>, handle: Host) {
+export async function serve(input: AsyncIterable<unknown>, write: (frame: HelperFrame) => Promise<void>, handle: Helper) {
   const seen = new Set<string>();
   const active = new Map<string, { controller: AbortController; inbox: Inbox }>();
   const pending = new Set<Promise<void>>();
   let methods: Capability[] | undefined;
   let closed = false;
-  const send = async (frame: HostFrame) => {
-    if (!closed) await write(hostFrame.parse(frame));
+  const send = async (frame: HelperFrame) => {
+    if (!closed) await write(helperFrame.parse(frame));
   };
   async function run(op: Operation, controller: AbortController, inbox: Inbox) {
     const { requestId, method } = op;
@@ -63,7 +63,7 @@ export async function serve(input: AsyncIterable<unknown>, write: (frame: HostFr
         await send({ type: 'stream-chunk', requestId, seq: count++, channel, data });
       }
     }
-    let terminal: HostFrame;
+    let terminal: HelperFrame;
     try {
       const result = await handle(op, signal, chunk, inbox);
       signal.throwIfAborted();
@@ -109,7 +109,7 @@ export async function serve(input: AsyncIterable<unknown>, write: (frame: HostFr
           type: 'hello-ack',
           requestId,
           protocol: PROTOCOL,
-          hostVersion: metadata.version,
+          helperVersion: metadata.version,
           capabilities: methods,
         });
         continue;

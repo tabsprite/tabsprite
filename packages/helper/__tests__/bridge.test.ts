@@ -6,8 +6,8 @@ import { existsSync, mkdtempDisposableSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { PassThrough } from 'node:stream';
-import { MAX_REPLY, MAX_REQUEST, clientFrame, hostFrame, checkAuthorization } from '../../bridge-protocol/index.ts';
-import type { HostFrame } from '../../bridge-protocol/index.ts';
+import { MAX_REPLY, MAX_REQUEST, clientFrame, helperFrame, checkAuthorization } from '../../bridge-protocol/index.ts';
+import type { HelperFrame } from '../../bridge-protocol/index.ts';
 import { serve } from '../port.ts';
 import { encode, frames, pieces } from '../framing.ts';
 import metadata from '../../package.json' with { type: 'json' };
@@ -51,14 +51,14 @@ test('rejects unexpected fields, wrong channels and forged authorization origins
   for (const params of [{ token: 'no' }, { url: 'https://example.test' }, { headers: {} }, { accountRef: 'bad id' }])
     assert.equal(clientFrame.safeParse({ ...status, params }).success, false);
   assert.equal(
-    hostFrame.safeParse({ type: 'stream-chunk', seq: 1, data: 'x', requestId: 'a', channel: 'http' }).success,
+    helperFrame.safeParse({ type: 'stream-chunk', seq: 1, data: 'x', requestId: 'a', channel: 'http' }).success,
     false,
   );
   assert.equal(checkAuthorization('https://auth.openai.com.evil.test/api/accounts/authorize', false), false);
 });
 test('requires handshake and negotiated method, cancels only its matching request', async () => {
   const input = new PassThrough({ objectMode: true });
-  const output: HostFrame[] = [];
+  const output: HelperFrame[] = [];
   const complete = Promise.withResolvers<void>();
   const done = serve(
     input,
@@ -105,7 +105,7 @@ test('mismatch, missing handshake and duplicate ID cannot invoke another operati
 });
 const packagePath = resolve('dist/tabsprite-helper');
 test(
-  'installed macOS host survives upgrade, enforces its exact caller and answers over stdio without credentials',
+  'installed macOS helper survives upgrade, enforces its exact caller and answers over stdio without credentials',
   {
     skip: !existsSync(packagePath),
     timeout: 30000,
@@ -144,11 +144,11 @@ test(
     const replies: unknown[] = [];
     child.stdin.write(Buffer.concat([packet(hello), packet(status)]));
     for await (const frame of frames(child.stdout)) {
-      replies.push(hostFrame.parse(frame));
+      replies.push(helperFrame.parse(frame));
       if (replies.length === 3) child.stdin.end();
     }
     assert.equal((await exit)[0], 0);
-    assert.equal((replies[0] as { hostVersion: string }).hostVersion, metadata.version);
+    assert.equal((replies[0] as { helperVersion: string }).helperVersion, metadata.version);
     assert.deepEqual(replies.slice(1), [
       { type: 'stream-chunk', requestId: 's', channel: 'result', seq: 0, data: '{"signedIn":false}' },
       { type: 'stream-end', requestId: 's', count: 1 },

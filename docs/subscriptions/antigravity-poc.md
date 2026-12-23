@@ -1,4 +1,4 @@
-# Antigravity proof of concept · Can the host install `agy` and sign it in?
+# Antigravity proof of concept · Can the helper install `agy` and sign it in?
 
 **Yes, on Apple silicon macOS** · 2026-12-22, `agy` 1.6.2, macOS 27.0.1.
 
@@ -7,18 +7,18 @@ This part covers setup. [The second part](#can-agy-acp-be-limited-to-our-browser
 
 ## How it works
 
-The package installs the TabSprite host, as before. The user then clicks a button in
-**Settings → Antigravity**, and the host does the work as a child process of Chrome.
+The package installs the TabSprite helper, as before. The user then clicks a button in
+**Settings → Antigravity**, and the helper does the work as a child process of Chrome.
 No Terminal, password or shell profile change is needed.
 
-| Step | What the host does |
+| Step | What the helper does |
 | --- | --- |
 | Find | Looks in `~/.local/bin`, the Antigravity app's `~/.gemini/bin` and Homebrew's folders. Uses only a binary that meets Google's designated code requirement (team `EQHXZ8M8AV`). |
 | Install | Reads the release manifest that Google's own `install.sh` reads, downloads the archive, checks its SHA-512 and then Google's signature, clears the quarantine mark and links the binary into `~/.local/bin/agy`. It never replaces an existing file. |
-| Sign in | Runs `agy login`. `agy` opens the default browser and receives the callback on its own loopback port. The host waits for the exit code, up to three minutes. |
+| Sign in | Runs `agy login`. `agy` opens the default browser and receives the callback on its own loopback port. The helper waits for the exit code, up to three minutes. |
 | Status | Runs `agy --version` and `agy login --status`, and uses the exit code only. |
 
-`agy` keeps its credentials. The host discards its output, which contains the sign-in
+`agy` keeps its credentials. The helper discards its output, which contains the sign-in
 address and the account's email, and passes no API keys from the environment to it.
 
 The package neither contains nor installs `agy`: Google's
@@ -27,7 +27,7 @@ nothing about redistributing it, and the user should choose the download.
 
 ## Evidence
 
-Run in Chrome for Testing with a temporary profile and home folder, the built host and the
+Run in Chrome for Testing with a temporary profile and home folder, the built helper and the
 real download. The macOS `open` command was replaced by a recorder.
 
 | Check | Result |
@@ -37,13 +37,13 @@ real download. The macOS `open` command was replaced by a recorder.
 | Declined consent on the callback | Reported as an unfinished sign-in, no process left |
 | Cancel, or leaving the settings page | `agy` stopped, no process left |
 | A Mac where `agy` was already signed in | Found the Antigravity app's copy, reported signed in |
-| The local, unsigned package in regular Chrome, on that Mac | Host updated in place, settings page showed 1.6.2 and signed in |
+| The local, unsigned package in regular Chrome, on that Mac | Helper updated in place, settings page showed 1.6.2 and signed in |
 
 ## Not shown yet
 
 - A completed Google consent started from Settings. It needs a person and an account.
 - A signed, notarized package, and the download in regular Chrome.
-- `agy` updates itself. The host does not manage its version.
+- `agy` updates itself. The helper does not manage its version.
 - Sign-out is left out on purpose: `agy logout` can also sign the user out elsewhere.
 
 ## Can `agy acp` be limited to our browser tools?
@@ -84,7 +84,7 @@ The last setup uses `excludeDefaultComponents: true` and `tools: []` in the agen
    before a run, and after a turn that ends in a `⚠` message. Count such a turn as stopped,
    never as done.
 3. `agy` updates itself, so its tool set can change. Keep all layers: the custom agent, the
-   deny rules, and a host that rejects and cancels at any tool call that is not ours.
+   deny rules, and a helper that rejects and cancels at any tool call that is not ours.
 4. The run folder holds page text in plain files, readable by other users of the Mac unless
    its parent is owner-only. Create it as `0700` and delete it after the run.
 5. Tools have to be declared in `mcp_config.json` to load eagerly, so the relay must not
@@ -129,7 +129,7 @@ judgements, to be checked on real pages. Claude models were not tested: this acc
 used up. Leave out Orchestrator, which is made for code.
 
 Gemini 3.5 Flash-Lite is not in `agy` on any plan. It is in the Gemini API, whose free tier
-TabSprite can use today with an API key and no host. That tier also has Helium and Hydrogen.
+TabSprite can use today with an API key and no helper. That tier also has Helium and Hydrogen.
 
 Tell users about their data before the first task. With **Enable Telemetry** on, Google uses
 interactions to improve its products and people may review them. It can be turned off, on free
@@ -141,31 +141,31 @@ accounts too. Google's [terms](https://antigravity.google/terms) still let it us
 loop, which Google's [terms](https://antigravity.google/terms) forbid.
 
 ```
-RunManager -> DelegatedRun <-> host <-> agy acp (its own loop)
+RunManager -> DelegatedRun <-> helper <-> agy acp (its own loop)
                    |             ^          |
-              LayerPort.call     +- socket -+- MCP relay (this host's executable)
+              LayerPort.call     +- socket -+- MCP relay (this helper's executable)
 ```
 
-1. The host makes an owner-only folder with the settings, the agent definition and the MCP
+1. The helper makes an owner-only folder with the settings, the agent definition and the MCP
    configuration that passed the test above, and starts `agy acp` in it.
-2. `agy` starts the host's executable again as its MCP server. That one only joins its
+2. `agy` starts the helper's executable again as its MCP server. That one only joins its
    standard streams to a Unix socket in the folder. The tools are the run's own list.
 3. Each call goes over the port to `DelegatedRun`, which records it and sends it to the
    browser layer. Write cards, hand-overs, site rules and page-content boundaries are below
-   that point and unchanged. The host allows `agy`'s own permission request for our tools
+   that point and unchanged. The helper allows `agy`'s own permission request for our tools
    only so that the call gets there.
 4. `DelegatedRun` decides the outcome: from `done`, refused as success while an action's
    result was not seen, or from its record of actions when `agy` just stops. Repeated
    failures and the turn limit stop it as they do our loop.
 5. A message sent during a run is given to `agy` in place of its next action. A stop, a
-   closed port or a lost worker ends `agy`, and the host deletes the folder.
+   closed port or a lost worker ends `agy`, and the helper deletes the folder.
 
 `agy` starts each run without memory. Its first prompt has the user's messages in full and
 earlier replies with the names of their calls, without old page content.
 
 ### Evidence
 
-2026-12-22, `agy` 1.6.2, Gemini Helium (Low), the built host and extension, Chrome for Testing
+2026-12-22, `agy` 1.6.2, Gemini Helium (Low), the built helper and extension, Chrome for Testing
 with a temporary profile, a local shop page. One run each.
 
 | Check | Result |

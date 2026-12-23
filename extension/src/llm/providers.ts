@@ -196,10 +196,10 @@ export function createModel(spec: ModelSpec, options: CreateModelOptions = {}): 
       };
     }
     case 'chatgpt': {
-      // The ChatGPT plan: the Responses API through the local host, which holds the credentials. Without that transport
+      // The ChatGPT plan: the Responses API through the helper, which holds the credentials. Without that transport
       // there is no request at all. The placeholder key and the address keep the SDK from reading the environment.
-      if (!fetch) throw new Error('A ChatGPT plan model needs the local host.');
-      const openai = createOpenAI({ apiKey: 'local-host-only', baseURL: 'https://api.openai.com/v1', fetch });
+      if (!fetch) throw new Error('A ChatGPT plan model needs TabSprite Helper.');
+      const openai = createOpenAI({ apiKey: 'helper-only', baseURL: 'https://api.openai.com/v1', fetch });
       return {
         spec,
         model: openai.responses(modelName),

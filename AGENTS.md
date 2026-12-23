@@ -11,8 +11,8 @@ TabSprite is a fork of [Nanobrowser](https://github.com/nanobrowser/nanobrowser)
 ## Layout
 
 - `extension/` - The Nanobrowser fork, imported with `git subtree`: the whole Chrome extension, including our Telegram module
-- `packages/` - The experimental ChatGPT plan host and the protocol it shares with the extension. `packages/README.md` says how to build and install it
-- `installers/` - Installs the host for Chrome, and makes the macOS package people download
+- `packages/` - The experimental ChatGPT plan helper and the protocol it shares with the extension. `packages/README.md` says how to build and install it
+- `installers/` - Installs the helper for Chrome, and makes the macOS package people download
 - `docs/subscriptions/` - The design of the subscription work
 - `worker/` - Our Cloudflare Worker for QR pairing. `worker/README.md` says how it works and how to deploy it
 - `AGENTS.md` - This file; `CLAUDE.md` links to it
@@ -25,20 +25,20 @@ TabSprite is a fork of [Nanobrowser](https://github.com/nanobrowser/nanobrowser)
 
 Upstream's own guide is `extension/AGENTS.md`: its architecture, layer invariants, import rules and toolchain. Read it before changing code in `extension/`, and follow it, but don't edit it. Where the two disagree, this file wins, even though the other one is nearer the code.
 
-One upstream rule is deliberately relaxed: "Nothing outside the extension can drive the layer or the agent." The paired Telegram owner can, only through `src/telegram/` and only under the security rules below. For a task the user started on an Antigravity model, Google's `agy` can call the agent's own tools, only through `src/extension/native-host/antigravity-run.ts`, for that one run.
+One upstream rule is deliberately relaxed: "Nothing outside the extension can drive the layer or the agent." The paired Telegram owner can, only through `src/telegram/` and only under the security rules below. For a task the user started on an Antigravity model, Google's `agy` can call the agent's own tools, only through `src/extension/helper/antigravity-run.ts`, for that one run.
 
 ## Scope
 
 - **In scope:** connecting a Telegram bot (QR code, or a token pasted by hand), running tasks from Telegram, progress, confirmations, questions, screenshots on request, and the settings for these.
-- **Experimental:** tasks on a ChatGPT plan, macOS on Apple silicon only. Its tokens stay in the host, never in Chrome. A plan model is never replaced by another model on its own, and a refusal such as a usage limit ends the run without a retry.
-- **Experimental:** tasks on the user's Google account through Google's `agy`, on the same host. `agy` runs its own loop and gets only the tools of the run; every call takes the same path to the browser as our loop's, with the same approvals. Never read its credentials, and never use it as a model behind our own agent loop: Google's terms forbid both. It updates itself, so keep every layer that takes its own tools away, and check them again on a new version. The rules above for a plan's model hold here too. See `docs/subscriptions/antigravity-poc.md`.
+- **Experimental:** tasks on a ChatGPT plan, macOS on Apple silicon only. Its tokens stay in the helper, never in Chrome. A plan model is never replaced by another model on its own, and a refusal such as a usage limit ends the run without a retry.
+- **Experimental:** tasks on the user's Google account through Google's `agy`, on the same helper. `agy` runs its own loop and gets only the tools of the run; every call takes the same path to the browser as our loop's, with the same approvals. Never read its credentials, and never use it as a model behind our own agent loop: Google's terms forbid both. It updates itself, so keep every layer that takes its own tools away, and check them again on a new version. The rules above for a plan's model hold here too. See `docs/subscriptions/antigravity-poc.md`.
 - **Out of scope, don't add unless asked:** other chat apps, group chats, several users per bot, browsers other than Chrome, desktop or file system control, scheduled tasks, memory, skills, hosted models or cloud browsers, paid features, keeping the computer awake.
 
 ## Keep the fork easy to merge
 
 This constraint shapes most decisions here.
 
-- New code goes in `src/telegram/`, `src/options/TelegramSection.tsx` and `worker/`. ChatGPT plan code goes in `src/extension/native-host/`, `src/llm/chatgpt.ts`, `src/llm/plan.ts`, `src/ui/chatgpt.ts`, `src/options/ChatGPTSection.tsx`, `packages/` and `installers/`. Antigravity code goes beside it, in files named after it. Both settings pages are `src/options/PlanPage.tsx` with their own sign-in: keep them alike. Free start is `src/options/FreeStart.tsx`: a Google account through `agy` on a Mac with Apple silicon (`GoogleStart.tsx`, `google-start.ts`), a free Gemini key elsewhere (`free-start.ts`). `PlanStart.tsx` beside it leads to the ChatGPT plan.
+- New code goes in `src/telegram/`, `src/options/TelegramSection.tsx` and `worker/`. ChatGPT plan code goes in `src/extension/helper/`, `src/llm/chatgpt.ts`, `src/llm/plan.ts`, `src/ui/chatgpt.ts`, `src/options/ChatGPTSection.tsx`, `packages/` and `installers/`. Antigravity code goes beside it, in files named after it. Both settings pages are `src/options/PlanPage.tsx` with their own sign-in: keep them alike. Free start is `src/options/FreeStart.tsx`: a Google account through `agy` on a Mac with Apple silicon (`GoogleStart.tsx`, `google-start.ts`), a free Gemini key elsewhere (`free-start.ts`). `PlanStart.tsx` beside it leads to the ChatGPT plan.
 - Upstream files get small hooks only, a few lines each.
 - Don't reformat, rename, move or refactor upstream files, and don't fix unrelated upstream problems along the way.
 - Don't change the agent loop, the browser control layer, the permission logic or the prompt cards. If a task seems to need that, stop and ask.
@@ -68,7 +68,7 @@ Telegram <-> src/telegram <-> RunManager.handle() / Journal <-> agent <-> browse
 | Settings page | `SECTIONS` in `src/options/App.tsx` | The Telegram section |
 | Storage | `createStorage()` in `src/store/storage.ts` | The `na.telegram` key in `chrome.storage.local` |
 | ChatGPT and Antigravity worker wiring | `src/extension/index.ts` | Listen for the settings page's requests |
-| ChatGPT provider | `createModel()` in `src/llm/providers.ts`, `resolveModel()` in `src/extension/models.ts` | The kind `chatgpt`, whose requests go through the host |
+| ChatGPT provider | `createModel()` in `src/llm/providers.ts`, `resolveModel()` in `src/extension/models.ts` | The kind `chatgpt`, whose requests go through the helper |
 | ChatGPT model choice | `usableModel()` in `src/store/settings.ts`, `pickModel()` in `src/side-panel/Composer.tsx` | A plan model has no fallback |
 | ChatGPT refusals | `#launch()` in `src/extension/run-manager.ts`, `unwrapError()` in `src/llm/errors.ts` | Hand the queue back; keep the reason's text |
 | ChatGPT in the menus | `src/side-panel/App.tsx`, `src/side-panel/ModelMenu.tsx`, `src/options/ProvidersSection.tsx` | Suggested models; the plan's row |
@@ -142,8 +142,8 @@ The tag decides both the commit and the version. `.github/workflows/release.yml`
 - For a regular release, leave **Set as a pre-release** unchecked and select **Set as the latest release** when publishing. For a test build, explicitly mark the draft as a pre-release and keep the previous regular release as Latest.
 - Don't change `version` in `extension/package.json`: the workflow sets it from the tag. A local build takes its version from the last tag, and `chrome://extensions` shows what it was made from and when, such as `0.2.2-dev.3 (5442fc6, 12-16 09:32:19)`.
 - `WHATS_NEW` in `src/ui/whats-new.ts` is keyed by version and its entries are upstream's. Before releasing a version it has an entry for, replace or remove that entry.
-- The workflow also signs, notarizes and attaches the ChatGPT plan's host, `TabSprite-Helper-macOS.pkg`. Settings links to that name in the latest release, so every release needs it, and the workflow fails without these repository secrets: `MACOS_CERTIFICATES` (a base64 `.p12` with the **Developer ID Application** and **Developer ID Installer** certificates and their keys), `MACOS_CERTIFICATES_PASSWORD`, `MACOS_NOTARY_KEY` (the text of an App Store Connect API key's `.p8`), `MACOS_NOTARY_KEY_ID` and `MACOS_NOTARY_ISSUER`.
-- Raise the last number of `version` in `packages/package.json` when the host changes: Settings and the installer show it. It stays `0.0.x` until the host is first released.
+- The workflow also signs, notarizes and attaches the ChatGPT plan's helper, `TabSprite-Helper-macOS.pkg`. Settings links to that name in the latest release, so every release needs it, and the workflow fails without these repository secrets: `MACOS_CERTIFICATES` (a base64 `.p12` with the **Developer ID Application** and **Developer ID Installer** certificates and their keys), `MACOS_CERTIFICATES_PASSWORD`, `MACOS_NOTARY_KEY` (the text of an App Store Connect API key's `.p8`), `MACOS_NOTARY_KEY_ID` and `MACOS_NOTARY_ISSUER`.
+- Raise the last number of `version` in `packages/package.json` when the helper changes: Settings and the installer show it. It stays `0.0.x` until the helper is first released.
 - Never move or reuse a tag. If a draft is bad, delete it, fix the problem and tag the next version.
 
 To release:
@@ -172,7 +172,7 @@ To release:
 ## Licence and naming
 
 - The product is **TabSprite** in everything users or the model see; `src/ui/__tests__/branding.test.ts` checks the catalogues and page titles. After merging upstream, look for its name, logo and links in what came in.
-- The program in `packages/` is **TabSprite Helper** (TabSprite 助手) to users, in its package too. What is installed on a Mac has that name as well. "Host" stays its name in code.
+- The program in `packages/` is **TabSprite Helper** (TabSprite 助手) to users, in its package too. What is installed on a Mac has that name as well, and code calls it the helper. "Host" there means something else: a web host, Chrome's `NativeMessagingHosts` folder, or the host ID OpenAI asks for.
 - Internal names stay upstream's: the `nanobrowser` database, the `nb.` storage keys, the `[Nanobrowser note:` label (a security boundary) and the `metadata.nanobrowser` fields of shortcuts. Renaming them would break stored data or make merges harder.
 - Nothing may point users to Nanobrowser's services as if they were ours. The rating card (`RATING_ENABLED` in `src/store/rating.ts`) and the uninstall page are off until TabSprite has its own.
 - Apache-2.0 grants no trademark rights, so don't use the Nanobrowser name or logo as ours; "based on Nanobrowser" is fine.

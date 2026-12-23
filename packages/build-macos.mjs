@@ -3,10 +3,10 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { HOST } from './bridge-protocol/index.ts';
+import { HELPER_ID } from './bridge-protocol/index.ts';
 import { manifest } from '../installers/macos/installer.mts';
 
-// The host embeds an official Node binary. Homebrew's `node` is a stub that loads libnode, so it cannot be one.
+// The helper embeds an official Node binary. Homebrew's `node` is a stub that loads libnode, so it cannot be one.
 const NODE = 'node-v26.15.1-darwin-arm64';
 const SHA256 = '61736b6519adcc3142aba5a7cffe0763cd750f96b58a27ea4c95f109d9fe6515';
 
@@ -52,7 +52,7 @@ run('/usr/bin/codesign', [
   '--sign',
   '-',
   '--identifier',
-  HOST,
+  HELPER_ID,
   '--options',
   'runtime',
   '--entitlements',
@@ -61,4 +61,4 @@ run('/usr/bin/codesign', [
 ]);
 run('/usr/bin/codesign', ['--verify', binary]);
 // An in-place manifest, for running the build output without installing it.
-if (id) writeFileSync(resolve('dist', HOST + '.json'), manifest(binary, [id]));
+if (id) writeFileSync(resolve('dist', HELPER_ID + '.json'), manifest(binary, [id]));

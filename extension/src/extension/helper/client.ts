@@ -1,12 +1,12 @@
 // A port owns one operation. Disconnecting it cancels only that operation, even
 // when two Chrome windows are using the same credential store.
 import {
-  HOST,
+  HELPER_ID,
   PROTOCOL,
   MAX_REPLY,
   MAX_REQUEST,
   BridgeError,
-  hostFrame,
+  helperFrame,
   results,
   operation,
   checkAuthorization,
@@ -26,13 +26,13 @@ import type {
 type Params<K extends Capability> = Extract<Operation, { method: K }>['params'];
 /** How long a reply may stay silent: a model can reason for minutes before it says anything. */
 const SILENCE = 300_000;
-/** Operations that wait for the user or a download, a little longer than the host's own limits. */
+/** Operations that wait for the user or a download, a little longer than the helper's own limits. */
 const UNARY: Partial<Record<Capability, number>> = {
   'auth.signIn': 185_000,
   'antigravity.signIn': 185_000,
   'antigravity.install': 605_000,
 };
-// Without a known account the host may still return to a registration an unfinished sign-in left.
+// Without a known account the helper may still return to a registration an unfinished sign-in left.
 const authorization = (url: string, returning: boolean) =>
   checkAuthorization(url, true) || (!returning && checkAuthorization(url, false));
 const bytes = (value: string) => new TextEncoder().encode(value).length;
@@ -41,16 +41,16 @@ export interface AgentTaskPort {
   send: (input: AgentInput) => void;
   ended: Promise<never>;
 }
-/** Both directions of a task: what the host reports, and what it is sent once it has taken the request. */
+/** Both directions of a task: what the helper reports, and what it is sent once it has taken the request. */
 interface Conversation {
   emit: (event: AgentEvent) => void;
   waiting: AgentInput[];
   send?: (input: AgentInput) => void;
 }
 
-export class NativeHostClient {
+export class HelperClient {
   // Diagnostic only. Gate operations on the negotiated protocol and capabilities.
-  hostVersion?: string;
+  helperVersion?: string;
 
   async call<K extends keyof Result>(method: K, params: Params<K>, signal: AbortSignal): Promise<Result[K]> {
     const value = await this.#exchange(method, params, signal);
@@ -85,7 +85,7 @@ export class NativeHostClient {
       const message = operation.safeParse({ type: 'request', requestId, method, params });
       if (!message.success) return reject(new BridgeError('invalid_request'));
       if (bytes(JSON.stringify(message.data)) > MAX_REQUEST) return reject(new BridgeError('too_large'));
-      const port = chrome.runtime.connectNative(HOST);
+      const port = chrome.runtime.connectNative(HELPER_ID);
       const events = new Events();
       let ready = false;
       let settled = false;
@@ -127,7 +127,7 @@ export class NativeHostClient {
         if (settled) return;
         try {
           if (bytes(JSON.stringify(value)) > MAX_REPLY) throw new BridgeError('too_large');
-          const f = hostFrame.parse(value);
+          const f = helperFrame.parse(value);
           if (f.requestId !== (ready ? requestId : 'hello')) throw new BridgeError('invalid_request');
           if (f.type === 'error') {
             close(new BridgeError(f.code === 'billing_stop' ? f.cause : f.code));
@@ -136,7 +136,7 @@ export class NativeHostClient {
           if (!ready) {
             if (f.type !== 'hello-ack' || f.capabilities.length !== 1 || f.capabilities[0] !== method)
               throw new BridgeError('unsupported_capability');
-            this.hostVersion = /^\d+\.\d+\.\d+$/.test(f.hostVersion) ? f.hostVersion : undefined;
+            this.helperVersion = /^\d+\.\d+\.\d+$/.test(f.helperVersion) ? f.helperVersion : undefined;
             ready = true;
             arm(emit || conversation ? SILENCE : (UNARY[method] ?? 60_000));
             port.postMessage(message.data);

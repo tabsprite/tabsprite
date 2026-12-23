@@ -156,8 +156,8 @@ Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**
 | --- | --- |
 | [`extension/`](extension) | The Chrome extension, including the [Telegram integration](extension/src/telegram). The Nanobrowser fork is kept in sync with `git subtree`. |
 | [`worker/`](worker) | The optional QR pairing service. |
-| [`packages/`](packages) | Shared protocol and experimental macOS host for running tasks on a ChatGPT plan or Google's Antigravity CLI. |
-| [`installers/macos/`](installers/macos) | Per-user installation and updates for the optional host. See the [local setup instructions](packages/README.md). |
+| [`packages/`](packages) | Shared protocol and experimental macOS helper for running tasks on a ChatGPT plan or Google's Antigravity CLI. |
+| [`installers/macos/`](installers/macos) | Per-user installation and updates for the optional helper. See the [local setup instructions](packages/README.md). |
 | [`AGENTS.md`](AGENTS.md) | Architecture, security rules and guidance for contributors. |
 
 The other documents in `extension/`, such as its README and contributing guide, are Nanobrowser's own and describe that project.

@@ -142,14 +142,9 @@ TabSprite is an AI agent that carries out the user's tasks in the user's own bro
 | `notifications` (optional) | Tells the user that a task is done or needs them. Asked for only when the user turns it on. |
 | `downloads` (optional) | Saves files the agent made, such as a table, to the user's Downloads folder. Asked for only when the user allows it. |
 | `downloads.open` (optional) | Opens a file the agent saved when the user clicks Open on it. Asked for only when the user allows it. |
-
-The permission table gains this row once the ChatGPT plan connection ships. Do not release it before the signed helper package is in the latest GitHub release, where Settings links to.
-
-| Permission | Reason |
-| --- | --- |
 | `nativeMessaging` (optional) | Connects to TabSprite Helper, a program the user installs on their Mac, which signs in to ChatGPT, keeps the credentials outside Chrome and passes a task's requests to OpenAI when the user chose a ChatGPT plan model. The helper can also install Google's Antigravity CLI, start its sign-in when the user asks, and run a task on it when the user chose a model of their Google account. Asked for only when the user clicks **Connect TabSprite Helper**. |
 
-Then include OpenAI account identity and local registration identifiers under personally identifiable information, and the helper-held session credentials under authentication information. The content of tasks run on the plan goes to OpenAI through the helper, as it does to any other model provider.
+Settings links to the helper package in the latest GitHub release. Submit a version with `nativeMessaging` only after a release with the signed package is published as Latest.
 
 ### Remote code
 
@@ -163,17 +158,17 @@ Tick these. The store counts data that leaves the browser, also when it goes to 
 
 | Type | Why |
 | --- | --- |
-| Personally identifiable information | The Telegram name, username and ID, when connecting with a QR code. Pages can contain names and addresses. |
-| Authentication information | The user's own API keys, and the bot's token. |
+| Personally identifiable information | The Telegram name, username and ID, when connecting with a QR code. The OpenAI account identity and local registration identifiers, when signing in to a ChatGPT plan through the helper. Pages can contain names and addresses. |
+| Authentication information | The user's own API keys, and the bot's token. The ChatGPT session credentials, which TabSprite Helper keeps on the Mac, outside Chrome, and sends only to OpenAI. |
 | Personal communications | If a task is about email or messages, their text goes to the model provider. Telegram messages to the bot. |
 | Web history | The addresses and titles of a task's tabs go to the model provider. |
-| Website content | The text and pictures of the pages of a task. |
+| Website content | The text and pictures of the pages of a task. They go to the model provider, through TabSprite Helper for a ChatGPT plan or Google account model. |
 
 When the user sends `/model`, the reply to Telegram includes configured model names, provider names when needed, and reasoning effort settings where supported. The menu excludes API keys.
 
 Don't tick: health information, financial and payment information, location, user activity. TabSprite does not set out to collect these, and hides payment-card fields from the model. A page the user gives it can still contain them, as website content.
 
-Certify all three statements: no sale or transfer to third parties outside the approved use cases, no use unrelated to the single purpose, no use for creditworthiness or lending. The first holds because data goes only to the AI provider and the Telegram bot the user set up, to do the user's task, which the [Limited Use policy](https://developer.chrome.com/docs/webstore/program-policies/limited-use) allows. Our pairing service gets the Telegram account and the bot's token to connect them, and passes them to nobody but the user's browser. The table at the top of PRIVACY.md has the same five types.
+Certify all three statements: no sale or transfer to third parties outside the approved use cases, no use unrelated to the single purpose, no use for creditworthiness or lending. The first holds because data goes only to the AI provider, including OpenAI or Google through TabSprite Helper, and the Telegram bot the user set up, to do the user's task, which the [Limited Use policy](https://developer.chrome.com/docs/webstore/program-policies/limited-use) allows. Our pairing service gets the Telegram account and the bot's token to connect them, and passes them to nobody but the user's browser. The table at the top of PRIVACY.md has the same five types.
 
 User activity stays unticked because the extension has no code that records the user's own typing, clicks, scrolling or mouse. Location stays unticked because it never reads a position or looks up an IP address; the AI provider is told the browser's time zone, which the policy says.
 

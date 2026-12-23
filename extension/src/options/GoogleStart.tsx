@@ -17,7 +17,7 @@ const DOING: Record<GoogleOp, MessageKey> = {
   status: 'chatgpt.waiting',
   install: 'antigravity.installing',
   signIn: 'antigravity.signingIn',
-  models: 'antigravity.listing',
+  models: 'plans.listing',
 };
 const LINK = 'text-nb-link underline';
 

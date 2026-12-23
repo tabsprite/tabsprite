@@ -94,7 +94,7 @@ protocol.
    Return to settings after the local callback. The host must receive the
    direct inference grant before it can list models or send a test.
 3. Review your usage and credit settings in ChatGPT. Choose an image-capable
-   model. **Test model** can use plan allowance or credits. It runs up to two
+   model. **Test** beside it can use plan allowance or credits. It runs up to two
    [inference turns](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference).
    The first asks the model to report the color of a synthetic red square via
    a function call. The second replays the call with a random receipt and
@@ -107,8 +107,9 @@ protocol.
 ## Google account through Antigravity (experimental)
 
 **Settings → Google account** lets the host install Google's `agy` in `~/.local/bin`
-and start its Google sign-in. **Use for tasks** then adds the account's Gemini models
-to the model menu and to `/model` on Telegram. Gemini Helium at Medium effort is
+and start its Google sign-in. The account's Gemini models are then added
+to the model menu and to `/model` on Telegram. **Test** checks a model the same way as
+for ChatGPT, as one small task on `agy`, which uses a little of the quota. Gemini Helium at Medium effort is
 suggested for most tasks and Neon for complex ones. The task stops at a used-up quota,
 and TabSprite never changes to another model. Removing the host leaves `agy` and its
 sign-in in place. See [how it works](../docs/subscriptions/antigravity-poc.md#running-tasks).

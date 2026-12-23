@@ -38,7 +38,7 @@ export async function refreshPlans(): Promise<void> {
   await setLanguage((await settingsStorage.get()).uiLanguage);
   const fresh = (p: ProviderConfig): ProviderConfig =>
     isPlan(p.id)
-      ? { ...p, name: p.id === AGY ? t('antigravity.name') : p.name, models: byPrice(p.models, m => m.name) }
+      ? { ...p, name: p.id === AGY ? t('antigravity.title') : p.name, models: byPrice(p.models, m => m.name) }
       : p;
   const saved = await providersStorage.get();
   if (JSON.stringify(saved.map(fresh)) === JSON.stringify(saved)) return;

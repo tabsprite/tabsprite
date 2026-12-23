@@ -1,7 +1,8 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { providersStorage } from '@src/store/settings';
 import { ANTIGRAVITY_PORT, QUOTA_PORT } from '@src/ui/antigravity';
 import { BridgeError } from '../../../../../packages/bridge-protocol/index';
+import type { AgentEvent, AgentInput } from '../../../../../packages/bridge-protocol/index';
 import { listenForAntigravity } from '../antigravity';
 import { NativeHostClient } from '../client';
 
@@ -65,6 +66,51 @@ it('adds the models agy lists as a provider', async () => {
   ]);
 });
 
+describe('the test of a model', () => {
+  /** `agy`, which does what `act` says once it is asked. */
+  function agy(act: (emit: (event: AgentEvent) => void, input: AgentInput) => void) {
+    const ended = Promise.withResolvers<never>();
+    const agent = vi.spyOn(NativeHostClient.prototype, 'agent').mockImplementation((_task, signal, emit) => {
+      signal.addEventListener('abort', () => ended.reject(new BridgeError('cancelled')));
+      return { ended: ended.promise, send: input => queueMicrotask(() => act(emit, input)) };
+    });
+    return { agent, fail: (code: 'forbidden') => ended.reject(new BridgeError(code)) };
+  }
+  const call = (color: string): AgentEvent => ({ type: 'call', callId: 'c', name: 'report_color', input: { color } });
+
+  it('passes a model that sees the picture and reads the result, and ends the task', async () => {
+    const { receive, reply } = open();
+    const { agent } = agy((emit, input) => {
+      if (input.type === 'prompt') return emit(call('Red'));
+      if (input.type === 'result') emit({ type: 'text', text: input.text });
+      emit({ type: 'turn', end: 'complete' });
+    });
+    receive({ op: 'probe', model: 'gemini-helium' });
+    expect(await reply).toEqual({ type: 'passed' });
+    const [task, signal] = agent.mock.calls[0];
+    expect(task).toMatchObject({ model: 'gemini-helium-low', tools: [{ name: 'report_color' }] });
+    expect(signal.aborted).toBe(true);
+  });
+
+  it.each([
+    ['sees another colour', call('blue'), 'failed'],
+    ['calls nothing', { type: 'turn', end: 'complete' }, 'failed'],
+    ['has no quota left', { type: 'turn', end: 'limit' }, 'limit'],
+  ] as const)('fails a model that %s', async (_, event, reason) => {
+    const { receive, reply } = open();
+    agy(emit => emit(event as AgentEvent));
+    receive({ op: 'probe', model: 'gemini-helium' });
+    expect(await reply).toEqual({ type: 'error', reason });
+  });
+
+  it('says when agy used a tool of its own', async () => {
+    const { receive, reply } = open();
+    const { fail } = agy(() => fail('forbidden'));
+    receive({ op: 'probe', model: 'gemini-helium' });
+    expect(await reply).toEqual({ type: 'error', reason: 'tools' });
+  });
+});
+
 it('refuses anything beside the fixed operations', () => {
   const { call, receive, disconnect } = open();
   receive({ op: 'install', path: '/tmp/agy' });
@@ -76,6 +122,7 @@ it.each([
   ['unavailable', 'host'],
   ['forbidden', 'signature'],
   ['auth_denied', 'signInFailed'],
+  ['auth_required', 'signedOut'],
   ['timeout', 'timeout'],
   ['upstream_error', 'failed'],
 ] as const)('explains %s as %s', async (code, reason) => {

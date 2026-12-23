@@ -8,6 +8,7 @@ import { setLanguage, t } from '@src/ui/i18n';
 import { BridgeError } from '../../../../packages/bridge-protocol/index';
 import { NativeHostClient } from './client';
 import { listen } from './listen';
+import { probeAgy } from './probe';
 import { savePlan } from './provider';
 
 /** The window `agy` 1.6.2 reports for its models. A run stores what `agy` reports then, which goes before this. */
@@ -15,13 +16,26 @@ const WINDOW = 1_048_576;
 
 async function execute(cmd: AntigravityCommand, signal: AbortSignal): Promise<AntigravityReply> {
   const client = new NativeHostClient();
-  if (cmd.op !== 'models') return { type: 'status', status: await client.call(`antigravity.${cmd.op}`, {}, signal) };
+  if (cmd.op === 'probe') {
+    try {
+      await probeAgy(client, cmd.model, signal);
+      return { type: 'passed' };
+    } catch (error) {
+      // The host stops a task in which `agy` uses anything but the tools it was given.
+      if (error instanceof BridgeError && error.code === 'forbidden') return { type: 'error', reason: 'tools' };
+      throw error;
+    }
+  }
+  if (cmd.op !== 'models') {
+    const status = await client.call(`antigravity.${cmd.op}`, {}, signal);
+    return { type: 'status', status, hostVersion: client.hostVersion };
+  }
   const models = agyModels((await client.call('antigravity.models', {}, signal)).models);
   const at = new Date().toISOString();
   const fromApi = { at, contextWindow: WINDOW, vision: true, reasons: true, acceptsNone: false };
   const entries = models.map(name => ({ name, fromApi }));
   await setLanguage((await settingsStorage.get()).uiLanguage);
-  if (entries.length) await savePlan(AGY, t('antigravity.name'), entries);
+  if (entries.length) await savePlan(AGY, t('antigravity.title'), entries);
   return { type: 'models', count: models.length };
 }
 
@@ -35,8 +49,11 @@ function failure(error: unknown): AntigravityReply {
     case 'forbidden':
       return { type: 'error', reason: 'signature' };
     case 'auth_denied':
-    case 'auth_required':
       return { type: 'error', reason: 'signInFailed' };
+    case 'auth_required':
+      return { type: 'error', reason: 'signedOut' };
+    case 'http_429':
+      return { type: 'error', reason: 'limit' };
     case 'timeout':
       return { type: 'error', reason: 'timeout' };
     default:
@@ -45,7 +62,11 @@ function failure(error: unknown): AntigravityReply {
 }
 
 export function listenForAntigravity() {
-  const command = z.strictObject({ op: z.enum(['status', 'install', 'signIn', 'models']) });
+  // Settings may request only the fixed test, never input of its own.
+  const command = z.union([
+    z.strictObject({ op: z.enum(['status', 'install', 'signIn', 'models']) }),
+    z.strictObject({ op: z.literal('probe'), model: z.string().regex(/^gemini-[a-z0-9.-]{1,48}$/) }),
+  ]);
   // The welcome page has the same steps, for free start.
   listen(ANTIGRAVITY_PORT, command, execute, failure, ['/options.html', '/welcome.html']);
   // The side panel may ask what is left of the quota, and nothing else.

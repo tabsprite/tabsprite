@@ -84,6 +84,7 @@
   "usage.chatgptHint": "OpenAI 只在 ChatGPT 里显示订阅的剩余额度。",
   "usage.all": "全部用量",
   "antigravity.title": "Google 账号",
+  "antigravity.whatsNew": "也可以用你的 Google 账号来运行任务，侧边栏和 Telegram 都支持。这项功能仍在实验阶段，只支持使用 Apple 芯片的 Mac。请在「设置 → Google 账号」中设置。",
   "antigravity.about": "在使用 Apple 芯片的 Mac 上，可以用你的 Google 账号来运行 TabSprite 的任务。这项功能仍在实验阶段，需要用到 Google 的程序 Antigravity（agy）。具体步骤由 agy 决定，但提交、发送、删除等操作仍会按你的设置先征求你的同意，你设置的网站规则也照常生效。",
   "antigravity.terms": "agy 是 Google 的程序，使用时须遵守 Google 的条款。登录凭据由 agy 自己保存，TabSprite 不会读取。",
   "antigravity.termsLink": "Antigravity 条款",

@@ -3,7 +3,7 @@
 import type { MessageKey } from './i18n';
 
 export const WHATS_NEW: Record<string, MessageKey[]> = {
-  '0.3': ['chatgpt.whatsNew'],
+  '0.3': ['chatgpt.whatsNew', 'antigravity.whatsNew'],
 };
 
 /** A version as the card names it: `0.3.0` is `0.3`. */

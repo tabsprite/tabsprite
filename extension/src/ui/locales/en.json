@@ -84,6 +84,7 @@
   "usage.chatgptHint": "OpenAI shows what is left of your plan only in ChatGPT.",
   "usage.all": "All usage",
   "antigravity.title": "Google account",
+  "antigravity.whatsNew": "You can also run tasks on your Google account, from the side panel or Telegram (experimental, for Macs with Apple silicon). Set it up in Settings → Google account.",
   "antigravity.about": "On a Mac with Apple silicon, you can run TabSprite's tasks on your Google account. This is still experimental and needs Google's own program Antigravity (agy). agy decides the steps, but TabSprite still asks before it submits, sends or deletes anything, as you have set, and your site rules still apply.",
   "antigravity.terms": "agy is Google's own program, under Google's terms. It keeps your sign-in itself. TabSprite never reads it.",
   "antigravity.termsLink": "Antigravity terms",

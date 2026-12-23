@@ -140,7 +140,7 @@ export function Quota({ provider }: { provider: ProviderConfig }) {
   if (!page) return <p className="text-nb-muted">{t('usage.elsewhere')}</p>;
   return (
     <p>
-      <span className="text-nb-muted">{t('usage.siteHint')}</span>{' '}
+      <span className="text-nb-muted">{t(provider.kind === 'chatgpt' ? 'usage.chatgptHint' : 'usage.siteHint')}</span>{' '}
       <a href={page} target="_blank" rel="noreferrer" className={LINK}>
         {t('usage.site')}
       </a>

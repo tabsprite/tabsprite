@@ -85,6 +85,7 @@
   "usage.elsewhere": "This provider shows its usage on its own site.",
   "usage.site": "Open the usage page",
   "usage.siteHint": "This provider does not give TabSprite its quota.",
+  "usage.chatgptHint": "OpenAI shows what is left of your plan only in ChatGPT.",
   "usage.all": "All usage",
   "antigravity.title": "Antigravity (preview)",
   "antigravity.about": "Run tasks on your Google account with Google's Antigravity CLI, agy, on a Mac with Apple silicon. Experimental. agy decides the steps, and TabSprite's confirmations and site rules still apply.",

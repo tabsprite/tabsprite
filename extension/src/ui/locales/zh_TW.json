@@ -85,6 +85,7 @@
   "usage.elsewhere": "請在該供應商的網站上查看用量。",
   "usage.site": "開啟用量頁面",
   "usage.siteHint": "該供應商不向 TabSprite 提供額度資訊。",
+  "usage.chatgptHint": "OpenAI 只在 ChatGPT 裡顯示訂閱的剩餘額度。",
   "usage.all": "全部用量",
   "antigravity.title": "Antigravity（預覽）",
   "antigravity.about": "在 Apple 晶片 Mac 上，透過 Google 的 Antigravity CLI（agy）用你的 Google 帳號執行任務。實驗功能。由 agy 決定步驟，TabSprite 的確認和網站規則仍然有效。",

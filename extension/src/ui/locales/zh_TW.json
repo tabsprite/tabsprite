@@ -89,7 +89,7 @@
   "usage.all": "全部用量",
   "antigravity.title": "Google 帳號（預覽）",
   "antigravity.name": "Google 帳號",
-  "antigravity.about": "在 Apple 晶片 Mac 上，用你的 Google 帳號執行任務。這項實驗功能透過 Google 的程式 Antigravity（agy）實現。具體步驟由 agy 決定，但提交、傳送、刪除等操作仍會依你的設定先徵求你的同意，你設定的網站規則也照常生效。",
+  "antigravity.about": "在使用 Apple 晶片的 Mac 上，可以用你的 Google 帳號來執行 TabSprite 的任務。這項實驗功能透過 Google 的程式 Antigravity（agy）實現。具體步驟由 agy 決定，但提交、傳送、刪除等操作仍會依你的設定先徵求你的同意，你設定的網站規則也照常生效。",
   "antigravity.terms": "agy 是 Google 的程式，適用 Google 的條款。登入憑證由 agy 自行保存，TabSprite 不會讀取。",
   "antigravity.termsLink": "Antigravity 條款",
   "antigravity.check": "檢查這台 Mac",

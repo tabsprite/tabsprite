@@ -89,7 +89,7 @@
   "usage.all": "All usage",
   "antigravity.title": "Google account (preview)",
   "antigravity.name": "Google account",
-  "antigravity.about": "Run tasks on your Google account, on a Mac with Apple silicon. Experimental, through Google's own program Antigravity (agy). agy decides the steps, but TabSprite still asks before it submits, sends or deletes anything, as you have set, and your site rules still apply.",
+  "antigravity.about": "On a Mac with Apple silicon, you can run TabSprite's tasks on your Google account. Experimental, through Google's own program Antigravity (agy). agy decides the steps, but TabSprite still asks before it submits, sends or deletes anything, as you have set, and your site rules still apply.",
   "antigravity.terms": "agy is Google's own program, under Google's terms. It keeps your sign-in itself. TabSprite never reads it.",
   "antigravity.termsLink": "Antigravity terms",
   "antigravity.check": "Check this Mac",

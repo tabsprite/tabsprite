@@ -29,8 +29,8 @@ const title = `TabSprite Helper ${version}`;
 const scripts = join(stage, 'scripts');
 rmSync(stage, { recursive: true, force: true });
 mkdirSync(scripts, { recursive: true });
-const host = join(scripts, 'tabsprite-host');
-copyFileSync(join(dist, 'tabsprite-host'), host);
+const host = join(scripts, 'tabsprite-helper');
+copyFileSync(join(dist, 'tabsprite-helper'), host);
 copyFileSync(join(here, 'postinstall'), join(scripts, 'postinstall'));
 const notices = [
   ['Node.js', join(dist, 'NODE_LICENSE')],
@@ -53,7 +53,7 @@ if (signed) {
 run('/usr/bin/codesign', '--verify', '--strict', host);
 
 // No payload: the host's own installer puts it in place, with its checks. macOS keeps no receipt of it.
-const component = join(stage, 'host.pkg');
+const component = join(stage, 'helper.pkg');
 run(
   '/usr/bin/pkgbuild',
   ...['--nopayload', '--scripts', scripts, '--identifier', HOST, '--version', version, component],
@@ -70,9 +70,9 @@ writeFileSync(
   <options customize="never" require-scripts="false" hostArchitectures="arm64" />
   <domains enable_anywhere="false" enable_currentUserHome="true" enable_localSystem="false" />
   <volume-check><allowed-os-versions><os-version min="13.5" /></allowed-os-versions></volume-check>
-  <choices-outline><line choice="host" /></choices-outline>
-  <choice id="host" title="TabSprite Helper"><pkg-ref id="${HOST}" /></choice>
-  <pkg-ref id="${HOST}" version="${version}">host.pkg</pkg-ref>
+  <choices-outline><line choice="helper" /></choices-outline>
+  <choice id="helper" title="TabSprite Helper"><pkg-ref id="${HOST}" /></choice>
+  <pkg-ref id="${HOST}" version="${version}">helper.pkg</pkg-ref>
 </installer-gui-script>
 `,
 );

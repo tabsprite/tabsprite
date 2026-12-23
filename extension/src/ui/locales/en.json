@@ -14,7 +14,7 @@
   "chatgpt.setup.updated": "TabSprite Helper updated. Refresh the connection in TabSprite settings.",
   "chatgpt.setup.checked": "TabSprite Helper and the Chrome registration match this extension ID.",
   "chatgpt.setup.removed": "This extension is no longer registered. Account files remain on this Mac.",
-  "chatgpt.setup.usage": "On an Apple silicon Mac, run tabsprite-host with --install, --check or --uninstall, followed by a Chrome extension ID when it is not the Chrome Web Store version. Use your normal account without sudo.",
+  "chatgpt.setup.usage": "On an Apple silicon Mac, run tabsprite-helper with --install, --check or --uninstall, followed by a Chrome extension ID when it is not the Chrome Web Store version. Use your normal account without sudo.",
   "chatgpt.setup.conflict": "The extension ID, existing registration or file permissions do not match. Check the previous installation before continuing.",
   "chatgpt.setup.missing": "TabSprite Helper or its registration is missing. Run --install with this extension ID.",
   "chatgpt.setup.signature": "TabSprite Helper failed the executable or signature check. Rebuild it from a trusted source.",

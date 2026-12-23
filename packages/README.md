@@ -27,7 +27,7 @@ pnpm --dir packages test
 ```
 
 The build creates a [Node single executable](https://nodejs.org/download/release/v26.15.1/docs/api/single-executable-applications.html)
-at `packages/dist/tabsprite-host`, signed ad hoc with the hardened runtime. The
+at `packages/dist/tabsprite-helper`, signed ad hoc with the hardened runtime. The
 same file contains the native messaging host and its [installer](../installers/macos/).
 Building leaves Chrome untouched.
 
@@ -55,14 +55,14 @@ a local build for it, without the package, run as your usual macOS user without
 
 ```sh
 EXTENSION_ID='replace-with-the-id-shown-by-chrome'
-packages/dist/tabsprite-host --install "$EXTENSION_ID"
-packages/dist/tabsprite-host --check "$EXTENSION_ID"
+packages/dist/tabsprite-helper --install "$EXTENSION_ID"
+packages/dist/tabsprite-helper --check "$EXTENSION_ID"
 ```
 
 Without an ID, each command means the Chrome Web Store version.
 
 The installer copies the executable and its caller restrictions to
-`~/Library/Application Support/TabSprite/NativeHost/`. It registers the absolute
+`~/Library/Application Support/TabSprite/Helper/`. It registers the absolute
 executable path with [Google Chrome](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging)
 at `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.tabsprite.chatgpt.json`.
 This registration applies across Chrome profiles for this macOS user. Only the
@@ -120,7 +120,7 @@ sign-in in place. See [how it works](../docs/subscriptions/antigravity-poc.md#ru
    registered. If revocation cannot be confirmed, review and revoke access in
    ChatGPT. Local sign-out deletes the session and retains the registration.
 2. In Terminal, run
-   `"$HOME/Library/Application Support/TabSprite/NativeHost/tabsprite-host" --uninstall`,
+   `"$HOME/Library/Application Support/TabSprite/Helper/tabsprite-helper" --uninstall`,
    followed by the extension ID for an unpacked copy. With the last ID, this
    removes the Chrome registration, the executable and the files beside it. It
    leaves account files intact and does not revoke a session.

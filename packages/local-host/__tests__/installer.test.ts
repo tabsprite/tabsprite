@@ -26,8 +26,8 @@ function fixture(t: TestContext) {
   const source = join(home, 'test-host');
   const support = join(home, 'Library', 'Application Support');
   const credentials = join(support, 'TabSprite', 'ChatGPT');
-  const folder = join(support, 'TabSprite', 'NativeHost');
-  const binary = join(folder, 'tabsprite-host');
+  const folder = join(support, 'TabSprite', 'Helper');
+  const binary = join(folder, 'tabsprite-helper');
   const hosts = join(support, 'Google', 'Chrome', 'NativeMessagingHosts');
   const registration = join(hosts, name);
   const env = { home, source, verify: (path: string) => readFileSync(path, 'utf8').startsWith('signed:') };
@@ -76,7 +76,7 @@ test('signature failure preserves the working host and registration and removes 
   assert.throws(() => manage('--install', id, env), { reason: 'signature' });
   assert.equal(readFileSync(binary, 'utf8'), 'signed:v1');
   assert.deepEqual(readFileSync(registration), before);
-  assert.deepEqual(readdirSync(folder).sort(), [name, 'tabsprite-host']);
+  assert.deepEqual(readdirSync(folder).sort(), [name, 'tabsprite-helper']);
   assert.equal(manage('--check', id, env), 'checked');
 });
 

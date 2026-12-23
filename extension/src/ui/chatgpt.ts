@@ -2,7 +2,8 @@ import type { Result } from '../../../packages/bridge-protocol/index';
 
 export const CHATGPT_PORT = 'tabsprite.chatgpt.poc';
 /** The package of the latest release; `release.yml` gives it this name. */
-export const HOST_PACKAGE = 'https://github.com/tabsprite/tabsprite/releases/latest/download/TabSprite-Helper-macOS.pkg';
+export const HOST_PACKAGE =
+  'https://github.com/tabsprite/tabsprite/releases/latest/download/TabSprite-Helper-macOS.pkg';
 export type PlanCommand =
   | { op: 'status' | 'signIn' | 'signInOther' }
   | { op: 'signOut' | 'models'; accountRef: string }

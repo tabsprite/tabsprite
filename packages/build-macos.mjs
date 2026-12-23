@@ -13,7 +13,7 @@ const SHA256 = '61736b6519adcc3142aba5a7cffe0763cd750f96b58a27ea4c95f109d9fe6515
 const id = process.argv[2];
 if (process.platform !== 'darwin' || process.arch !== 'arm64') throw new Error('Build on Apple silicon macOS.');
 if (id !== undefined && !/^[a-p]{32}$/.test(id)) throw new Error('Pass the exact Chrome extension ID.');
-const binary = resolve('dist/tabsprite-host');
+const binary = resolve('dist/tabsprite-helper');
 const config = resolve('dist/sea-config.json');
 const run = (command, args) => execFileSync(command, args, { stdio: 'inherit' });
 
@@ -39,7 +39,7 @@ const node = await officialNode();
 writeFileSync(
   config,
   JSON.stringify({
-    main: resolve('dist/host.cjs'),
+    main: resolve('dist/helper.cjs'),
     output: binary,
     disableExperimentalSEAWarning: true,
     execArgvExtension: 'none',

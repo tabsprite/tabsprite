@@ -25,7 +25,7 @@ async function main() {
   if (manifest.name !== HOST || manifest.path !== process.argv[1] || !manifest.allowed_origins?.includes(origin))
     throw new Error();
   const directory = join(homedir(), 'Library', 'Application Support', 'TabSprite', 'ChatGPT');
-  enableLog(join(directory, 'host.log'));
+  enableLog(join(directory, 'helper.log'));
   const vault = new Vault(directory);
   await serve(
     frames(process.stdin),

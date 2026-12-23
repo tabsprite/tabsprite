@@ -93,7 +93,7 @@ function HostInstall({ open }: { open: boolean }) {
         <>
           <p className="mt-3 text-nb-muted">{t('chatgpt.unpacked')}</p>
           <code className="mt-2 block select-all break-all">
-            {`"$HOME/Library/Application Support/TabSprite/NativeHost/tabsprite-host" --install ${chrome.runtime.id}`}
+            {`"$HOME/Library/Application Support/TabSprite/Helper/tabsprite-helper" --install ${chrome.runtime.id}`}
           </code>
         </>
       )}

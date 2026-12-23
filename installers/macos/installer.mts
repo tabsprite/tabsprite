@@ -15,7 +15,7 @@ import { isAbsolute, join } from 'node:path';
 import { HOST } from '../../packages/bridge-protocol/index.ts';
 
 const filename = HOST + '.json';
-const executable = 'tabsprite-host';
+const executable = 'tabsprite-helper';
 // Copied here by the package, which embeds Node and other projects' code.
 const licences = 'THIRD_PARTY_LICENSES.txt';
 const valid = (id: string) => /^[a-p]{32}$/.test(id);
@@ -37,7 +37,7 @@ export function manifest(path: string, ids: string[]) {
     JSON.stringify(
       {
         name: HOST,
-        description: 'TabSprite ChatGPT host',
+        description: 'TabSprite Helper',
         path,
         type: 'stdio',
         allowed_origins: ids.map(id => 'chrome-extension://' + id + '/'),
@@ -90,11 +90,11 @@ export function manage(action: Action, id: string, { home, source, verify }: Env
   if (!actions.includes(action) || !valid(id) || !isAbsolute(home)) throw new InstallerError('usage');
   const support = ensure(home, ['Library', 'Application Support'], install);
   const hosts = ensure(support, ['Google', 'Chrome', 'NativeMessagingHosts'], install);
-  const directory = join(support, 'TabSprite', 'NativeHost');
+  const directory = join(support, 'TabSprite', 'Helper');
   const path = join(directory, executable);
   const registration = join(hosts, filename);
   const inChrome = registered(registration, path);
-  ensure(support, ['TabSprite', 'NativeHost'], install);
+  ensure(support, ['TabSprite', 'Helper'], install);
   const sidecar = join(directory, filename);
   const managed = registered(sidecar, path);
   const installed = present(path);

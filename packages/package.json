@@ -1,6 +1,6 @@
 {
   "name": "tabsprite-native",
-  "version": "0.0.8",
+  "version": "0.0.9",
   "private": true,
   "sideEffects": false,
   "type": "module",
@@ -12,7 +12,7 @@
   "scripts": {
     "type-check": "tsc --noEmit",
     "test": "node --test local-host/__tests__/*.test.ts",
-    "build": "esbuild local-host/main.ts --bundle --platform=node --target=node26 --format=cjs --outfile=dist/host.cjs",
+    "build": "esbuild local-host/main.ts --bundle --platform=node --target=node26 --format=cjs --outfile=dist/helper.cjs",
     "macos": "pnpm build && node build-macos.mjs",
     "pkg": "node ../installers/macos/package.mjs"
   },

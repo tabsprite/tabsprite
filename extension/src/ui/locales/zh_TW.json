@@ -14,7 +14,7 @@
   "chatgpt.setup.updated": "已更新 TabSprite 助手。請在 TabSprite 設定中重新整理連線。",
   "chatgpt.setup.checked": "TabSprite 助手和 Chrome 註冊資訊均符合此擴充功能 ID。",
   "chatgpt.setup.removed": "已取消此擴充功能的註冊。帳號檔案仍保留在這台 Mac 上。",
-  "chatgpt.setup.usage": "請在 Apple 晶片 Mac 上使用一般帳號執行 tabsprite-host，參數為 --install、--check 或 --uninstall。若不是 Chrome 線上應用程式商店版，後面還要加上擴充功能 ID。請勿使用 sudo。",
+  "chatgpt.setup.usage": "請在 Apple 晶片 Mac 上使用一般帳號執行 tabsprite-helper，參數為 --install、--check 或 --uninstall。若不是 Chrome 線上應用程式商店版，後面還要加上擴充功能 ID。請勿使用 sudo。",
   "chatgpt.setup.conflict": "擴充功能 ID、原有註冊資訊或檔案權限不符。請先檢查先前的安裝。",
   "chatgpt.setup.missing": "找不到 TabSprite 助手或註冊資訊。請使用此擴充功能 ID 執行 --install。",
   "chatgpt.setup.signature": "TabSprite 助手未通過執行檔或簽章檢查。請使用可信來源重新建置。",

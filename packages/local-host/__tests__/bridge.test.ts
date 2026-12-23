@@ -103,7 +103,7 @@ test('mismatch, missing handshake and duplicate ID cannot invoke another operati
     assert.equal(calls, 0);
   }
 });
-const packagePath = resolve('dist/tabsprite-host');
+const packagePath = resolve('dist/tabsprite-helper');
 test(
   'installed macOS host survives upgrade, enforces its exact caller and answers over stdio without credentials',
   {
@@ -132,7 +132,7 @@ test(
     const binary = JSON.parse(readFileSync(registration, 'utf8')).path;
     assert.equal(
       binary,
-      join(home.path, 'Library', 'Application Support', 'TabSprite', 'NativeHost', 'tabsprite-host'),
+      join(home.path, 'Library', 'Application Support', 'TabSprite', 'Helper', 'tabsprite-helper'),
     );
     const other = origin.replace(/[a-p](?=\/$)/, letter => (letter === 'a' ? 'b' : 'a'));
     assert.notEqual(other, origin);

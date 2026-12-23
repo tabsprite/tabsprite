@@ -122,7 +122,7 @@ export function GoogleStartCard({ then, onKey }: { then: MessageKey; onKey: () =
               <summary className="cursor-pointer">{t('google.unpacked')}</summary>
               <p className="mt-1">{t('chatgpt.unpacked')}</p>
               <code className="mt-1 block select-all break-all">
-                {`"$HOME/Library/Application Support/TabSprite/NativeHost/tabsprite-host" --install ${chrome.runtime.id}`}
+                {`"$HOME/Library/Application Support/TabSprite/Helper/tabsprite-helper" --install ${chrome.runtime.id}`}
               </code>
             </details>
           )}

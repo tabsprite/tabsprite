@@ -53,6 +53,30 @@ describe('PromptBroker', () => {
     expect(await b.answer(open.prompt.id, 'decline')).toBe(false);
   });
 
+  it('keeps the picture of a possible payment out of the events, and only while the card is open', async () => {
+    const { b, events } = broker();
+    const ask = (more: object) =>
+      b
+        .userPrompt()
+        .confirm({ ...request, category: 'pay', canRemember: false, ...more }, new AbortController().signal);
+    const opened = () => {
+      const last = events.findLast(([, e]) => e.type === 'prompt_open')![1];
+      return (last as Extract<PanelEventBody, { type: 'prompt_open' }>).prompt;
+    };
+    const pending = ask({ unsure: 'why', picture: 'PNG' });
+    const { id, data } = opened();
+    expect(data.unsure).toBe('why');
+    expect(JSON.stringify(events)).not.toContain('PNG');
+    expect(b.pictureOf(id)).toBe('PNG');
+    await b.answer(id, 'handover');
+    expect(await pending).toBe('handover');
+    expect(b.pictureOf(id)).toBeUndefined();
+    // Only a possible payment can be taken over.
+    const other = ask({});
+    await b.answer(opened().id, 'handover');
+    expect(await other).toBe('decline');
+  });
+
   it('withdraws a card when its wait ends, and declines', async () => {
     const { b, events } = broker();
     const abort = new AbortController();

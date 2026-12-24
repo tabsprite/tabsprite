@@ -27,11 +27,18 @@ export interface BrokerHooks {
 
 export class PromptBroker {
   #open = new Map<string, Waiting>();
+  /** Pictures of open cards. They are kept out of the events, which are stored. */
+  readonly #pictures = new Map<string, string>();
 
   constructor(readonly hooks: BrokerHooks) {}
 
   promptsOf(conversationId: string): OpenPrompt[] {
     return [...this.#open.values()].filter(w => w.prompt.conversationId === conversationId).map(w => w.prompt);
+  }
+
+  /** The page a card is about, as a base64 PNG, while the card is open. */
+  pictureOf(promptId: string): string | undefined {
+    return this.#pictures.get(promptId);
   }
 
   /** Opens a card and waits for its answer, or until `signal` ends the wait. */
@@ -40,7 +47,7 @@ export class PromptBroker {
     kind: OpenPrompt['kind'],
     data: Record<string, unknown>,
     signal: AbortSignal,
-    options: { tabId?: number; check?: (answer: unknown) => Promise<string | null> } = {},
+    options: { tabId?: number; check?: (answer: unknown) => Promise<string | null>; picture?: string } = {},
   ): Promise<T | 'withdrawn'> {
     const prompt: OpenPrompt = {
       id: newId(),
@@ -53,6 +60,7 @@ export class PromptBroker {
     return new Promise(resolve => {
       if (signal.aborted) return resolve('withdrawn');
       this.#open.set(prompt.id, { prompt, resolve: a => resolve(a as T), check: options.check });
+      if (options.picture) this.#pictures.set(prompt.id, options.picture);
       this.hooks.emit(conversationId, { type: 'prompt_open', prompt });
       this.hooks.waiting(conversationId, this.promptsOf(conversationId));
       signal.addEventListener('abort', () => {
@@ -88,6 +96,7 @@ export class PromptBroker {
     const waiting = this.#open.get(promptId);
     if (!waiting) return false;
     this.#open.delete(promptId);
+    this.#pictures.delete(promptId);
     const conversationId = waiting.prompt.conversationId;
     this.hooks.emit(conversationId, { type: 'prompt_closed', id: promptId, outcome });
     this.hooks.waiting(conversationId, this.promptsOf(conversationId));
@@ -121,13 +130,15 @@ export class PromptBroker {
             intent: request.intent,
             reason: request.reason,
             canRemember: request.canRemember,
+            ...(request.unsure !== undefined ? { unsure: request.unsure } : {}),
           },
           signal,
-          { tabId: request.tabId },
+          { tabId: request.tabId, picture: request.picture },
         );
         if (answer === 'withdrawn') return 'decline';
         if (answer === 'approve-remember' && request.canRemember && request.site)
           await this.hooks.remember(request.site);
+        if (answer === 'handover' && request.unsure !== undefined) return answer;
         return answer === 'approve' || answer === 'approve-remember' ? answer : 'decline';
       },
       ask: async (request: AskRequest, signal: AbortSignal): Promise<AskAnswer> => {

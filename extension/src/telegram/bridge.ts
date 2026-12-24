@@ -4,7 +4,7 @@
 import { t } from '@src/ui/i18n';
 import type { PanelConnection, RunManager } from '@src/extension/run-manager';
 import type { ProviderConfig, Settings } from '@src/store/settings';
-import type { DisplayEntry, PanelEvent, PanelEventBody } from '@src/ui/protocol';
+import type { DisplayEntry, OpenPrompt, PanelEvent, PanelEventBody } from '@src/ui/protocol';
 import type { LivePair, RunStatus } from '@src/store/types';
 import type { Button, Keyboard, TelegramUpdate } from './bot-api';
 import { fromMarkdown } from './markdown';
@@ -21,6 +21,7 @@ import {
   hasEnded,
   hostOf,
   isMidStep,
+  isUnsure,
   lastTab,
   plain,
   readButton,
@@ -116,6 +117,8 @@ export interface BridgeHooks {
   edit(messageId: number, text: string, buttons?: Keyboard): Promise<void>;
   /** Sends the owner a picture. Whether it was delivered. */
   photo(image: Blob, caption: string, threadId?: number): Promise<boolean>;
+  /** Whether a question about a possible payment or access grant comes with a picture of the page. */
+  pictures(): Promise<boolean>;
   /** Tells Telegram that a pressed button was handled, with a short note. */
   answerPress(pressId: string, note?: string): Promise<void>;
   update(change: (state: TelegramState) => TelegramState): Promise<void>;
@@ -139,7 +142,7 @@ export function containsCardNumber(text: string): boolean {
   });
 }
 
-type Manager = Pick<RunManager, 'handle' | 'snapshot' | 'isRunning' | 'capture'> & {
+type Manager = Pick<RunManager, 'handle' | 'snapshot' | 'isRunning' | 'capture' | 'promptPicture'> & {
   scope: Pick<RunManager['scope'], 'tabsOf'>;
 };
 type Snapshot = Extract<PanelEventBody, { type: 'snapshot' }>;
@@ -464,7 +467,7 @@ class Lane {
       case 'prompt_open':
         if (this.#task && !this.#cards.has(event.prompt.id)) {
           const card = cardMessage(event.prompt);
-          this.#cards.set(event.prompt.id, { ...card, sent: this.#deliver(card.text, card.buttons) });
+          this.#cards.set(event.prompt.id, { ...card, sent: this.#ask(event.prompt, card) });
         }
         return;
       case 'prompt_closed':
@@ -496,6 +499,17 @@ class Lane {
         .handle(this.#connection, { type: 'subscribe', tabId: tabId ?? -1, conversationId })
         .catch(error => console.error('[telegram] queued messages not read', error));
     await this.#report('interrupted');
+  }
+
+  /** Sends a card. The picture for an unsure step goes before it, so the buttons are the last thing in the chat. */
+  async #ask(prompt: OpenPrompt, card: { text: string; buttons: Button[] }): Promise<number | null> {
+    if (isUnsure(prompt) && (await this.hooks.pictures())) {
+      const picture = await this.manager.promptPicture(prompt.id);
+      if (picture) await this.hooks.photo(picture, plain(prompt.data.site, 200), this.threadId);
+      // Answered at the computer meanwhile.
+      if (!this.#cards.has(prompt.id)) return null;
+    }
+    return this.#deliver(card.text, card.buttons);
   }
 
   /** The card was answered, here or at the computer, or withdrawn: its message says so and loses its buttons. */

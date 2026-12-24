@@ -39,7 +39,7 @@ Try a task of your own on a site you use.
 - **Stay connected.** Pair your own Telegram bot to send tasks, follow progress, answer questions and get results on your phone.
 - **Choose your model.** Use a cloud provider with your API key or a local model through Ollama or LM Studio. On a Mac with Apple silicon, you can also use your ChatGPT plan (experimental): **Settings → ChatGPT plan** has the download and the steps.
 - **Review changes.** In Ask mode, TabSprite asks before changes it detects, such as submitting a form. Detection is best effort. [Site permissions](#stay-safe) can change when it asks.
-- **Handle sensitive steps yourself.** Payments, sign-ins, passwords and account access requests go back to you at the computer.
+- **Handle sensitive steps yourself.** Payments, sign-ins, passwords and account access requests go back to you at the computer. When TabSprite can't tell whether a step is a payment or grants access, it asks you first, also in Telegram.
 
 ## Install
 
@@ -94,7 +94,7 @@ The `/model` menu shows model names, provider names when needed and supported re
 
 **Approvals.** Remote tasks always run in Ask mode. When TabSprite asks about a change, review the action and destination before choosing **Allow** or **Deny**. **Allow on this site** appears only when the site setting can be remembered. Sensitive steps have no approval buttons in Telegram.
 
-**Screenshots.** TabSprite sends a screenshot to Telegram only when you ask. It covers password fields and other values hidden from the agent. Everything else on the page is visible. Telegram stores the picture like any message. A page waiting for an answer can't be captured.
+**Screenshots.** TabSprite sends a screenshot to Telegram when you ask, and when it can't tell whether a step pays for something or grants access and asks you. You can turn the second one off in **Settings → Telegram**. It covers password fields and other values hidden from the agent. Everything else on the page is visible. Telegram stores the picture like any message. A page waiting for an answer can't be captured.
 
 ## How it works
 

@@ -1,5 +1,6 @@
 // The host interfaces the core works through. Core code never imports Puppeteer or chrome.*; host/ implements these for
 // the Chrome extension, and unit tests implement them with recorded payloads.
+import type { SensitiveCategory } from '../protocol/results';
 
 /** A CDP session: undefined is the tab's root session. */
 export type SessionId = string | undefined;
@@ -142,6 +143,35 @@ export interface ConfirmRequest {
    * Ask; otherwise for submit only.
    */
   canRemember: boolean;
+  /** Set when it is not known whether the action pays or grants access, and the user is asked: why it is not known. */
+  unsure?: string;
+  /** With `unsure`: the page with the target outlined, as a base64 PNG. Secret fields are painted over. */
+  picture?: string;
+}
+
+/** An action that a word in its name makes suspect, put to the host: what does it do? Page text is untrusted. */
+export interface ActionQuestion {
+  tabId: number;
+  suspected: SensitiveCategory;
+  action: string;
+  role: string;
+  name: string;
+  /** The tab's address. */
+  url: string;
+  /** Where the action sends the page, when it is a link or submits a form. */
+  destination?: string;
+  /** Whether it submits a form, and how. */
+  submits?: string;
+  /** An amount next to it. */
+  money?: string;
+  /** The text around it. */
+  nearby: string;
+}
+
+/** `nothing` only when the action surely pays, grants, deletes, sends and changes nothing. */
+export interface ActionVerdict {
+  does: 'nothing' | 'pay' | 'grant' | 'delete' | 'submit' | 'unsure';
+  why: string;
 }
 
 /** A write the gate classified, put to the host's policy. */
@@ -161,7 +191,8 @@ export interface WriteDecision {
   canRemember: boolean;
 }
 
-export type ConfirmAnswer = 'approve' | 'approve-remember' | 'decline';
+/** `handover`: the user does the step themselves; only for an action that may be a payment or an access grant. */
+export type ConfirmAnswer = 'approve' | 'approve-remember' | 'decline' | 'handover';
 
 /** A step handed to the user. */
 export interface AskRequest {

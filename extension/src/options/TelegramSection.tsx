@@ -2,7 +2,7 @@
 // disconnects it. The worker makes every change; this page reads the stored state and never shows the token.
 import { useCallback, useEffect, useState } from 'react';
 import { encode } from 'uqr';
-import { Button, Field, Input, Notice } from '@src/ui/components';
+import { Button, Field, Input, Notice, Switch } from '@src/ui/components';
 import { useStorage } from '@src/ui/hooks';
 import { t } from '@src/ui/i18n';
 import { PAIRING_URL } from '@src/telegram/pairing';
@@ -250,6 +250,15 @@ function ConnectedCard({ state, busy, send, failure }: Request & { state: Telegr
           {t('telegram.disconnect')}
         </Button>
       </SettingsRow>
+      {state.owner ? (
+        <SettingsRow label={t('telegram.pictures')} description={t('telegram.picturesHint')}>
+          <Switch
+            aria-label={t('telegram.pictures')}
+            checked={state.pictures !== false}
+            onChange={on => void send({ op: 'pictures', on })}
+          />
+        </SettingsRow>
+      ) : null}
       {failure}
     </SettingsCard>
   );

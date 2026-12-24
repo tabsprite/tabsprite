@@ -36,6 +36,8 @@ export interface TelegramState extends ThreadState {
   /** One conversation and task per Telegram thread, when the bot uses threads. */
   threads?: Record<string, ThreadState>;
   problem: TelegramProblem | null;
+  /** False when a question about a possible payment or access grant comes without a picture of the page. */
+  pictures?: boolean;
 }
 
 export interface RemoteTask {
@@ -131,6 +133,7 @@ export type TelegramRequest =
   | { op: 'new-code' }
   | { op: 'retry' }
   | { op: 'disconnect' }
+  | { op: 'pictures'; on: boolean }
   /** Shows a QR code, looks whether it was scanned, connects the account that did, or gives it up. */
   | { op: 'qr-start' | 'qr-poll' | 'qr-confirm' | 'qr-cancel' };
 

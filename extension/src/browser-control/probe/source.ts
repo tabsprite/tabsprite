@@ -180,6 +180,7 @@ export interface ProbeApi {
   activeIn(root: Node): Element | null;
   documentFocused(): boolean;
   formFacts(el: Element): FormFacts;
+  nearby(el: Element): string;
   defaultButtonOf(el: Element): Element | null;
   approximateName(el: Element): string;
   labelFor(input: Element): Element | null;
@@ -738,6 +739,17 @@ export function probeMain(): void {
         form,
         money,
       };
+    },
+
+    /** The text around the element: its own block, or the first larger one that says something. */
+    nearby(el: Element) {
+      let box: Element | null = el;
+      let text = '';
+      for (let i = 0; box && box !== document.body && i < 6 && text.length < 200; i++) {
+        text = shownText(box, 600);
+        box = box.parentElement;
+      }
+      return text;
     },
 
     /** The first rendered label of a checkbox or radio (a wrapping label, or one whose for names it). */

@@ -94,6 +94,7 @@ export function startTelegram(manager: RunManager): void {
         await sendPhoto(token, owner, image, caption, undefined, threadId);
         return true;
       })) ?? false,
+    pictures: async () => (await telegramStorage.get())?.pictures !== false,
     answerPress: async (pressId, note) => {
       const state = await telegramStorage.get();
       // Telegram refuses a late one, such as a press made while Chrome was closed; nothing is lost by it.
@@ -202,6 +203,10 @@ export function startTelegram(manager: RunManager): void {
         if (!state || state.owner) return { ok: false, error: 'failed' };
         await updateState(state.token, s => ({ ...s, pairing: newPairing() }));
         await poller.start();
+        return { ok: true };
+      case 'pictures':
+        if (!state) return { ok: false, error: 'failed' };
+        await updateState(state.token, s => ({ ...s, pictures: command.on }));
         return { ok: true };
       case 'retry':
         if (!state) return { ok: false, error: 'failed' };

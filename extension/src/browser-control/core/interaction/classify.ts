@@ -58,6 +58,10 @@ export const PAY_WORDS = vocabulary(
     '訂閱',
     '轉帳',
     '轉賬',
+    '提交订单',
+    '提交訂單',
+    '确认订单',
+    '確認訂單',
   ],
 );
 export const DELETE_WORDS = vocabulary(
@@ -182,6 +186,29 @@ const NO_PRODUCT =
 /** An address that may order or pay when it is opened. "buy" counts alone, not in the name of a page ("buy-iphone"). */
 const ORDER_PATH =
   /(?:^|[/_.-])(?:pay|payments?|purchase|check[_-]?out|order|place[_-]?order|subscribe|cart|basket|add[_-]?to[_-]?(?:cart|bag)|buy[_-]?(?:now|it)|(?:1|one)[_-]?click|confirm|delete|remove|cancel)(?:$|[/_.-])|\/buy(?:$|[/.])/i;
+/**
+ * Names that are the payment itself. These are the user's step whatever a model thinks of them; other names with
+ * payment words can also belong to a page about paying.
+ */
+const PAY_COMMANDS = new RegExp(
+  `^(?:${[
+    '(?:pay|buy|order|book)(?: it)? now',
+    'pay',
+    '(?:buy|pay|order) (?:with|using|via) .{1,40}',
+    '(?:place|complete|submit|confirm)(?: (?:the|your|my))? (?:order|purchase|payment|booking)',
+    'confirm (?:and|&) pay',
+    'transfer money',
+    '(?:立即|马上|馬上|确认|確認|去|一键|一鍵)?(?:支付|付款|下单|下單)',
+    '(?:立即|马上|馬上|确认|確認|一键|一鍵)(?:购买|購買|订阅|訂閱|转账|轉帳|轉賬|充值|儲值)',
+    '(?:提交|确认|確認)(?:订单|訂單)',
+  ].join('|')})[\\s\\d.,:!$€£¥￥₹₩]*(?:USD|EUR|GBP|JPY|CNY|RMB|元|円)?$`,
+  'i',
+);
+/** The same for granting access, deleting and sending: the whole name is the act. */
+const GRANT_COMMANDS =
+  /^(?:authori[sz]e|(?:allow|grant|give) access|(?:确认|確認|同意|立即)?(?:授权|授權)|允许访问|授予访问|允許存取|允許訪問|授予存取|授予訪問)$/i;
+const DELETE_COMMANDS = new RegExp(`^(?:${DELETE_WORDS.source})$`, 'i');
+const SUBMIT_COMMANDS = /^(?:submit|send|publish|post|提交|发送|发布|送出|傳送|發送|發佈|發布)$/i;
 const DELETE_CLASSES = /(^|[\s_-])(delete|remove|destroy|trash|discard)([\s_-]|$)/i;
 
 export interface ClassifyInput {
@@ -198,6 +225,8 @@ export interface ClassifyInput {
 export interface Classification {
   category: SensitiveCategory | null;
   reason: string;
+  /** Known by the whole name or by the form it submits, not only by a word in the name, which a judge has to weigh. */
+  certain?: boolean;
 }
 
 /**
@@ -231,7 +260,7 @@ function opensProductPage(name: string, facts: FormFacts): boolean {
  */
 function byName(name: string, money: string, url?: string, choice = false): Classification | null {
   // Cancelling a subscription is destructive, not a payment, though the Chinese phrase holds the word for subscribing.
-  if (!choice && PAY_WORDS.test(name.replace(/取消(?:订阅|訂閱)/g, '')))
+  if (!choice && (PAY_COMMANDS.test(name.trim()) || PAY_WORDS.test(name.replace(/取消(?:订阅|訂閱)/g, ''))))
     return { category: 'pay', reason: `the name ${quote(name)} is payment vocabulary` };
   // Grant before submit, so a consent form's submit button is a grant.
   if (GRANT_WORDS.test(name)) return { category: 'grant', reason: `the name ${quote(name)} grants access` };
@@ -265,6 +294,7 @@ export function classify(input: ClassifyInput): Classification {
     if (!facts.form && facts.textEntry && !facts.searchField) {
       return {
         category: 'submit',
+        certain: true,
         reason: 'Enter in a text field with no form (a chat or comment box sends on Enter)',
       };
     }
@@ -277,11 +307,13 @@ export function classify(input: ClassifyInput): Classification {
     );
     for (const button of names) {
       const named = byName(button, facts.money, input.url);
-      if (named) return { ...named, reason: `Enter submits the form through ${quote(button)}: ${named.reason}` };
+      if (named)
+        return { ...named, certain: true, reason: `Enter submits the form through ${quote(button)}: ${named.reason}` };
     }
     if (facts.form.search) return { category: null, reason: 'a search form' };
     return {
       category: 'submit',
+      certain: true,
       reason: `Enter submits the form (${facts.form.method.toUpperCase()} ${quote(facts.form.action)})`,
     };
   }
@@ -290,16 +322,35 @@ export function classify(input: ClassifyInput): Classification {
   // Only the browser's own radio button: an element with the role can do anything when it is clicked.
   const choice = facts.tag === 'input' && facts.type === 'radio';
   const named = byName(name, facts.money, input.url, choice);
-  if (named) return named;
+  if (named?.category === 'pay') {
+    const submits = facts.submitter && facts.form?.method === 'post' && PAY_WORDS.test(name);
+    return { ...named, certain: submits || (!facts.pageLink && PAY_COMMANDS.test(name)) };
+  }
+  // A form that is sent, other than a search, does what its button says.
+  const sends = facts.submitter && !!facts.form && !facts.form.search;
+  const certain = (commands: RegExp) => sends || (!facts.pageLink && commands.test(name));
+  if (named?.category === 'grant') {
+    return { ...named, certain: certain(GRANT_COMMANDS) || (!facts.pageLink && onConsentPage(input.url)) };
+  }
+  if (named) return { ...named, certain: certain(DELETE_COMMANDS) };
   if (DELETE_CLASSES.test(facts.classes))
-    return { category: 'delete', reason: `its class or test ID (${quote(facts.classes, 80)}) is destructive` };
-  if (facts.submitter && facts.form && !facts.form.search) {
+    return {
+      category: 'delete',
+      certain: sends,
+      reason: `its class or test ID (${quote(facts.classes, 80)}) is destructive`,
+    };
+  if (sends && facts.form) {
     return {
       category: 'submit',
+      certain: true,
       reason: `it submits its form (${facts.form.method.toUpperCase()} ${quote(facts.form.action)})`,
     };
   }
   if (SUBMIT_WORDS.test(name) && !facts.form?.search && !COOKIE_REJECT.test(name))
-    return { category: 'submit', reason: `the name ${quote(name)} is submission vocabulary` };
+    return {
+      category: 'submit',
+      certain: certain(SUBMIT_COMMANDS),
+      reason: `the name ${quote(name)} is submission vocabulary`,
+    };
   return { category: null, reason: 'not submit, pay or delete' };
 }

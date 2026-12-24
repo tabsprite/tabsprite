@@ -157,9 +157,32 @@ describe('a card', () => {
     ];
     for (const step of steps) {
       expect(cardMessage(step)).toMatchObject({ text: expect.stringContaining('at the computer'), buttons: [] });
-      for (const action of ['allow', 'always', 'deny', 'skip'] as const)
+      for (const action of ['allow', 'always', 'deny', 'skip', 'go', 'mine', 'stop'] as const)
         expect(answerFor(action, step)).toBeUndefined();
     }
+  });
+
+  it('for a possible payment asks to go on, and never offers what a write does', () => {
+    const unsure = prompt('write-card', { ...write, category: 'pay', unsure: 'the page does not say' });
+    const { text, buttons } = cardMessage(unsure);
+    for (const part of ['click button "Send"', 'on mail.com', 'the page does not say']) expect(text).toContain(part);
+    expect(buttons.map(b => b.data)).toEqual([`go:${ID}`, `mine:${ID}`, `stop:${ID}`]);
+    expect(answerFor('go', unsure)).toBe('approve');
+    expect(answerFor('mine', unsure)).toBe('handover');
+    expect(answerFor('stop', unsure)).toBe('decline');
+    for (const action of ['allow', 'always', 'deny', 'skip'] as const)
+      expect(answerFor(action, unsure)).toBeUndefined();
+    for (const action of ['go', 'mine', 'stop'] as const) {
+      expect(answerFor(action, prompt('write-card', write))).toBeUndefined();
+      expect(answerFor(action, prompt('write-card', { ...write, unsure: 'x' }))).toBeUndefined();
+    }
+  });
+
+  it('for a possible access grant asks the same way, about access', () => {
+    const { text, buttons } = cardMessage(prompt('write-card', { ...write, category: 'grant', unsure: '' }));
+    expect(text).toContain('Does this grant access?');
+    expect(text).not.toContain('pays');
+    expect(buttons.map(b => b.data)).toEqual([`go:${ID}`, `mine:${ID}`, `stop:${ID}`]);
   });
 
   it('takes only the answers it offers', () => {

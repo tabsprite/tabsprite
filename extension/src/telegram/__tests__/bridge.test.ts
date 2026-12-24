@@ -113,8 +113,10 @@ function setup(initial: Partial<TelegramState> = {}, configuredProviders: Provid
     url: 'https://a.com/x?key=1',
     title: 'My\npage',
   }));
+  const promptPicture = vi.fn(async (_: string): Promise<Blob | null> => new Blob(['x']));
   const manager = {
     capture,
+    promptPicture,
     isRunning: (id: string) => running.has(id),
     scope: { tabsOf: async (id: string) => tabs.get(id) ?? [] },
     snapshot: async (id: string) =>
@@ -211,6 +213,7 @@ function setup(initial: Partial<TelegramState> = {}, configuredProviders: Provid
       }
       return delivered;
     },
+    pictures: async () => state.pictures !== false,
     answerPress: async (_: string, note?: string) => void pressed.push(note),
     update: async (change: (s: TelegramState) => TelegramState) => void (state = change(state)),
     openTab: vi.fn(async () => 9),
@@ -245,6 +248,7 @@ function setup(initial: Partial<TelegramState> = {}, configuredProviders: Provid
     photos,
     photoThreads,
     capture,
+    promptPicture,
     pressed,
     lastId: () => messageId,
     /** The owner writes now, after everything the bot sent, unless an earlier message ID is given. */
@@ -445,6 +449,60 @@ describe('a write', () => {
     await s.press('allow:gone', 55);
     expect(s.commands).toEqual([]);
     expect(s.edits).toEqual([[55, 'old card\n\nNo longer open']]);
+  });
+});
+
+describe('a possible payment', () => {
+  const ASK = {
+    category: 'pay',
+    action: 'click',
+    target: 'button "Continue"',
+    site: 'a.com',
+    reason: 'r',
+    unsure: 'w',
+  };
+
+  it.each([
+    ['go', 'approve', 'Allowed'],
+    ['mine', 'handover', 'at the computer'],
+    ['stop', 'decline', 'Denied'],
+  ])('comes with a picture and is decided with the %s button', async (action, answer, outcome) => {
+    const s = setup();
+    await s.tell('one');
+    s.ask('write-card', ASK);
+    await s.settle();
+    expect(s.photos).toEqual(['a.com']);
+    expect(s.keyboards.at(-1)).toHaveLength(3);
+    await s.press(`${action}:p1`);
+    await s.settle();
+    expect(s.commands.at(-1)).toEqual({ type: 'answer', promptId: 'p1', answer });
+    expect(s.edits.at(-1)![1]).toContain(outcome);
+  });
+
+  it('comes without a picture when that is turned off, and still asks when there is none', async () => {
+    const off = setup({ pictures: false });
+    await off.tell('one');
+    off.ask('write-card', ASK);
+    await off.settle();
+    expect(off.promptPicture).not.toHaveBeenCalled();
+    expect(off.said.at(-1)).toContain('Continue');
+    const none = setup();
+    none.promptPicture.mockResolvedValue(null);
+    await none.tell('one');
+    none.ask('write-card', ASK);
+    await none.settle();
+    expect(none.photos).toEqual([]);
+    expect(none.keyboards.at(-1)).toHaveLength(3);
+  });
+
+  it('sends no picture for any other card', async () => {
+    const s = setup();
+    await s.tell('one');
+    s.ask('write-card', { category: 'submit', site: 'a.com' });
+    s.ask('handover', { reason: 'pay', site: 'a.com' }, 'c1', 'p2');
+    await s.settle();
+    expect(s.promptPicture).not.toHaveBeenCalled();
+    expect(s.photos).toEqual([]);
   });
 });
 

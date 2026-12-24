@@ -3,6 +3,7 @@
 import { AgentLoop, REASONING_DROPPED, STOPPED_BY_USER, STOPPED_NOTE } from '@src/agent/loop';
 import type { LoopEnd } from '@src/agent/loop';
 import type { HostPort } from '@src/agent/ports';
+import type { ResolvedModel } from '@src/agent/run';
 import type { Session, UserStepDetails } from '@src/browser-control';
 import { agentSystemPrompt } from '@src/agent/prompt';
 import { toolsForRun } from '@src/agent/tools';
@@ -46,9 +47,10 @@ import type { AttachmentRef, PanelCommand, PanelEventBody } from '@src/ui/protoc
 import { createAgentSession, layerPort } from './agent-session';
 import { TabScope } from './bindings';
 import { PageBorder, injectBorder, listenForBorder } from './border';
-import { captureTab } from './capture';
+import { captureTab, toJpeg } from './capture';
 import type { Capture } from './capture';
 import { addPromptRoute, controllerReady } from './layer';
+import { judgeAction } from './action-judge';
 import { Permissions } from './permissions';
 import { putStatus } from './run-status';
 import { PromptBroker } from './prompt-broker';
@@ -277,11 +279,12 @@ export class RunManager {
   }
 
   /** The conversation's layer session for a run, holding the tabs bound to it. */
-  async #openSession(conversationId: string): Promise<Session> {
+  async #openSession(conversationId: string, model: ResolvedModel): Promise<Session> {
     const controller = await controllerReady;
     await this.permissions.ready();
     const session = createAgentSession(controller, {
       decideWrite: question => this.permissions.decide(this.#modes.get(conversationId) ?? 'ask', question),
+      judgeAction: (question, signal) => judgeAction(model, conversationId, question, signal),
       urlPolicy: { allow: [], deny: [], blocked: this.permissions.blockedSites() },
       // The watching rule: a tab becomes visible only while the user is on the conversation's tabs.
       reveal: () => this.scope.watching(conversationId),
@@ -311,6 +314,12 @@ export class RunManager {
 
   isRunning(conversationId: string): boolean {
     return this.#runs.has(conversationId);
+  }
+
+  /** The picture of an open card that asks about an action nobody could judge. */
+  async promptPicture(promptId: string): Promise<Blob | null> {
+    const picture = this.broker.pictureOf(promptId);
+    return picture ? toJpeg(picture, 'image/png').catch(() => null) : null;
   }
 
   /** A picture of the page a conversation's run works in, or of `tabId` when there is no run. */
@@ -1323,7 +1332,7 @@ export class RunManager {
           void runStarted(record.model, model.reasoning, conversation.mode, model.profile.vision, this.#runs.size > 1);
         }
         this.#modes.set(conversationId, conversation.mode);
-        const session = await this.#openSession(conversationId);
+        const session = await this.#openSession(conversationId, model);
         record.tabs = session.tabIds();
         const tools = toolsForRun({ vision: model.profile.vision });
         // `agy` has a loop of its own, and uses the same tools under the same rules.

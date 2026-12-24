@@ -13,7 +13,7 @@ export type Capture =
 const TIMEOUT_MS = 20_000;
 
 /** Telegram makes a JPEG of every photo anyway, and a PNG of a large screen can be over its limit. */
-async function toJpeg(base64: string, mimeType: string): Promise<Blob> {
+export async function toJpeg(base64: string, mimeType: string): Promise<Blob> {
   const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
   const bitmap = await createImageBitmap(new Blob([bytes], { type: mimeType }));
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);

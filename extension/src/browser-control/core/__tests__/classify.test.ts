@@ -146,6 +146,81 @@ describe('sensitivity classifier', () => {
     expect(activate('256 GB Buy from $899', { tag: 'input', type: 'submit' })).toBe('pay');
   });
 
+  it('is certain of a payment only by the name of the act itself, or a form that pays', () => {
+    const certain = (name: string, facts: Partial<FormFacts> = {}) => {
+      const result = classify({ mode: 'activate', name, role: 'button', facts: { ...plain, ...facts } });
+      expect(result.category, name).toBe('pay');
+      return result.certain;
+    };
+    for (const name of [
+      'Pay now',
+      'Pay $49.00',
+      'Buy now',
+      'Buy with Apple Pay',
+      'Place order',
+      'Place your order',
+      'Complete purchase',
+      'Confirm and pay',
+      '立即支付',
+      '去付款',
+      '提交订单',
+      '确认支付 ¥6,799',
+      '立即購買',
+      '提交訂單',
+    ])
+      expect(certain(name), name).toBe(true);
+    for (const name of [
+      'How can I pay for my new Mac?',
+      'Edit Payment Options',
+      'Apple Pay',
+      'Proceed to checkout',
+      'Subscribe',
+      '分期付款',
+      '在 apple.com 购买不含 SIM 卡的 iPhone 有哪些好处？',
+      'Buy Mac Studio, M5 Ultra Chip - Apple',
+    ])
+      expect(certain(name), name).toBe(false);
+    expect(certain('Continue', { money: '$49.00' })).toBe(false);
+    expect(certain('Checkout', { submitter: true, form: form() })).toBe(true);
+    // A link to another page of the site opens it, whatever it is called.
+    const pageLink = { url: 'https://shop.test/x', heading: 'Buy now' };
+    expect(certain('Buy now', { tag: 'a', isLink: true, pageLink })).toBe(false);
+    const enter = classify({
+      mode: 'enter',
+      name: 'Card',
+      role: 'textbox',
+      facts: { ...plain, field: true, form: form({ defaultButton: { name: 'Checkout', disabled: false } }) },
+    });
+    expect(enter).toMatchObject({ category: 'pay', certain: true });
+  });
+
+  it('is certain of a grant, a deletion or a submission by the whole name or by a form, not by one word', () => {
+    const judged = (name: string, facts: Partial<FormFacts> = {}, url?: string) => {
+      const c = classify({ mode: 'activate', name, role: 'button', facts: { ...plain, ...facts }, url });
+      return `${c.category} ${!!c.certain}`;
+    };
+    for (const name of ['Authorize', 'Allow access', '授权', '同意授權']) expect(judged(name), name).toBe('grant true');
+    for (const name of ['Delete', 'Remove', 'Cancel subscription', '删除'])
+      expect(judged(name), name).toBe('delete true');
+    for (const name of ['Send', 'Submit', 'Publish', '发送', '送出']) expect(judged(name), name).toBe('submit true');
+    expect(judged('How to authorize an app')).toBe('grant false');
+    expect(judged('Show deleted and remove filters')).toBe('delete false');
+    expect(judged('', { classes: 'btn-delete' })).toBe('delete false');
+    for (const name of ['Save for later', 'Apply', 'Submit search', '更新'])
+      expect(judged(name), name).toBe('submit false');
+    // A form that is sent, and a consent page, settle it.
+    const sends = { submitter: true, form: form() };
+    expect(judged('Remove item', sends)).toBe('delete true');
+    expect(judged('Save changes', sends)).toBe('submit true');
+    expect(judged('Authorize Example App', sends)).toBe('grant true');
+    const consent = 'https://id.test/oauth/authorize';
+    expect(judged('Authorize Example App', {}, consent)).toBe('grant true');
+    expect(judged('Allow', {}, consent)).toBe('grant true');
+    // A link to another page of the site opens it.
+    const pageLink = { url: 'https://app.test/x', heading: 'Remove' };
+    expect(judged('Remove', { tag: 'a', isLink: true, pageLink })).toBe('delete false');
+  });
+
   it('knows the same words in Traditional Chinese', () => {
     for (const name of [
       '立即購買',

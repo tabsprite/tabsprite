@@ -124,6 +124,38 @@ function WriteCard({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unknown
   );
 }
 
+/** An action that may pay or grant access, or may only open a page: nobody could tell, so the user does. */
+function UnsureCard({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unknown) => void }) {
+  const d = prompt.data;
+  return (
+    <Frame title={t(d.category === 'grant' ? 'card.unsure.grantTitle' : 'card.unsure.title')} tone="yours">
+      <Line>
+        {plain(d.action)} {plain(d.target)}
+      </Line>
+      <Line>{t('card.onSite', { site: plain(d.site) || t('card.noSite') })}</Line>
+      {d.frameHost ? <Line muted>{t('card.frameHost', { host: plain(d.frameHost) })}</Line> : null}
+      {d.destinationHost ? <Line muted>{t('card.destinationHost', { host: plain(d.destinationHost) })}</Line> : null}
+      {d.intent ? <Line muted>{t('card.agentPurpose', { purpose: plain(d.intent) })}</Line> : null}
+      {d.unsure ? <Line muted>{t('card.unsure.why', { why: plain(d.unsure) })}</Line> : null}
+      <Line muted>{t(d.category === 'grant' ? 'card.unsure.grantHint' : 'card.unsure.hint')}</Line>
+      <Buttons>
+        <button type="button" className={primary} onClick={() => answer('approve')}>
+          {t('card.unsure.go')}
+        </button>
+        <button type="button" className={secondary} onClick={() => answer('handover')}>
+          {t('card.unsure.mine')}
+        </button>
+        <button type="button" className={secondary} onClick={() => answer('decline')}>
+          {t('card.unsure.stop')}
+        </button>
+        <button type="button" className={link} onClick={() => showTab(prompt.tabId)}>
+          {t('card.showTab')}
+        </button>
+      </Buttons>
+    </Frame>
+  );
+}
+
 const STEP_LINES: Record<string, MessageKey> = {
   pay: 'card.handover.pay',
   grant: 'card.handover.grant',
@@ -300,7 +332,11 @@ export function Cards({ prompts, answer }: { prompts: OpenPrompt[]; answer: (id:
         const reply = (a: unknown) => answer(p.id, a);
         switch (p.kind) {
           case 'write-card':
-            return <WriteCard key={p.id} prompt={p} answer={reply} />;
+            return p.data.unsure !== undefined ? (
+              <UnsureCard key={p.id} prompt={p} answer={reply} />
+            ) : (
+              <WriteCard key={p.id} prompt={p} answer={reply} />
+            );
           case 'handover':
             return <HandoverCard key={p.id} prompt={p} answer={reply} />;
           case 'ask-takeover':

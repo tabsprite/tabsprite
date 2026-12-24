@@ -5,7 +5,7 @@ import { LayerError } from '../../protocol/errors';
 import type { SensitiveCategory, UserStepDetails } from '../../protocol/results';
 import type { FormFacts, ProbeState } from '../../probe';
 import type { ToolContext } from '../controller';
-import type { ConfirmAnswer, ConfirmRequest, FrameRecord } from '../ports';
+import type { ConfirmAnswer, ConfirmRequest, FrameRecord, ActionVerdict } from '../ports';
 import { classify } from './classify';
 import type { Classification } from './classify';
 import { resolveRecord } from './resolve';
@@ -13,6 +13,7 @@ import type { ResolvedTarget } from './resolve';
 import { maskSecrets } from '../redact';
 import { isSecretField, MASK } from '../perception/masking';
 import { siteOf } from '../site';
+import { pictureOf } from '../tools/observe';
 import { quote } from '../text';
 
 export type ConfirmPolicy = 'sensitive' | 'always' | 'never';
@@ -40,18 +41,21 @@ export interface GateResult {
   category: SensitiveCategory | undefined;
   /** The user approved it (now, or earlier for this site). */
   confirmedByUser: boolean;
-  /** A prompt was shown and answered: the target must be revalidated before dispatch. */
+  /** A prompt was shown and answered, or the action was judged, which takes time as well: the target must be revalidated before dispatch. */
   prompted: boolean;
   reason: string;
   /** What was judged (`Judgement.basis`), when the action was classified: a later check must find the same. */
   basis?: string;
   /** Under a host write policy: how the write was allowed. */
   allowedBy?: 'user' | 'site-rule' | 'auto';
+  /** The host judged what this (`basis`) does; `category` is its verdict, not that of the words in the name. */
+  judged?: boolean;
 }
 
 /** A classification with what it rests on: the category, its reason (names, amount) and, for a submission, where. */
 export interface Judgement extends Classification {
   basis: string;
+  facts: FormFacts;
 }
 
 let nextPrompt = 1;
@@ -97,7 +101,7 @@ export async function classifyOn(
   const name = input.name.trim();
   const result =
     input.shown !== undefined && name ? { ...judged, reason: judged.reason.split(name).join(input.shown) } : judged;
-  return { ...result, basis: basisOf(result, input.mode, facts) };
+  return { ...result, basis: basisOf(result, input.mode, facts), facts };
 }
 
 /**
@@ -133,6 +137,7 @@ export async function assertJudged(
 ): Promise<void> {
   if (ctx.session.confirmPolicy === 'never') return;
   const now = await classifyOn(ctx, input);
+  if (gate.judged && now.basis === gate.basis) return;
   if (now.category && now.category !== gate.category) {
     throw new LayerError(
       'TARGET_CHANGED',
@@ -160,12 +165,78 @@ export function afterInput(error: unknown, delivered: boolean, sent: string): un
   });
 }
 
+/** What a suspect action rests on. Whoever judges it needs time, and the page may change meanwhile. */
+async function actionState(ctx: ToolContext, input: GateInput & { mode: 'activate' | 'enter' }) {
+  const { basis, facts } = await classifyOn(ctx, input);
+  const destination = await ctx
+    .tab()
+    .probe!.call<{ url: string } | null>(input.frame, input.objectId, 'navigationTarget', input.mode)
+    .catch(() => null);
+  const url = (await ctx.controller.host.tabs.get(ctx.tab().tabId))?.url ?? '';
+  const nearby = await ctx.tab().probe!.call<string>(input.frame, input.objectId, 'nearby');
+  return { basis, facts, destination: destination?.url, url, nearby };
+}
+
+type ActionState = Awaited<ReturnType<typeof actionState>>;
+
+/** Refuses the action when the page is no longer what was judged. The text around it may change (a clock, a banner). */
+async function assertSameAction(ctx: ToolContext, input: GateInput, judged: ActionState): Promise<void> {
+  const same = (s: ActionState) =>
+    JSON.stringify([s.basis, s.facts.money, s.facts.form?.action, s.facts.form?.method, s.destination, s.url]);
+  const now = await actionState(ctx, input as GateInput & { mode: 'activate' }).catch(() => null);
+  if (!now || same(now) !== same(judged)) {
+    throw new LayerError(
+      'TARGET_CHANGED',
+      `${input.description} or its page changed while it was checked what the action does. Nothing was dispatched.`,
+    );
+  }
+}
+
+/** Asks the host what the action does. Whatever goes wrong leaves it unsure. */
+async function judgeAction(
+  ctx: ToolContext,
+  input: GateInput,
+  suspected: SensitiveCategory,
+  state: ActionState,
+): Promise<ActionVerdict> {
+  const { facts } = state;
+  const question = maskSecrets(
+    {
+      tabId: ctx.tab().tabId,
+      suspected,
+      action: input.action,
+      role: input.role,
+      name: input.shown ?? input.name,
+      url: state.url,
+      destination: state.destination,
+      submits: facts.submitter && facts.form ? facts.form.method.toUpperCase() : undefined,
+      money: facts.money || undefined,
+      nearby: state.nearby,
+    },
+    ctx.tab().secrets,
+    MASK,
+  );
+  let verdict: ActionVerdict;
+  try {
+    verdict = await ctx.session.judgeAction!(question, ctx.signal);
+  } catch {
+    verdict = { does: 'unsure', why: '' };
+  }
+  if (ctx.signal?.aborted) throw new LayerError('CANCELLED', 'The call was cancelled before anything was dispatched.');
+  // A form that is sent is at least a submission, whatever its button is called.
+  if (verdict.does === 'nothing' && facts.submitter && facts.form && !facts.form.search) {
+    return { ...verdict, does: 'submit' };
+  }
+  return verdict;
+}
+
 export async function confirmGate(ctx: ToolContext, input: GateInput): Promise<GateResult> {
   const session = ctx.session;
   const policy = session.confirmPolicy;
   let category: SensitiveCategory | undefined;
   let reason = 'not classified';
   let basis: string | undefined;
+  let certain = true;
   if (input.category) {
     category = input.category;
     reason = 'an upload sends a file to the site';
@@ -174,6 +245,7 @@ export async function confirmGate(ctx: ToolContext, input: GateInput): Promise<G
     category = result.category ?? undefined;
     reason = result.reason;
     basis = result.basis;
+    certain = !!result.certain;
   }
   // Protected steps are the user's, decided before any policy is asked.
   if (session.handover && input.textInput && input.objectId) {
@@ -187,13 +259,53 @@ export async function confirmGate(ctx: ToolContext, input: GateInput): Promise<G
       );
     }
   }
-  if (session.handover && (category === 'pay' || category === 'grant')) {
+  const userStep = async (reasonCategory: 'pay' | 'grant') => {
     const payUrl = (await ctx.controller.host.tabs.get(ctx.tab().tabId))?.url ?? '';
-    throw new LayerError(
+    return new LayerError(
       'USER_STEP',
-      `${input.description} is ${category === 'pay' ? 'a payment' : 'an access grant'} (${reason}). It is the user's step: nothing was dispatched.`,
-      { details: { reason: category, target: input.description, site: siteOf(payUrl) } satisfies UserStepDetails },
+      `${input.description} is ${reasonCategory === 'pay' ? 'a payment' : 'an access grant'} (${reason}). It is the user's step: nothing was dispatched.`,
+      {
+        details: { reason: reasonCategory, target: input.description, site: siteOf(payUrl) } satisfies UserStepDetails,
+      },
     );
+  };
+  // A word in the name alone settles nothing: the host judges what the action does. What it cannot tell about a payment
+  // or an access grant, the user decides; for the other categories the usual card asks anyway.
+  let state: ActionState | undefined;
+  let unsure: string | undefined;
+  let picture: string | undefined;
+  const judge = async (suspected: SensitiveCategory): Promise<ActionVerdict> => {
+    state = await actionState(ctx, input as GateInput & { mode: 'activate' });
+    const verdict = await judgeAction(ctx, input, suspected, state);
+    if (verdict.does === 'pay' || verdict.does === 'grant') {
+      reason = `${reason}; judged to be ${verdict.does === 'pay' ? 'a payment' : 'an access grant'}`;
+      throw await userStep(verdict.does);
+    }
+    if (verdict.does !== 'unsure') await assertSameAction(ctx, input, state);
+    if (verdict.does === 'delete' || verdict.does === 'submit') {
+      if (verdict.does !== suspected) reason = `${reason}; judged to be a ${verdict.does} action`;
+      category = verdict.does;
+    }
+    return verdict;
+  };
+  const nothing = (): GateResult => ({
+    category: undefined,
+    confirmedByUser: false,
+    prompted: true,
+    reason,
+    basis,
+    judged: true,
+  });
+  if (session.handover && (category === 'pay' || category === 'grant')) {
+    const suspected = category;
+    if (certain || !session.judgeAction) throw await userStep(suspected);
+    const verdict = await judge(suspected);
+    if (verdict.does === 'nothing') return nothing();
+    if (verdict.does === 'unsure') {
+      if (!ctx.controller.host.prompt) throw await userStep(suspected);
+      unsure = verdict.why;
+      picture = await pictureOf(ctx, input.frame, input.objectId).catch(() => undefined);
+    }
   }
   const tabUrl = (await ctx.controller.host.tabs.get(ctx.tab().tabId))?.url ?? '';
   const site = siteOf(tabUrl);
@@ -203,9 +315,21 @@ export async function confirmGate(ctx: ToolContext, input: GateInput): Promise<G
   if (session.decideWrite && (category === 'submit' || category === 'delete' || category === 'upload')) {
     const decision = await session.decideWrite({ category, site, tabId: ctx.tab().tabId });
     if (decision.decision === 'run') {
-      return { category, confirmedByUser: false, prompted: false, reason, basis, allowedBy: decision.by ?? 'auto' };
+      return {
+        category,
+        confirmedByUser: false,
+        prompted: !!state,
+        reason,
+        basis,
+        allowedBy: decision.by ?? 'auto',
+        judged: !!state,
+      };
     }
     canRemember = decision.canRemember;
+    // Only what would be asked about is judged, and once.
+    if (session.handover && session.judgeAction && !certain && !state && category !== 'upload') {
+      if ((await judge(category)).does === 'nothing') return nothing();
+    }
   } else {
     const needed = policy === 'always' || (policy === 'sensitive' && category !== undefined);
     if (!needed) return { category, confirmedByUser: false, prompted: false, reason, basis };
@@ -258,6 +382,7 @@ export async function confirmGate(ctx: ToolContext, input: GateInput): Promise<G
       intent: input.intent,
       reason,
       canRemember,
+      ...(unsure !== undefined ? { unsure } : {}),
     },
     ctx.tab().secrets,
     MASK,
@@ -285,7 +410,8 @@ export async function confirmGate(ctx: ToolContext, input: GateInput): Promise<G
   let answer: ConfirmAnswer | 'timeout' | 'cancelled';
   try {
     answer = await Promise.race([
-      prompt.confirm(request, controller.signal),
+      // The picture goes to the user only, not to the audit.
+      prompt.confirm(picture ? { ...request, picture } : request, controller.signal),
       new Promise<'timeout'>(resolve => {
         if (Number.isFinite(timeoutMs)) timer = setTimeout(() => resolve('timeout'), timeoutMs);
       }),
@@ -315,6 +441,7 @@ export async function confirmGate(ctx: ToolContext, input: GateInput): Promise<G
   }
   if (answer === 'cancelled')
     throw new LayerError('CANCELLED', 'The call was cancelled while the user was being asked.');
+  if (answer === 'handover' && unsure !== undefined) throw await userStep(category === 'grant' ? 'grant' : 'pay');
   // Only an approval approves: any other answer, one the host should never give included, is a decline.
   if (answer !== 'approve' && answer !== 'approve-remember')
     throw new LayerError(
@@ -329,11 +456,12 @@ export async function confirmGate(ctx: ToolContext, input: GateInput): Promise<G
       `The tab left ${quote(site)} while the user decided (it is on ${quote(now)} now). Nothing was dispatched.`,
     );
   }
+  if (unsure !== undefined && state) await assertSameAction(ctx, input, state);
   // Under a host policy the host stores the site rule from the answer it gave; the session remembers nothing.
   if (!session.decideWrite && answer === 'approve-remember' && category === 'submit') {
     session.rememberedSubmitOrigins.add(origin);
   }
-  return { category, confirmedByUser: true, prompted: true, reason, basis, allowedBy: 'user' };
+  return { category, confirmedByUser: true, prompted: true, reason, basis, allowedBy: 'user', judged: !!state };
 }
 
 /**

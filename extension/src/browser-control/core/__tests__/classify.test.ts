@@ -78,6 +78,56 @@ describe('sensitivity classifier', () => {
     expect(link('Billing', 'Billing', undefined, { classes: 'btn-delete' })).toBe('delete');
   });
 
+  it('lets a plain link open the page of a product to buy', () => {
+    const shop = 'https://www.apple.com';
+    for (const [name, path] of [
+      ['Buy, iPhone 18 Pro', '/us/shop/goto/buy_iphone/iphone_18_pro'],
+      ['Buy, MacBook Pro Liquid Retina XDR', '/us/shop/goto/buy_mac/macbook_pro'],
+      ['iPhone 17 Take a closer look Buy from $899 Buy', '/shop/buy-iphone/iphone-17'],
+      ['购买，iPhone 18 Pro', '/cn/shop/goto/buy_iphone/iphone_18_pro'],
+      ['iPhone 17 深入探索 RMB 6799 起 购买', '/shop/buy-iphone/iphone-17'],
+    ])
+      expect(link(name, 'Buy', shop + path), name).toBeNull();
+  });
+
+  it('still hands over buying links that name no product, buy at once or have an ordering address', () => {
+    const page = 'https://shop.test/buy-phone/x';
+    for (const name of [
+      'Buy',
+      'Buy it',
+      'Buy for $49.00',
+      'Buy now',
+      'Buy Phone X now',
+      'Buy Phone X with 1-Click',
+      'Buy Phone X with Example Pay',
+      'Buy Phone X and subscribe',
+      '购买',
+      '购买此商品',
+      '购买 RMB 6799 起',
+      '立即购买 Phone X',
+      '一键购买 Phone X',
+      '购买 Phone X 并支付',
+    ])
+      expect(link(name, name, page), name).toBe('pay');
+    for (const path of [
+      '/buy',
+      '/buy/123',
+      '/buy-now/x',
+      '/checkout/x',
+      '/pay/x',
+      '/order/x',
+      '/place-order/x',
+      '/one-click/x',
+      '/cart/x',
+      '/phone-x?buy=1',
+      '/phone-x?id=7',
+    ])
+      expect(link('Buy, Phone X', 'Buy', `https://shop.test${path}`), path).toBe('pay');
+    // Not a plain link of the page's own site.
+    expect(activate('Buy, Phone X')).toBe('pay');
+    expect(activate('Buy, Phone X', { tag: 'a', isLink: true })).toBe('pay');
+  });
+
   it('takes cancelling a subscription in Chinese for a deletion, not a payment', () => {
     expect(activate('取消订阅')).toBe('delete');
     expect(activate('取消订阅并支付')).toBe('pay');

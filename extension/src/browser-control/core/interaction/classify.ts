@@ -124,6 +124,16 @@ const VIEW_TITLES = new RegExp(
 /** An address that acts when it is opened, whatever the link's title says. */
 const ACTION_PATH =
   /(?:^|[/?&=_-])(?:buy|pay|purchase|checkout|subscribe|unsubscribe|delete|remove|cancel)(?:$|[/?&=_-])/i;
+/** The words of a link that leads to a product: "Buy, iPhone 17", "iPhone 17 from $799 Buy". */
+const BUY_WORDS = /\bbuy\b|购买/gi;
+/** Words that say the purchase happens at once. */
+const AT_ONCE = /\b(?:now|instantly|(?:1|one)[\s-]*(?:click|tap))\b|立即|立刻|马上|直接|一键/i;
+/** What a buying link's name can hold besides a product: prices and filler. */
+const NO_PRODUCT =
+  /[$€£¥￥₹₩]\s?\d[\d.,]*|\d[\d.,]*\s?(?:usd|eur|gbp|jpy|cny|rmb|元|円)|\b(?:usd|eur|gbp|jpy|cny|rmb)\b|\b(?:from|for|it|this|that|item|product|here|online|today|a|an|the|to|and|or|more|again)\b|商品|产品|此|该|本|这个|起/gi;
+/** An address that may order or pay when it is opened. "buy" counts alone, not in the name of a page ("buy-iphone"). */
+const ORDER_PATH =
+  /(?:^|[/_.-])(?:pay|payments?|purchase|check[_-]?out|order|place[_-]?order|subscribe|cart|basket|add[_-]?to[_-]?(?:cart|bag)|buy[_-]?(?:now|it)|(?:1|one)[_-]?click|confirm|delete|remove|cancel)(?:$|[/_.-])|\/buy(?:$|[/.])/i;
 const DELETE_CLASSES = /(^|[\s_-])(delete|remove|destroy|trash|discard)([\s_-]|$)/i;
 
 export interface ClassifyInput {
@@ -151,6 +161,20 @@ function opensViewPage(name: string, facts: FormFacts): boolean {
   if (!link || !VIEW_TITLES.test(link.heading) || DELETE_CLASSES.test(facts.classes)) return false;
   const { pathname, search } = new URL(link.url);
   return name.toLowerCase().startsWith(link.heading.toLowerCase()) && !ACTION_PATH.test(pathname + search);
+}
+
+/**
+ * Whether the element is a plain link to a product's page, where the user's choices come before any payment. The name
+ * must hold a product besides the buying word, and nothing else that is sensitive.
+ */
+function opensProductPage(name: string, facts: FormFacts): boolean {
+  const link = facts.pageLink;
+  if (!link || name.search(BUY_WORDS) < 0 || AT_ONCE.test(name) || DELETE_CLASSES.test(facts.classes)) return false;
+  const rest = name.replace(BUY_WORDS, ' ');
+  if ([PAY_WORDS, GRANT_WORDS, DELETE_WORDS].some(words => words.test(rest))) return false;
+  if (!/\p{L}{2}/u.test(rest.replace(NO_PRODUCT, ' '))) return false;
+  const { pathname, search } = new URL(link.url);
+  return !search && !ORDER_PATH.test(pathname);
 }
 
 function byName(name: string, money: string, url?: string): Classification | null {
@@ -210,6 +234,7 @@ export function classify(input: ClassifyInput): Classification {
     };
   }
   if (opensViewPage(name, facts)) return { category: null, reason: 'a link to a page that shows or manages things' };
+  if (opensProductPage(name, facts)) return { category: null, reason: 'a link to the page of a product' };
   const named = byName(name, facts.money, input.url);
   if (named) return named;
   if (DELETE_CLASSES.test(facts.classes))

@@ -131,12 +131,3 @@ sign-in in place.
    also holds access and refresh tokens in plaintext. The directory is
    owner-only (`0700`) and the account file is `0600`. The SQLite file
    coordinates processes. Never share the directory or include it in reports.
-
-## Verification still needed before beta
-
-- Verify registration, grants, vision, function namespaces and multi-turn
-  replay against a real consenting account.
-- Check that a task stops cleanly at a real usage limit after a browser write.
-  Tests cover refusals with a fake helper.
-- Verify a real permission grant, upgrade without disablement and Chrome Web
-  Store acceptance separately from the local warning and denial checks.

@@ -1,5 +1,6 @@
 # Builds and tests the helper on macOS, only when something it is made of changes: GitHub's macOS runners can be hard to
-# get, and a job that finds none fails. The release workflow always builds, tests and signs it.
+# get, and a job that finds none fails. The release workflow builds, tests and signs each new version of it. A few of
+# its texts are in the extension's catalogues, which change too often to run this for each change.
 name: Helper
 
 on:
@@ -8,9 +9,7 @@ on:
     paths: &paths
       - 'packages/**'
       - 'installers/**'
-      - 'extension/src/ui/locales/**'
-      - LICENSE
-      - NOTICE
+      - '!**/*.md'
       - .github/workflows/helper.yml
   pull_request:
     paths: *paths

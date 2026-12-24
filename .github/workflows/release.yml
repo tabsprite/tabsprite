@@ -81,10 +81,44 @@ jobs:
           path: release/chrome-web-store-*.zip
           if-no-files-found: error
 
-  # The package of the ChatGPT plan's helper, signed and notarized. A release without it would break the download
-  # link in Settings, so missing secrets fail the release. AGENTS.md lists them.
-  helper:
+  # Every release needs the helper's package, since Settings links to the one in the latest release. While the helper's
+  # version stays the same, that is the package of the last release, already signed and notarized.
+  reuse:
     needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.last.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Look for the package in the last release
+        id: last
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release view --json tagName --jq .tagName)
+          build=$(node .github/scripts/reuse-helper.mjs changed "$tag")
+          echo "build=$build" >>"$GITHUB_OUTPUT"
+          if [ "$build" = false ]; then
+            gh release download "$tag" --pattern TabSprite-Helper-macOS.pkg
+            node .github/scripts/reuse-helper.mjs verify TabSprite-Helper-macOS.pkg
+            echo "The helper has not changed: using the package of $tag" >>"$GITHUB_STEP_SUMMARY"
+          fi
+      - if: steps.last.outputs.build == 'false'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: helper
+          path: TabSprite-Helper-macOS.pkg
+          if-no-files-found: error
+
+  # Builds the package of a new version of the helper, signed and notarized. Missing secrets fail the release.
+  # AGENTS.md lists them.
+  helper:
+    needs: reuse
+    if: needs.reuse.outputs.build == 'true'
     runs-on: macos-15
     timeout-minutes: 45
     defaults:
@@ -144,7 +178,9 @@ jobs:
           if-no-files-found: error
 
   draft:
-    needs: [build, helper]
+    needs: [build, reuse, helper]
+    # Also when the helper was not built, but not when something failed.
+    if: ${{ !cancelled() && needs.reuse.result == 'success' && (needs.reuse.outputs.build == 'false' || needs.helper.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

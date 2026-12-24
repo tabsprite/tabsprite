@@ -1,6 +1,7 @@
 # Checks every pull request and every push to main: formatting, lint, types, unit tests and a build of the extension.
 # GitHub runs workflows only from the repository root, so this one replaces upstream's extension/.github/workflows/ci.yml.
 # The browser checks (pnpm autorun) are run by hand.
+# The helper's macOS build is in helper.yml.
 name: CI
 
 on:
@@ -50,29 +51,6 @@ jobs:
           pnpm type-check
           pnpm test
           pnpm build
-
-  # The helper's executable and an unsigned package, which only macOS can build.
-  helper:
-    runs-on: macos-15
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: packages
-    env:
-      COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-          check-latest: true
-      - run: corepack enable
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm run macos
-      - run: pnpm test
-      - run: pnpm run pkg
 
   worker:
     runs-on: ubuntu-latest

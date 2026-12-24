@@ -1,0 +1,48 @@
+# Builds and tests the helper on macOS, only when something it is made of changes: GitHub's macOS runners can be hard to
+# get, and a job that finds none fails. The release workflow always builds, tests and signs it.
+name: Helper
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - 'packages/**'
+      - 'installers/**'
+      - 'extension/src/ui/locales/**'
+      - LICENSE
+      - NOTICE
+      - .github/workflows/helper.yml
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The helper's executable and an unsigned package, which only macOS can build.
+  helper:
+    runs-on: macos-15
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: packages
+    env:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          check-latest: true
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run macos
+      - run: pnpm test
+      - run: pnpm run pkg

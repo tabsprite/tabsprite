@@ -148,7 +148,7 @@ The tag decides both the commit and the version. `.github/workflows/release.yml`
 
 To release:
 
-1. Pick a commit on `main` where CI passed, build it, load it in Chrome, and run a task that needs a confirmation.
+1. Pick a commit on `main` where CI passed, and the last **Helper** run too (it runs only when the helper changes), build it, load it in Chrome, and run a task that needs a confirmation.
 2. Tag it and push the tag:
 
    ```bash

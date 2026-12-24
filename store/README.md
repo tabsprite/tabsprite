@@ -12,7 +12,7 @@ Upload `chrome-web-store-<version>.zip` from the **Release** workflow run of the
 - **Category:** Workflow & Planning
 - **Languages:** English (default), Chinese (China), Chinese (Taiwan)
 - **Store icon:** `extension/public/icon-128.png`
-- **Screenshots, in this order:** `images/1-answer.png`, `2-ask-first.png`, `3-telegram.png`, `4-providers.png`. They show the real extension with a scripted model on a made-up shop. The QR code in the third opens this repository.
+- **Screenshots, in this order:** `images/1-answer.png`, `2-ask-first.png`, `3-telegram.png`, `4-providers.png`, `5-chatgpt-plan.png`. They show the real extension with a scripted model on a made-up shop. The QR code in the third opens this repository.
 - **Small promo tile:** `images/promo-small-440x280.png`. **Marquee:** `images/promo-marquee-1400x560.png`
 - **Homepage URL:** `https://github.com/tabsprite/tabsprite`
 - **Support URL:** `https://github.com/tabsprite/tabsprite/issues`

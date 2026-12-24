@@ -78,6 +78,84 @@ describe('sensitivity classifier', () => {
     expect(link('Billing', 'Billing', undefined, { classes: 'btn-delete' })).toBe('delete');
   });
 
+  it('lets a plain link open the page of a product to buy', () => {
+    const shop = 'https://www.apple.com';
+    for (const [name, path] of [
+      ['Buy, iPhone 18 Pro', '/us/shop/goto/buy_iphone/iphone_18_pro'],
+      ['Buy, MacBook Pro Liquid Retina XDR', '/us/shop/goto/buy_mac/macbook_pro'],
+      ['iPhone 17 Take a closer look Buy from $899 Buy', '/shop/buy-iphone/iphone-17'],
+      ['购买，iPhone 18 Pro', '/cn/shop/goto/buy_iphone/iphone_18_pro'],
+      ['iPhone 17 深入探索 RMB 6799 起 购买', '/shop/buy-iphone/iphone-17'],
+    ])
+      expect(link(name, 'Buy', shop + path), name).toBeNull();
+  });
+
+  it('still hands over buying links that name no product, buy at once or have an ordering address', () => {
+    const page = 'https://shop.test/buy-phone/x';
+    for (const name of [
+      'Buy',
+      'Buy it',
+      'Buy for $49.00',
+      'Buy now',
+      'Buy Phone X now',
+      'Buy Phone X with 1-Click',
+      'Buy Phone X with Example Pay',
+      'Buy Phone X and subscribe',
+      '购买',
+      '购买此商品',
+      '购买 RMB 6799 起',
+      '立即购买 Phone X',
+      '一键购买 Phone X',
+      '购买 Phone X 并支付',
+    ])
+      expect(link(name, name, page), name).toBe('pay');
+    for (const path of [
+      '/buy',
+      '/buy/123',
+      '/buy-now/x',
+      '/checkout/x',
+      '/pay/x',
+      '/order/x',
+      '/place-order/x',
+      '/one-click/x',
+      '/cart/x',
+      '/phone-x?buy=1',
+      '/phone-x?id=7',
+    ])
+      expect(link('Buy, Phone X', 'Buy', `https://shop.test${path}`), path).toBe('pay');
+    // Not a plain link of the page's own site.
+    expect(activate('Buy, Phone X')).toBe('pay');
+    expect(activate('Buy, Phone X', { tag: 'a', isLink: true })).toBe('pay');
+  });
+
+  it('knows the same words in Traditional Chinese', () => {
+    for (const name of [
+      '立即購買',
+      '前往結帳',
+      '結賬',
+      '下單',
+      '儲值',
+      '加值',
+      '訂閱',
+      '轉帳',
+      '確認付款',
+      '取消訂閱並付款',
+    ])
+      expect(activate(name), name).toBe('pay');
+    for (const name of ['刪除', '註銷帳號', '取消訂閱']) expect(activate(name), name).toBe('delete');
+    for (const name of ['授權', '允許存取']) expect(activate(name), name).toBe('grant');
+    for (const name of ['送出', '傳送', '發佈', '確認', '儲存', '建立', '核准', '拒絕', '駁回'])
+      expect(activate(name), name).toBe('submit');
+    expect(activate('全部拒絕')).toBeNull();
+    for (const name of ['確認', '確定', '繼續']) expect(activate(name, { money: 'NT$6,799' }), name).toBe('pay');
+    expect(activate('繼續')).toBeNull();
+    for (const name of ['付款方式', '購買紀錄', '訂閱管理', '帳單']) expect(link(name), name).toBeNull();
+    const page = 'https://www.apple.com/tw/shop/goto/buy_iphone/iphone_17';
+    expect(link('購買，iPhone 17', '購買', page)).toBeNull();
+    for (const name of ['購買', '立即購買 iPhone 17', '一鍵購買 iPhone 17', '購買此產品'])
+      expect(link(name, name, page), name).toBe('pay');
+  });
+
   it('takes cancelling a subscription in Chinese for a deletion, not a payment', () => {
     expect(activate('取消订阅')).toBe('delete');
     expect(activate('取消订阅并支付')).toBe('pay');

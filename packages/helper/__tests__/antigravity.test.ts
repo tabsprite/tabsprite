@@ -66,7 +66,10 @@ function fixture(t: TestContext, { program = AGY, corrupt = false } = {}) {
   return { agy, home, bin, target: join(bin, 'agy'), requests, manifest, put };
 }
 
-test('installs a verified agy once, then signs in without returning the account', async t => {
+// Installing clears macOS's quarantine mark with a tool that only macOS has.
+const macOnly = { skip: process.platform !== 'darwin' };
+
+test('installs a verified agy once, then signs in without returning the account', macOnly, async t => {
   const { agy, home, bin, requests } = fixture(t);
   assert.deepEqual(await agy.status(signal()), { installed: false });
   assert.deepEqual(await agy.install(signal()), { installed: true, version: '1.2.3', signedIn: false });

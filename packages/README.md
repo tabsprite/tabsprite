@@ -4,9 +4,7 @@ This experiment runs browser and Telegram tasks on your ChatGPT plan, on Apple
 Silicon macOS. Set it up under **Settings → ChatGPT plan**, then choose a model
 in the side panel or with `/model` on Telegram.
 
-See the [design decision](../docs/subscriptions/adr-0001-helper.md),
-[bridge protocol](../docs/subscriptions/bridge-v1.md) and
-[privacy disclosure](../extension/PRIVACY.md#experimental-chatgpt-plan-connection).
+See the [privacy disclosure](../extension/PRIVACY.md#experimental-chatgpt-plan-connection).
 
 ## Build locally
 
@@ -112,7 +110,7 @@ to the model menu and to `/model` on Telegram. **Test** checks a model the same 
 for ChatGPT, as one small task on `agy`, which uses a little of the quota. Gemini Helium at Medium effort is
 suggested for most tasks and Neon for complex ones. The task stops at a used-up quota,
 and TabSprite never changes to another model. Removing the helper leaves `agy` and its
-sign-in in place. See [how it works](../docs/subscriptions/antigravity-poc.md#running-tasks).
+sign-in in place.
 
 ## Removal
 
@@ -138,8 +136,7 @@ sign-in in place. See [how it works](../docs/subscriptions/antigravity-poc.md#ru
 
 - Verify registration, grants, vision, function namespaces and multi-turn
   replay against a real consenting account.
-- Exercise the [run contract](../docs/subscriptions/run-contract.md) after
-  a browser write, against a real usage limit. Tests cover refusals with a fake
-  helper.
+- Check that a task stops cleanly at a real usage limit after a browser write.
+  Tests cover refusals with a fake helper.
 - Verify a real permission grant, upgrade without disablement and Chrome Web
   Store acceptance separately from the local warning and denial checks.

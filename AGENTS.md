@@ -13,7 +13,6 @@ TabSprite is a fork of [Nanobrowser](https://github.com/nanobrowser/nanobrowser)
 - `extension/` - The Nanobrowser fork, imported with `git subtree`: the whole Chrome extension, including our Telegram module
 - `packages/` - The experimental ChatGPT plan helper and the protocol it shares with the extension. `packages/README.md` says how to build and install it
 - `installers/` - Installs the helper for Chrome, and makes the macOS package people download
-- `docs/subscriptions/` - The design of the subscription work
 - `worker/` - Our Cloudflare Worker for QR pairing. `worker/README.md` says how it works and how to deploy it
 - `AGENTS.md` - This file; `CLAUDE.md` links to it
 - `assets/` - The sources of the icon and logo; the PNG files in `extension/public/` and the package's `installers/macos/resources/logo.png` are rendered from them, and `telegram-avatar.jpg` there, the picture of bots made with the QR code, from `avatar.png`
@@ -31,7 +30,7 @@ One upstream rule is deliberately relaxed: "Nothing outside the extension can dr
 
 - **In scope:** connecting a Telegram bot (QR code, or a token pasted by hand), running tasks from Telegram, progress, confirmations, questions, screenshots on request, and the settings for these.
 - **Experimental:** tasks on a ChatGPT plan, macOS on Apple silicon only. Its tokens stay in the helper, never in Chrome. A plan model is never replaced by another model on its own, and a refusal such as a usage limit ends the run without a retry.
-- **Experimental:** tasks on the user's Google account through Google's `agy`, on the same helper. `agy` runs its own loop and gets only the tools of the run; every call takes the same path to the browser as our loop's, with the same approvals. Never read its credentials, and never use it as a model behind our own agent loop: Google's terms forbid both. It updates itself, so keep every layer that takes its own tools away, and check them again on a new version. The rules above for a plan's model hold here too. See `docs/subscriptions/antigravity-poc.md`.
+- **Experimental:** tasks on the user's Google account through Google's `agy`, on the same helper. `agy` runs its own loop and gets only the tools of the run; every call takes the same path to the browser as our loop's, with the same approvals. Never read its credentials, and never use it as a model behind our own agent loop: Google's terms forbid both. It updates itself, so keep every layer in `packages/helper/antigravity-run.ts` that takes its own tools away (the agent without default tools, the deny rules, and the stop at any other tool), and check them again on a new version. The rules above for a plan's model hold here too.
 - **Out of scope, don't add unless asked:** other chat apps, group chats, several users per bot, browsers other than Chrome, desktop or file system control, scheduled tasks, memory, skills, hosted models or cloud browsers, paid features, keeping the computer awake.
 
 ## Keep the fork easy to merge

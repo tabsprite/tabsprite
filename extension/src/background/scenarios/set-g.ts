@@ -148,6 +148,24 @@ scenario(
 );
 
 scenario(
+  'G-6.3-priced-option',
+  'A radio button whose label says "buy from" a price is chosen; the pay button is still handed over',
+  'choosing an option pays for nothing',
+  async ctx => {
+    const a = await agentSession(ctx, PAGE);
+    const snap = await a.call('snapshot');
+    const option = await a.call('click', { target: { ref: refOf(snap, /radio "Large, buy from/) } });
+    const pay = await a.call('click', { target: { role: 'button', name: 'Pay now' } });
+    const h = await hits(a.tabId);
+    return outcome(
+      'the option is chosen; USER_STEP for the button',
+      `${option.error?.code ?? 'ok'}; ${pay.error?.code}; hits ${JSON.stringify(h)}`,
+      option.ok && pay.error?.code === 'USER_STEP' && h.length === 1 && h[0] === 'size',
+    );
+  },
+);
+
+scenario(
   'G-6.3-enter-pay-form',
   'Enter in a card form whose default button pays',
   'Enter in a card form',

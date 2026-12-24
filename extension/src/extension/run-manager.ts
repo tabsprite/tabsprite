@@ -50,7 +50,7 @@ import { PageBorder, injectBorder, listenForBorder } from './border';
 import { captureTab, toJpeg } from './capture';
 import type { Capture } from './capture';
 import { addPromptRoute, controllerReady } from './layer';
-import { judgePayment } from './payment-judge';
+import { judgeAction } from './action-judge';
 import { Permissions } from './permissions';
 import { putStatus } from './run-status';
 import { PromptBroker } from './prompt-broker';
@@ -284,7 +284,7 @@ export class RunManager {
     await this.permissions.ready();
     const session = createAgentSession(controller, {
       decideWrite: question => this.permissions.decide(this.#modes.get(conversationId) ?? 'ask', question),
-      judgePayment: (question, signal) => judgePayment(model, conversationId, question, signal),
+      judgeAction: (question, signal) => judgeAction(model, conversationId, question, signal),
       urlPolicy: { allow: [], deny: [], blocked: this.permissions.blockedSites() },
       // The watching rule: a tab becomes visible only while the user is on the conversation's tabs.
       reveal: () => this.scope.watching(conversationId),
@@ -316,7 +316,7 @@ export class RunManager {
     return this.#runs.has(conversationId);
   }
 
-  /** The picture of an open card that asks whether an action pays. */
+  /** The picture of an open card that asks about an action nobody could judge. */
   async promptPicture(promptId: string): Promise<Blob | null> {
     const picture = this.broker.pictureOf(promptId);
     return picture ? toJpeg(picture, 'image/png').catch(() => null) : null;

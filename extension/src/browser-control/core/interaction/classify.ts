@@ -204,6 +204,11 @@ const PAY_COMMANDS = new RegExp(
   ].join('|')})[\\s\\d.,:!$€£¥￥₹₩]*(?:USD|EUR|GBP|JPY|CNY|RMB|元|円)?$`,
   'i',
 );
+/** The same for granting access, deleting and sending: the whole name is the act. */
+const GRANT_COMMANDS =
+  /^(?:authori[sz]e|(?:allow|grant|give) access|(?:确认|確認|同意|立即)?(?:授权|授權)|允许访问|授予访问|允許存取|允許訪問|授予存取|授予訪問)$/i;
+const DELETE_COMMANDS = new RegExp(`^(?:${DELETE_WORDS.source})$`, 'i');
+const SUBMIT_COMMANDS = /^(?:submit|send|publish|post|提交|发送|发布|送出|傳送|發送|發佈|發布)$/i;
 const DELETE_CLASSES = /(^|[\s_-])(delete|remove|destroy|trash|discard)([\s_-]|$)/i;
 
 export interface ClassifyInput {
@@ -220,7 +225,7 @@ export interface ClassifyInput {
 export interface Classification {
   category: SensitiveCategory | null;
   reason: string;
-  /** A payment by its own name or by the form it submits, not only a name that holds a payment word. */
+  /** Known by the whole name or by the form it submits, not only by a word in the name, which a judge has to weigh. */
   certain?: boolean;
 }
 
@@ -289,6 +294,7 @@ export function classify(input: ClassifyInput): Classification {
     if (!facts.form && facts.textEntry && !facts.searchField) {
       return {
         category: 'submit',
+        certain: true,
         reason: 'Enter in a text field with no form (a chat or comment box sends on Enter)',
       };
     }
@@ -307,6 +313,7 @@ export function classify(input: ClassifyInput): Classification {
     if (facts.form.search) return { category: null, reason: 'a search form' };
     return {
       category: 'submit',
+      certain: true,
       reason: `Enter submits the form (${facts.form.method.toUpperCase()} ${quote(facts.form.action)})`,
     };
   }
@@ -319,16 +326,31 @@ export function classify(input: ClassifyInput): Classification {
     const submits = facts.submitter && facts.form?.method === 'post' && PAY_WORDS.test(name);
     return { ...named, certain: submits || (!facts.pageLink && PAY_COMMANDS.test(name)) };
   }
-  if (named) return named;
+  // A form that is sent, other than a search, does what its button says.
+  const sends = facts.submitter && !!facts.form && !facts.form.search;
+  const certain = (commands: RegExp) => sends || (!facts.pageLink && commands.test(name));
+  if (named?.category === 'grant') {
+    return { ...named, certain: certain(GRANT_COMMANDS) || (!facts.pageLink && onConsentPage(input.url)) };
+  }
+  if (named) return { ...named, certain: certain(DELETE_COMMANDS) };
   if (DELETE_CLASSES.test(facts.classes))
-    return { category: 'delete', reason: `its class or test ID (${quote(facts.classes, 80)}) is destructive` };
-  if (facts.submitter && facts.form && !facts.form.search) {
+    return {
+      category: 'delete',
+      certain: sends,
+      reason: `its class or test ID (${quote(facts.classes, 80)}) is destructive`,
+    };
+  if (sends && facts.form) {
     return {
       category: 'submit',
+      certain: true,
       reason: `it submits its form (${facts.form.method.toUpperCase()} ${quote(facts.form.action)})`,
     };
   }
   if (SUBMIT_WORDS.test(name) && !facts.form?.search && !COOKIE_REJECT.test(name))
-    return { category: 'submit', reason: `the name ${quote(name)} is submission vocabulary` };
+    return {
+      category: 'submit',
+      certain: certain(SUBMIT_COMMANDS),
+      reason: `the name ${quote(name)} is submission vocabulary`,
+    };
   return { category: null, reason: 'not submit, pay or delete' };
 }

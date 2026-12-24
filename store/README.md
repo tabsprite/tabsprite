@@ -36,7 +36,7 @@ Connect your own Telegram bot by scanning a QR code. Send a task, watch its prog
 YOU STAY IN CONTROL
 • In Ask mode, the default, it asks before a change it detects, such as submitting, sending, deleting or uploading
 • Payments, passwords and granting access are left to you, at the computer
-• When it can't tell whether a step is a payment, it asks you first
+• When it can't tell whether a step is a payment or grants access, it asks you first
 • You can block any site, and stop a task at any time
 Detection is best effort: an AI can make mistakes, so watch what it does.
 
@@ -69,7 +69,7 @@ TabSprite 是在你自己的 Chrome 里工作的 AI 智能体。在侧边栏里�
 由你掌控
 • 默认的“询问”模式下，检测到提交、发送、删除、上传等更改时，它会先问你
 • 付款、密码和授权由你在电脑上亲自完成
-• 无法判断某一步是不是付款时，它会先问你
+• 无法判断某一步是不是付款或授权时，它会先问你
 • 可以屏蔽任何网站，也可以随时停止任务
 检测不能保证万无一失，AI 也会出错，请留意它的操作。
 
@@ -102,7 +102,7 @@ TabSprite 是在你自己的 Chrome 裡工作的 AI 代理程式。在側邊面�
 由你掌控
 • 預設的「詢問」模式下，偵測到提交、傳送、刪除、上傳等變更時，它會先問你
 • 付款、密碼和授權由你在電腦上親自完成
-• 無法判斷某一步是不是付款時，它會先問你
+• 無法判斷某一步是不是付款或授權時，它會先問你
 • 可以封鎖任何網站，也可以隨時停止任務
 偵測無法保證萬無一失，AI 也會出錯，請留意它的操作。
 
@@ -165,7 +165,7 @@ Tick these. The store counts data that leaves the browser, also when it goes to 
 | Authentication information | The user's own API keys, and the bot's token. The ChatGPT session credentials, which TabSprite Helper keeps on the Mac, outside Chrome, and sends only to OpenAI. |
 | Personal communications | If a task is about email or messages, their text goes to the model provider. Telegram messages to the bot. |
 | Web history | The addresses and titles of a task's tabs go to the model provider. |
-| Website content | The text and pictures of the pages of a task. They go to the model provider, through TabSprite Helper for a ChatGPT plan or Google account model. With a Telegram bot, a picture of the page goes to the chat when the user sends `/shot`, and with the question whether a step pays for something, unless the user turned that off. |
+| Website content | The text and pictures of the pages of a task. They go to the model provider, through TabSprite Helper for a ChatGPT plan or Google account model. With a Telegram bot, a picture of the page goes to the chat when the user sends `/shot`, and with the question whether a step pays for something or grants access, unless the user turned that off. |
 
 When the user sends `/model`, the reply to Telegram includes configured model names, provider names when needed, and reasoning effort settings where supported. The menu excludes API keys.
 

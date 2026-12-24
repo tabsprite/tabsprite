@@ -232,9 +232,11 @@ const WRITE_TITLES: Record<string, MessageKey> = {
 const isWrite = (prompt: OpenPrompt): boolean =>
   prompt.kind === 'write-card' && Object.hasOwn(WRITE_TITLES, String(prompt.data.category));
 
-/** An action that may be a payment, when neither the rules nor the model could tell. A certain payment has no card. */
+/** An action that may pay or grant access, when neither the rules nor the model could tell. A certain one has no card. */
 export const isUnsure = (prompt: OpenPrompt): boolean =>
-  prompt.kind === 'write-card' && prompt.data.category === 'pay' && typeof prompt.data.unsure === 'string';
+  prompt.kind === 'write-card' &&
+  (prompt.data.category === 'pay' || prompt.data.category === 'grant') &&
+  typeof prompt.data.unsure === 'string';
 
 /** The answers the buttons stand for. "Allow on this site" is offered only when the card allows remembering the site. */
 const ANSWERS = {
@@ -297,7 +299,7 @@ export function cardMessage(prompt: OpenPrompt): CardMessage {
   }
   if (isUnsure(prompt)) {
     const lines = [
-      t('card.unsure.title'),
+      t(d.category === 'grant' ? 'card.unsure.grantTitle' : 'card.unsure.title'),
       '',
       `${plain(d.action)} ${plain(d.target)}`,
       t('card.onSite', { site }),
@@ -306,7 +308,7 @@ export function cardMessage(prompt: OpenPrompt): CardMessage {
       d.intent && t('card.agentPurpose', { purpose: plain(d.intent) }),
       d.unsure && t('card.unsure.why', { why: plain(d.unsure) }),
       '',
-      t('card.unsure.hint'),
+      t(d.category === 'grant' ? 'card.unsure.grantHint' : 'card.unsure.hint'),
     ];
     return {
       text: lines.filter(line => typeof line === 'string').join('\n'),

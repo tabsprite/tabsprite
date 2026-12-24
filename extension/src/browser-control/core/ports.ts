@@ -1,5 +1,6 @@
 // The host interfaces the core works through. Core code never imports Puppeteer or chrome.*; host/ implements these for
 // the Chrome extension, and unit tests implement them with recorded payloads.
+import type { SensitiveCategory } from '../protocol/results';
 
 /** A CDP session: undefined is the tab's root session. */
 export type SessionId = string | undefined;
@@ -142,15 +143,16 @@ export interface ConfirmRequest {
    * Ask; otherwise for submit only.
    */
   canRemember: boolean;
-  /** Set when it is not known whether the action pays, and the user is asked: why it is not known. */
+  /** Set when it is not known whether the action pays or grants access, and the user is asked: why it is not known. */
   unsure?: string;
   /** With `unsure`: the page with the target outlined, as a base64 PNG. Secret fields are painted over. */
   picture?: string;
 }
 
-/** An action whose name holds payment words, put to the host: does this one action pay? Page text is untrusted. */
-export interface PaymentQuestion {
+/** An action that a word in its name makes suspect, put to the host: what does it do? Page text is untrusted. */
+export interface ActionQuestion {
   tabId: number;
+  suspected: SensitiveCategory;
   action: string;
   role: string;
   name: string;
@@ -166,9 +168,9 @@ export interface PaymentQuestion {
   nearby: string;
 }
 
-/** `harmless` only when the action itself surely pays nothing. */
-export interface PaymentVerdict {
-  verdict: 'harmless' | 'pays' | 'unsure';
+/** `nothing` only when the action surely pays, grants, deletes, sends and changes nothing. */
+export interface ActionVerdict {
+  does: 'nothing' | 'pay' | 'grant' | 'delete' | 'submit' | 'unsure';
   why: string;
 }
 
@@ -189,7 +191,7 @@ export interface WriteDecision {
   canRemember: boolean;
 }
 
-/** `handover`: the user does the step themselves; only for an action that may be a payment. */
+/** `handover`: the user does the step themselves; only for an action that may be a payment or an access grant. */
 export type ConfirmAnswer = 'approve' | 'approve-remember' | 'decline' | 'handover';
 
 /** A step handed to the user. */

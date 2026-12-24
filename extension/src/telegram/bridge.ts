@@ -117,7 +117,7 @@ export interface BridgeHooks {
   edit(messageId: number, text: string, buttons?: Keyboard): Promise<void>;
   /** Sends the owner a picture. Whether it was delivered. */
   photo(image: Blob, caption: string, threadId?: number): Promise<boolean>;
-  /** Whether a question about a possible payment comes with a picture of the page. */
+  /** Whether a question about a possible payment or access grant comes with a picture of the page. */
   pictures(): Promise<boolean>;
   /** Tells Telegram that a pressed button was handled, with a short note. */
   answerPress(pressId: string, note?: string): Promise<void>;
@@ -501,7 +501,7 @@ class Lane {
     await this.#report('interrupted');
   }
 
-  /** Sends a card. The picture of a possible payment goes before it, so the buttons are the last thing in the chat. */
+  /** Sends a card. The picture for an unsure step goes before it, so the buttons are the last thing in the chat. */
   async #ask(prompt: OpenPrompt, card: { text: string; buttons: Button[] }): Promise<number | null> {
     if (isUnsure(prompt) && (await this.hooks.pictures())) {
       const picture = await this.manager.promptPicture(prompt.id);

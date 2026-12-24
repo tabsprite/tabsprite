@@ -178,6 +178,13 @@ describe('a card', () => {
     }
   });
 
+  it('for a possible access grant asks the same way, about access', () => {
+    const { text, buttons } = cardMessage(prompt('write-card', { ...write, category: 'grant', unsure: '' }));
+    expect(text).toContain('Does this grant access?');
+    expect(text).not.toContain('pays');
+    expect(buttons.map(b => b.data)).toEqual([`go:${ID}`, `mine:${ID}`, `stop:${ID}`]);
+  });
+
   it('takes only the answers it offers', () => {
     expect(answerFor('allow', prompt('write-card', write))).toBe('approve');
     expect(answerFor('always', prompt('write-card', write))).toBe('approve-remember');

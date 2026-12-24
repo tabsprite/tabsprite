@@ -4,8 +4,8 @@
 import type {
   ConfirmAnswer,
   ConfirmRequest,
-  PaymentQuestion,
-  PaymentVerdict,
+  ActionQuestion,
+  ActionVerdict,
   Result,
   Session,
   SessionConfig,
@@ -360,35 +360,35 @@ function policy(decision: WriteDecision, asked: WriteQuestion[] = []) {
   };
 }
 
-// A name with payment words that is no certain payment is put to the host's judge, and to the user when that is unsure.
+// An action that only a word in its name makes suspect is put to the host's judge, and to the user when that is unsure.
 
 const FAQ = /button "How can I pay for my new Mac\?"/;
 
-function judge(verdict: PaymentVerdict['verdict'], during?: () => Promise<unknown>) {
-  const asked: PaymentQuestion[] = [];
+function judge(does: ActionVerdict['does'], during?: () => Promise<unknown>) {
+  const asked: ActionQuestion[] = [];
   return {
     asked,
-    judgePayment: async (question: PaymentQuestion) => {
+    judgeAction: async (question: ActionQuestion) => {
       asked.push(question);
       await during?.();
-      return { verdict, why: 'the page does not say' };
+      return { does, why: 'the page does not say' };
     },
   };
 }
 
 scenario(
   'G-6.3-judged',
-  'Harmless runs without a card; pays is handed over; a certain payment is not put to the judge',
-  'SessionConfig.judgePayment',
+  'What does nothing runs without a card; pays is handed over; a certain payment is not put to the judge',
+  'SessionConfig.judgeAction',
   async ctx => {
     const seen = scriptedUser('approve');
-    const yes = judge('harmless');
+    const yes = judge('nothing');
     const a = await agentSession(ctx, PAGE, yes);
     const snap = await a.call('snapshot');
     const faq = await a.call('click', { target: { ref: refOf(snap, FAQ) } });
     const pay = await a.call('click', { target: { role: 'button', name: 'Pay now' } });
     const ran = await hits(a.tabId);
-    const b = await agentSession(ctx, PAGE, judge('pays'));
+    const b = await agentSession(ctx, PAGE, judge('pay'));
     const no = await b.call('click', { target: { ref: refOf(await b.call('snapshot'), FAQ) } });
     const q = yes.asked[0];
     return outcome(
@@ -432,6 +432,51 @@ scenario(
 );
 
 scenario(
+  'G-6.3-other-words',
+  'A word about access, sending or deleting is judged as well, and the verdict decides what follows',
+  'the categories of ActionVerdict',
+  async ctx => {
+    const got: string[] = [];
+    const run = async (url: string, name: string, does: ActionVerdict['does'], decision: 'ask' | 'run' = 'ask') => {
+      const seen = scriptedUser('approve');
+      const j = judge(does);
+      const a = await agentSession(ctx, url, { ...j, decideWrite: () => ({ decision, canRemember: true }) });
+      const r = await a.call('click', { target: { role: 'button', name } });
+      const cards = seen.map(c => c.category + (c.unsure === undefined ? '' : '?')).join('+') || '-';
+      got.push(
+        `${name}/${does}/${decision}: judged ${j.asked.length} card ${cards} ${r.error?.code ?? 'ok'} ${(await hits(a.tabId)).length}`,
+      );
+    };
+    await run(PAGE, 'How to authorize an app', 'nothing');
+    await run(PAGE, 'How to authorize an app', 'grant');
+    await run(PAGE, 'How to authorize an app', 'unsure');
+    await run(PAGE, 'How can I pay for my new Mac?', 'submit');
+    await run(WRITES, 'Apply filters', 'nothing');
+    await run(WRITES, 'Apply filters', 'submit');
+    await run(WRITES, 'Apply filters', 'unsure');
+    await run(WRITES, 'Apply filters', 'pay');
+    await run(WRITES, 'Apply filters', 'unsure', 'run');
+    await run(WRITES, 'Delete draft', 'nothing');
+    await run(WRITES, 'Send', 'nothing');
+    const want = [
+      'How to authorize an app/nothing/ask: judged 1 card - ok 1',
+      'How to authorize an app/grant/ask: judged 1 card - USER_STEP 0',
+      'How to authorize an app/unsure/ask: judged 1 card grant? ok 1',
+      'How can I pay for my new Mac?/submit/ask: judged 1 card submit ok 1',
+      'Apply filters/nothing/ask: judged 1 card - ok 1',
+      'Apply filters/submit/ask: judged 1 card submit ok 1',
+      'Apply filters/unsure/ask: judged 1 card submit ok 1',
+      'Apply filters/pay/ask: judged 1 card - USER_STEP 0',
+      'Apply filters/unsure/run: judged 0 card - ok 1',
+      'Delete draft/nothing/ask: judged 1 card - ok 1',
+      'Send/nothing/ask: judged 0 card submit ok 1',
+    ];
+    const wrong = got.filter((g, i) => g !== want[i]);
+    return outcome('each verdict has its own path', wrong.join('; ') || 'as expected', wrong.length === 0);
+  },
+);
+
+scenario(
   'G-6.3-changed',
   'A target that changes while it is judged or asked about is not clicked',
   'the page is checked again after the verdict and after the answer',
@@ -443,7 +488,7 @@ scenario(
     const a = await agentSession(
       ctx,
       PAGE,
-      judge('harmless', () => change(tab, renamed)),
+      judge('nothing', () => change(tab, renamed)),
     );
     tab = a.tabId;
     const judged = await a.call('click', { target: { ref: refOf(await a.call('snapshot'), FAQ) } });

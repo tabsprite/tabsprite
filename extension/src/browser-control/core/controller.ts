@@ -12,8 +12,8 @@ import { TabLocks } from './lock';
 import type {
   Attacher,
   EpochStore,
-  PaymentQuestion,
-  PaymentVerdict,
+  ActionQuestion,
+  ActionVerdict,
   TabAttachment,
   TabHost,
   UserPrompt,
@@ -75,10 +75,10 @@ export interface SessionConfig {
    */
   decideWrite?: (question: WriteQuestion) => WriteDecision | Promise<WriteDecision>;
   /**
-   * The host's judge for an action that may be a payment, with `handover`. Without it, or for a certain payment, the
-   * action is the user's step.
+   * The host's judge for an action that only a word in its name makes suspect, with `handover`. Without it, or for an
+   * action that is certain, the category stands.
    */
-  judgePayment?: (question: PaymentQuestion, signal?: AbortSignal) => Promise<PaymentVerdict>;
+  judgeAction?: (question: ActionQuestion, signal?: AbortSignal) => Promise<ActionVerdict>;
   /**
    * Whether a tab the session switches to or opens becomes the visible tab of its window. The host decides: the
    * extension shows it only while the user is on one of the conversation's tabs. Null is a tab about to be opened.
@@ -485,14 +485,14 @@ export class Session {
       | 'boundary'
       | 'handover'
       | 'decideWrite'
-      | 'judgePayment'
+      | 'judgeAction'
       | 'reveal'
       | 'onTabJoined'
     >
   >;
   readonly hooks: Pick<SessionConfig, 'reveal' | 'onTabJoined'>;
   readonly decideWrite: SessionConfig['decideWrite'];
-  readonly judgePayment: SessionConfig['judgePayment'];
+  readonly judgeAction: SessionConfig['judgeAction'];
   /** Fixed when the session is made: a session never gains or loses its hand-over policy. */
   readonly handover: boolean;
   #boundary: DefuseOptions;
@@ -510,7 +510,7 @@ export class Session {
   ) {
     this.handover = config.handover ?? false;
     this.decideWrite = config.decideWrite;
-    this.judgePayment = config.judgePayment;
+    this.judgeAction = config.judgeAction;
     this.hooks = { reveal: config.reveal, onTabJoined: config.onTabJoined };
     this.capabilities = new Set(this.#allowed(config.capabilities ?? []));
     this.config = {

@@ -36,7 +36,7 @@ export interface TelegramState extends ThreadState {
   /** One conversation and task per Telegram thread, when the bot uses threads. */
   threads?: Record<string, ThreadState>;
   problem: TelegramProblem | null;
-  /** False when a question about a possible payment comes without a picture of the page. */
+  /** False when a question about a possible payment or access grant comes without a picture of the page. */
   pictures?: boolean;
 }
 

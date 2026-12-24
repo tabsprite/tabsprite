@@ -194,6 +194,33 @@ describe('sensitivity classifier', () => {
     expect(enter).toMatchObject({ category: 'pay', certain: true });
   });
 
+  it('is certain of a grant, a deletion or a submission by the whole name or by a form, not by one word', () => {
+    const judged = (name: string, facts: Partial<FormFacts> = {}, url?: string) => {
+      const c = classify({ mode: 'activate', name, role: 'button', facts: { ...plain, ...facts }, url });
+      return `${c.category} ${!!c.certain}`;
+    };
+    for (const name of ['Authorize', 'Allow access', '授权', '同意授權']) expect(judged(name), name).toBe('grant true');
+    for (const name of ['Delete', 'Remove', 'Cancel subscription', '删除'])
+      expect(judged(name), name).toBe('delete true');
+    for (const name of ['Send', 'Submit', 'Publish', '发送', '送出']) expect(judged(name), name).toBe('submit true');
+    expect(judged('How to authorize an app')).toBe('grant false');
+    expect(judged('Show deleted and remove filters')).toBe('delete false');
+    expect(judged('', { classes: 'btn-delete' })).toBe('delete false');
+    for (const name of ['Save for later', 'Apply', 'Submit search', '更新'])
+      expect(judged(name), name).toBe('submit false');
+    // A form that is sent, and a consent page, settle it.
+    const sends = { submitter: true, form: form() };
+    expect(judged('Remove item', sends)).toBe('delete true');
+    expect(judged('Save changes', sends)).toBe('submit true');
+    expect(judged('Authorize Example App', sends)).toBe('grant true');
+    const consent = 'https://id.test/oauth/authorize';
+    expect(judged('Authorize Example App', {}, consent)).toBe('grant true');
+    expect(judged('Allow', {}, consent)).toBe('grant true');
+    // A link to another page of the site opens it.
+    const pageLink = { url: 'https://app.test/x', heading: 'Remove' };
+    expect(judged('Remove', { tag: 'a', isLink: true, pageLink })).toBe('delete false');
+  });
+
   it('knows the same words in Traditional Chinese', () => {
     for (const name of [
       '立即購買',

@@ -124,11 +124,11 @@ function WriteCard({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unknown
   );
 }
 
-/** An action that may be a payment, or may only open a page: nobody could tell, so the user does. */
+/** An action that may pay or grant access, or may only open a page: nobody could tell, so the user does. */
 function UnsureCard({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unknown) => void }) {
   const d = prompt.data;
   return (
-    <Frame title={t('card.unsure.title')} tone="yours">
+    <Frame title={t(d.category === 'grant' ? 'card.unsure.grantTitle' : 'card.unsure.title')} tone="yours">
       <Line>
         {plain(d.action)} {plain(d.target)}
       </Line>
@@ -137,7 +137,7 @@ function UnsureCard({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unknow
       {d.destinationHost ? <Line muted>{t('card.destinationHost', { host: plain(d.destinationHost) })}</Line> : null}
       {d.intent ? <Line muted>{t('card.agentPurpose', { purpose: plain(d.intent) })}</Line> : null}
       {d.unsure ? <Line muted>{t('card.unsure.why', { why: plain(d.unsure) })}</Line> : null}
-      <Line muted>{t('card.unsure.hint')}</Line>
+      <Line muted>{t(d.category === 'grant' ? 'card.unsure.grantHint' : 'card.unsure.hint')}</Line>
       <Buttons>
         <button type="button" className={primary} onClick={() => answer('approve')}>
           {t('card.unsure.go')}

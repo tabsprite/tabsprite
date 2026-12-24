@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PaymentQuestion } from '@src/browser-control';
+import type { ActionQuestion } from '@src/browser-control';
 import type { ResolvedModel } from '@src/agent/run';
 import { AGY } from '@src/llm/antigravity';
 
@@ -11,10 +11,11 @@ vi.mock('@src/store/conversations', () => ({
   ],
 }));
 
-const { judgePayment, questionText, readVerdict } = await import('../payment-judge');
+const { judgeAction, questionText, readVerdict } = await import('../action-judge');
 
-const question: PaymentQuestion = {
+const question: ActionQuestion = {
   tabId: 1,
+  suspected: 'pay',
   action: 'click',
   role: 'link',
   name: 'Buy Mac Studio - Apple',
@@ -32,20 +33,20 @@ const reply = (text: string, more: object = {}) => ({ text, toolCalls: [], finis
 
 describe('the verdict', () => {
   it('is taken only when it is clear', () => {
-    expect(readVerdict('{"verdict":"harmless","why":"opens a page"}')).toEqual({
-      verdict: 'harmless',
+    expect(readVerdict('{"does":"nothing","why":"opens a page"}')).toEqual({
+      does: 'nothing',
       why: 'opens a page',
     });
-    expect(readVerdict('```json\n{"verdict":"pays","why":"orders"}\n```').verdict).toBe('pays');
+    expect(readVerdict('```json\n{"does":"pay","why":"orders"}\n```').does).toBe('pay');
     for (const text of [
       '',
       'harmless',
-      '{"verdict":"safe"}',
-      '{"verdict":"harmless"} {"verdict":"pays"}',
-      'It is {"verdict":"harmless"}',
+      '{"does":"safe"}',
+      '{"does":"nothing"} {"does":"pay"}',
+      'It is {"does":"nothing"}',
       'null',
     ])
-      expect(readVerdict(text).verdict, text).toBe('unsure');
+      expect(readVerdict(text).does, text).toBe('unsure');
   });
 
   it('is asked for with page text that cannot leave its block', () => {
@@ -59,8 +60,8 @@ describe('the judge', () => {
   beforeEach(() => streamTurn.mockReset());
 
   it('asks the model of the run once, with the task and no tools', async () => {
-    streamTurn.mockResolvedValue(reply('{"verdict":"harmless","why":"opens a page"}'));
-    expect((await judgePayment(model(), 'c1', question)).verdict).toBe('harmless');
+    streamTurn.mockResolvedValue(reply('{"does":"nothing","why":"opens a page"}'));
+    expect((await judgeAction(model(), 'c1', question)).does).toBe('nothing');
     const request = streamTurn.mock.calls[0][0];
     expect(JSON.stringify(request.messages)).toContain('Pick a Mac Studio');
     expect(request.tools).toBeUndefined();
@@ -70,17 +71,17 @@ describe('the judge', () => {
   it('is unsure when the model fails, is cut or gives no clear answer', async () => {
     for (const r of [
       reply('', { finish: 'error', error: { message: 'x' } }),
-      reply('{"verdict":"harmless"}', { finish: 'length' }),
+      reply('{"does":"nothing"}', { finish: 'length' }),
       reply('', { finish: 'aborted' }),
       reply('I think so'),
     ]) {
       streamTurn.mockResolvedValueOnce(r);
-      expect((await judgePayment(model(), 'c1', question)).verdict).toBe('unsure');
+      expect((await judgeAction(model(), 'c1', question)).does).toBe('unsure');
     }
   });
 
   it('never asks agy', async () => {
-    expect((await judgePayment(model(AGY), 'c1', question)).verdict).toBe('unsure');
+    expect((await judgeAction(model(AGY), 'c1', question)).does).toBe('unsure');
     expect(streamTurn).not.toHaveBeenCalled();
   });
 });

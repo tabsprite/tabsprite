@@ -92,7 +92,7 @@
   "antigravity.install": "Download and install agy",
   "antigravity.installHint": "Downloads about 110 MB from Google, checks Google's signature and puts agy in ~/.local/bin. Your shell settings stay as they are.",
   "antigravity.signIn": "Sign in with Google",
-  "antigravity.signInHint": "agy opens Google's sign-in page in your default browser. Finish there within three minutes and keep this page open.",
+  "antigravity.signInHint": "agy opens Google's sign-in page in your default browser. Finish there within three minutes and keep this page open. The sign-in is for this Chrome profile only.",
   "antigravity.installing": "Downloading and checking agy. This can take a few minutes…",
   "antigravity.signingIn": "Waiting for you to sign in in the browser…",
   "antigravity.signature": "agy was not installed: the download, or a file already at ~/.local/bin/agy, is not signed by Google. Nothing was replaced.",

@@ -89,14 +89,24 @@ export class Antigravity {
     return join(this.#home, '.local/bin/agy');
   }
 
-  // Nothing else of Chrome's environment: an API key or an endpoint there would change which account `agy` uses.
-  get #env() {
-    const { PATH = '/usr/bin:/bin', USER, LOGNAME, TMPDIR, LANG } = process.env;
-    return { HOME: this.#home, PATH, USER, LOGNAME, TMPDIR, LANG };
+  /**
+   * The home folder of a Chrome profile's own sign-in, or the user's. `agy` looks for its sign-in there, and has no
+   * option for another place. macOS finds no keychain in it, so `agy` is told to use its own file storage.
+   */
+  #homeOf(profile?: string) {
+    return profile ? join(this.#home, 'Library/Application Support/TabSprite/Antigravity', profile) : this.#home;
   }
 
-  #agy(binary: string, args: string[], signal: AbortSignal) {
-    return run(binary, args, this.#env, signal);
+  // Nothing else of Chrome's environment: an API key or an endpoint there would change which account `agy` uses.
+  #env(profile?: string): NodeJS.ProcessEnv {
+    const { PATH = '/usr/bin:/bin', USER, LOGNAME, TMPDIR, LANG } = process.env;
+    const own = profile ? { AGY_CLI_FORCE_FILE_TOKEN_STORAGE: '1' } : {};
+    return { HOME: this.#homeOf(profile), PATH, USER, LOGNAME, TMPDIR, LANG, ...own };
+  }
+
+  async #agy(binary: string, args: string[], signal: AbortSignal, profile?: string) {
+    if (profile) await mkdir(this.#homeOf(profile), { recursive: true, mode: 0o700 });
+    return run(binary, args, this.#env(profile), signal);
   }
 
   async #find(signal: AbortSignal) {
@@ -106,24 +116,24 @@ export class Antigravity {
     return undefined;
   }
 
-  async #signedIn(signal: AbortSignal) {
+  async #signedIn(signal: AbortSignal, profile?: string) {
     const binary = await this.#find(signal);
     if (!binary) throw new BridgeError('unavailable');
-    if ((await this.#agy(binary, ['login', '--status'], signal)).code) throw new BridgeError('auth_required');
+    if ((await this.#agy(binary, ['login', '--status'], signal, profile)).code) throw new BridgeError('auth_required');
     return binary;
   }
 
   /** The ids of the models this account can use. */
-  async models(signal: AbortSignal): Promise<Result['antigravity.models']> {
-    const { code, output } = await this.#agy(await this.#signedIn(signal), ['models'], signal);
+  async models(signal: AbortSignal, profile?: string): Promise<Result['antigravity.models']> {
+    const { code, output } = await this.#agy(await this.#signedIn(signal, profile), ['models'], signal, profile);
     const models = output.split('\n').flatMap(line => MODEL_LINE.exec(line)?.[1] ?? []);
     if (code || !models.length) throw new BridgeError('upstream_error');
     return { models };
   }
 
   /** The limits that apply to Gemini models. Asking uses none of them. */
-  async #limits(binary: string, signal: AbortSignal) {
-    const { output } = await this.#agy(binary, ['usage', '--json'], signal);
+  async #limits(binary: string, signal: AbortSignal, profile?: string) {
+    const { output } = await this.#agy(binary, ['usage', '--json'], signal, profile);
     return quota
       .parse(JSON.parse(output))
       .command.data.groups.flatMap(g => g.buckets)
@@ -132,8 +142,8 @@ export class Antigravity {
       );
   }
 
-  async usage(signal: AbortSignal): Promise<Result['antigravity.usage']> {
-    const limits = await this.#limits(await this.#signedIn(signal), signal);
+  async usage(signal: AbortSignal, profile?: string): Promise<Result['antigravity.usage']> {
+    const limits = await this.#limits(await this.#signedIn(signal, profile), signal, profile);
     return {
       limits: limits.flatMap(({ window, remaining, resetsAt }) =>
         window === '5h' || window === 'weekly'
@@ -143,27 +153,29 @@ export class Antigravity {
     };
   }
 
-  async run(task: AgentTask, signal: AbortSignal, send: Send, inputs: Inputs): Promise<void> {
-    const binary = await this.#signedIn(signal);
+  async run(task: AgentTask, signal: AbortSignal, send: Send, inputs: Inputs, profile?: string): Promise<void> {
+    const binary = await this.#signedIn(signal, profile);
     const exhausted = () =>
-      this.#limits(binary, signal).then(
+      this.#limits(binary, signal, profile).then(
         limits => limits.some(l => l.remaining <= 0),
         () => false,
       );
-    await runTask({ binary, env: this.#env, relay: this.#relay, task, signal, send, inputs, exhausted });
+    const env = this.#env(profile);
+    const signIn = profile && join(this.#homeOf(profile), '.gemini/antigravity-cli');
+    await runTask({ binary, env, signIn, relay: this.#relay, task, signal, send, inputs, exhausted });
   }
 
-  async status(signal: AbortSignal): Promise<Status> {
+  async status(signal: AbortSignal, profile?: string): Promise<Status> {
     const binary = await this.#find(signal);
     if (!binary) return { installed: false };
-    const version = await this.#agy(binary, ['--version'], signal);
+    const version = await this.#agy(binary, ['--version'], signal, profile);
     if (version.code) throw new BridgeError('unavailable');
-    const { code } = await this.#agy(binary, ['login', '--status'], signal);
+    const { code } = await this.#agy(binary, ['login', '--status'], signal, profile);
     return { installed: true, version: version.output.trim(), signedIn: code === 0 };
   }
 
-  async install(signal: AbortSignal): Promise<Status> {
-    if (await this.#find(signal)) return this.status(signal);
+  async install(signal: AbortSignal, profile?: string): Promise<Status> {
+    if (await this.#find(signal)) return this.status(signal, profile);
     // Something of that name is there, and it is not Google's. It is not ours to replace.
     if (await lstat(this.#target).catch(() => null)) throw new BridgeError('forbidden');
     const response = await this.#request(MANIFEST, { redirect: 'error', signal });
@@ -193,7 +205,7 @@ export class Antigravity {
       await rm(stage, { recursive: true, force: true });
     }
     log('antigravity_installed');
-    return this.status(signal);
+    return this.status(signal, profile);
   }
 
   async #download(url: string, file: string, signal: AbortSignal) {
@@ -214,16 +226,27 @@ export class Antigravity {
   }
 
   /** `agy login` needs no terminal: it opens the default browser and waits for the callback on a loopback port. */
-  async signIn(signal: AbortSignal): Promise<Status> {
-    const before = await this.status(signal);
+  async signIn(signal: AbortSignal, profile?: string): Promise<Status> {
+    const before = await this.status(signal, profile);
     if (!before.installed) throw new BridgeError('unavailable');
     if (before.signedIn) return before;
     const binary = await this.#find(signal);
     if (!binary) throw new BridgeError('unavailable');
     // Its output has the sign-in address. It is dropped here, neither logged nor sent to Chrome.
-    const { code } = await this.#agy(binary, ['login'], signal);
+    const { code } = await this.#agy(binary, ['login'], signal, profile);
     if (code) throw new BridgeError('auth_denied');
-    return this.status(signal);
+    return this.status(signal, profile);
+  }
+
+  /** Only a profile's own sign-in: the user's belongs to `agy` in the Terminal and to the Antigravity app too. */
+  async signOut(signal: AbortSignal, profile?: string): Promise<Status> {
+    const binary = await this.#find(signal);
+    if (!binary) throw new BridgeError('unavailable');
+    if (!profile) throw new BridgeError('invalid_request');
+    await this.#agy(binary, ['logout'], signal, profile);
+    const after = await this.status(signal, profile);
+    if (after.installed && after.signedIn) throw new BridgeError('upstream_error');
+    return after;
   }
 }
 
@@ -232,17 +255,19 @@ export function route(antigravity: Antigravity, plan: Handler<PlanOperation>): H
   return (op, signal, send, inputs) => {
     switch (op.method) {
       case 'antigravity.status':
-        return antigravity.status(signal);
+        return antigravity.status(signal, op.params.profile);
       case 'antigravity.install':
-        return antigravity.install(signal);
+        return antigravity.install(signal, op.params.profile);
       case 'antigravity.signIn':
-        return antigravity.signIn(signal);
+        return antigravity.signIn(signal, op.params.profile);
+      case 'antigravity.signOut':
+        return antigravity.signOut(signal, op.params.profile);
       case 'antigravity.models':
-        return antigravity.models(signal);
+        return antigravity.models(signal, op.params.profile);
       case 'antigravity.usage':
-        return antigravity.usage(signal);
+        return antigravity.usage(signal, op.params.profile);
       case 'antigravity.run':
-        return antigravity.run(op.params, signal, send, inputs);
+        return antigravity.run(op.params, signal, send, inputs, op.params.profile);
       default:
         return plan(op, signal, send);
     }

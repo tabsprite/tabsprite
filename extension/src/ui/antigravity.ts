@@ -1,7 +1,8 @@
 import type { Result } from '../../../packages/bridge-protocol/index';
 
 export const ANTIGRAVITY_PORT = 'tabsprite.antigravity';
-export type AntigravityCommand = { op: 'status' | 'install' | 'signIn' | 'models' } | { op: 'probe'; model: string };
+export type AntigravityCommand =
+  { op: 'status' | 'install' | 'signIn' | 'signOut' | 'models' } | { op: 'probe'; model: string };
 export type AntigravityReply =
   | { type: 'status'; status: Result['antigravity.status']; helperVersion?: string }
   /** The models are saved as a provider. */

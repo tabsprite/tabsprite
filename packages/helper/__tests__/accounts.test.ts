@@ -152,7 +152,6 @@ async function expired() {
       accountRef: 'acct',
       session: { access: 'old', refresh: 'single-use', expires: 0, canInfer: true },
     });
-    s.active = 'acct';
     await save();
   });
   return store;
@@ -185,4 +184,37 @@ test('a refresh that fails offline keeps the session for the next try', async ()
     Response.json({ access_token: 'new', refresh_token: 'next', expires_in: 3600, token_type: 'Bearer' }),
   );
   assert.equal(await online.access('acct', signal()), 'new');
+});
+test('each profile keeps its own account: signing in or out of one leaves the others alone', async () => {
+  const store = await expired();
+  await store.locked(signal(), async (s, save) => {
+    const session = {
+      access: 'theirs',
+      refresh: 'r',
+      expires: Date.now() + 3_600_000,
+      canInfer: true,
+    };
+    s.accounts.push({
+      client: 'oaiapp_other',
+      subject: 'other',
+      accountRef: 'other',
+      session,
+    });
+    // As helper 0.1.0 left it, which let only this one work.
+    s.active = 'acct';
+    await save();
+  });
+  const accounts = new Accounts(store, async () => new Response('', { status: 200 }));
+  assert.deepEqual(await accounts.status(undefined, signal()), {
+    signedIn: false,
+  });
+  assert.equal(await accounts.access('other', signal()), 'theirs');
+  assert.deepEqual(await accounts.signOut('acct', signal()), {
+    revocationConfirmed: true,
+  });
+  await assert.rejects(accounts.access('acct', signal()), {
+    code: 'auth_required',
+  });
+  assert.equal(await accounts.access('other', signal()), 'theirs');
+  assert.equal((await accounts.status('other', signal())).signedIn, true);
 });

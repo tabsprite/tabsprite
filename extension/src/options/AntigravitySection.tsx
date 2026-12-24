@@ -14,6 +14,7 @@ const WAITING: Record<Exclude<AntigravityCommand['op'], 'probe'>, MessageKey> = 
   status: 'chatgpt.waiting',
   install: 'antigravity.installing',
   signIn: 'antigravity.signingIn',
+  signOut: 'chatgpt.waiting',
   models: 'plans.listing',
 };
 
@@ -90,6 +91,11 @@ export function AntigravitySection() {
             <p className="text-sm">
               {agy.signedIn ? t('plans.signedIn', { account: `agy ${agy.version}` }) : t('plans.signedOut')}
             </p>
+            {agy.signedIn && (
+              <Button className="self-start" disabled={!!busy} onClick={() => send({ op: 'signOut' })}>
+                {t('chatgpt.signOut')}
+              </Button>
+            )}
             {!agy.signedIn && (
               <>
                 <Button

@@ -12,7 +12,7 @@ afterEach(() => {
 const key = 'tabsprite.chatgpt.registration';
 const settings = { id: 'local', url: 'chrome-extension://local/options.html#chatgpt', frameId: 0 };
 
-function open(sender = settings, granted = true) {
+function open(sender = settings, granted = true, saved: string | undefined = 'mine') {
   const disconnect = vi.fn();
   const reply = Promise.withResolvers<unknown>();
   const set = vi.fn();
@@ -39,7 +39,7 @@ function open(sender = settings, granted = true) {
       onConnect: { addListener: (listener: (p: typeof port) => void) => listener(port) },
     },
     permissions: { contains },
-    storage: { local: { get: async () => ({ [key]: 'mine' }), set } },
+    storage: { local: { get: async () => (saved ? { [key]: saved } : {}), set } },
   });
   listenForChatGPT();
   return { disconnect, set, contains, call, receive, reply: reply.promise };
@@ -87,6 +87,14 @@ it('checks the saved registration and refuses a different active account', async
   receive({ op: 'status' });
   expect(await reply).toEqual({ type: 'error', reason: 'denied' });
   expect(call).toHaveBeenCalledWith('auth.status', { accountRef: 'mine' }, expect.any(AbortSignal));
+  expect(set).not.toHaveBeenCalled();
+});
+
+it('does not take over the account another profile signed in to', async () => {
+  const { call, set, receive, reply } = open(settings, true, '');
+  call.mockResolvedValue({ signedIn: true, accountRef: 'other', accountLabel: 'ChatGPT 1', canInfer: true });
+  receive({ op: 'status' });
+  expect(await reply).toMatchObject({ type: 'status', status: { signedIn: false }, registered: false });
   expect(set).not.toHaveBeenCalled();
 });
 

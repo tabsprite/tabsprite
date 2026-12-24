@@ -8,6 +8,7 @@ import {
   mkdtempDisposableSync,
   readFileSync,
   readdirSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -29,10 +30,13 @@ case "$*" in
     [ -f "$HOME/refuse" ] && exit 1
     if [ -f "$HOME/wait" ]; then echo $$ > "$HOME/pid"; exec sleep 60; fi
     touch "$HOME/session" ;;
+  logout) rm -f "$HOME/session" ;;
   "usage --json") cat "$HOME/usage" ;;
 esac
 `;
 const signal = () => AbortSignal.timeout(20_000);
+const MINE = 'a3bb189e-8bf9-4f5b-9c1e-1d2f3a4b5c6d';
+const THEIRS = 'b3bb189e-8bf9-4f5b-9c1e-1d2f3a4b5c6d';
 
 function fixture(t: TestContext, { program = AGY, corrupt = false } = {}) {
   const dir = mkdtempDisposableSync(join(tmpdir(), 'TabSprite agy 文-'));
@@ -143,9 +147,11 @@ test('reports a refused sign-in, and stops agy when the user cancels', async t =
 test('takes no path, address or command from Chrome, and leaves the plan operations to their handler', async t => {
   const { agy } = fixture(t);
   const base = { type: 'request', requestId: 'a' };
-  for (const method of ['antigravity.status', 'antigravity.install', 'antigravity.signIn', 'antigravity.models', 'antigravity.usage']) {
+  for (const method of ['antigravity.status', 'antigravity.install', 'antigravity.signIn', 'antigravity.signOut', 'antigravity.models', 'antigravity.usage']) {
     assert.equal(clientFrame.safeParse({ ...base, method, params: {} }).success, true);
-    assert.equal(clientFrame.safeParse({ ...base, method, params: { path: '/tmp/agy' } }).success, false);
+    assert.equal(clientFrame.safeParse({ ...base, method, params: { profile: MINE } }).success, true);
+    for (const params of [{ path: '/tmp/agy' }, { profile: '../x' }, { profile: '' }])
+      assert.equal(clientFrame.safeParse({ ...base, method, params }).success, false);
   }
   const handle = route(agy, async op => op.method);
   const send = async () => {};
@@ -178,4 +184,28 @@ test('reports what is left of the limits of Gemini models only', async t => {
   });
   writeFileSync(join(home, 'usage'), 'no JSON');
   await assert.rejects(agy.usage(signal()));
+});
+
+test('keeps the sign-in of each Chrome profile apart from the others and from that of the user', async t => {
+  const { agy, home, target, put } = fixture(t);
+  put(target, AGY);
+  const signedIn = async (profile?: string) => {
+    const status = await agy.status(signal(), profile);
+    return status.installed && status.signedIn;
+  };
+  await agy.signIn(signal(), MINE);
+  assert.deepEqual([await signedIn(MINE), await signedIn(THEIRS), await signedIn()], [true, false, false]);
+  const folder = join(home, 'Library/Application Support/TabSprite/Antigravity', MINE);
+  assert.equal(statSync(folder).mode & 0o777, 0o700);
+  await agy.signIn(signal());
+  await agy.signIn(signal(), THEIRS);
+  assert.deepEqual(await agy.signOut(signal(), MINE), {
+    installed: true,
+    version: '1.2.3',
+    signedIn: false,
+  });
+  assert.deepEqual([await signedIn(MINE), await signedIn(THEIRS), await signedIn()], [false, true, true]);
+  // The user's own is not TabSprite's to end.
+  await assert.rejects(agy.signOut(signal()), { code: 'invalid_request' });
+  assert.equal(await signedIn(), true);
 });

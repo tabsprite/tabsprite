@@ -15,15 +15,14 @@ async function execute(cmd: PlanCommand, signal: AbortSignal): Promise<PlanReply
   const ref = saved.data;
   const target = ref === undefined ? {} : { accountRef: ref };
   if (cmd.op === 'status') {
-    const status = await client.call('auth.status', target, signal);
-    if (status.signedIn) {
-      if (ref && status.accountRef !== ref) throw new BridgeError('account_mismatch');
-      if (!ref) await chrome.storage.local.set({ [KEY]: status.accountRef });
-    }
+    const found = await client.call('auth.status', target, signal);
+    if (ref && found.signedIn && found.accountRef !== ref) throw new BridgeError('account_mismatch');
+    // Helper 0.1.0 answers with the account of another Chrome profile when this one has none.
+    const status = ref ? found : { signedIn: false as const };
     return {
       type: 'status',
       status,
-      registered: ref !== undefined || status.signedIn,
+      registered: ref !== undefined,
       helperVersion: client.helperVersion,
     };
   }

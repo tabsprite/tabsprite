@@ -22,6 +22,7 @@ const registration = z.strictObject({
 const stateSchema = z.strictObject({
   host: z.uuidv4(),
   accounts: z.array(registration),
+  // Helper 0.1.0 let only one account work at a time. Now each Chrome profile uses the one it signed in to.
   active: id.optional(),
   // Issued by OpenAI to a sign-in that did not finish. The next one uses it once, rather than registering again.
   pending: issuedClient.optional(),

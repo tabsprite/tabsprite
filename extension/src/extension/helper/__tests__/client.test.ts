@@ -19,7 +19,7 @@ it('never requests native messaging at install time', () => {
   }
 });
 
-function native(reply: (request: Operation) => unknown[]) {
+function native(reply: (request: Operation) => unknown[], helperVersion = '0.2.0') {
   const disconnect = vi.fn();
   const sent: Operation[] = [];
   const connectNative = vi.fn(() => {
@@ -39,7 +39,7 @@ function native(reply: (request: Operation) => unknown[]) {
               type: 'hello-ack',
               requestId: 'hello',
               protocol: 1,
-              helperVersion: '0.2.0',
+              helperVersion,
               capabilities: value.capabilities,
             }),
           );
@@ -53,7 +53,9 @@ function native(reply: (request: Operation) => unknown[]) {
       },
     };
   });
-  vi.stubGlobal('chrome', { runtime: { connectNative, getManifest: () => ({ version: '1' }) } });
+  const data = {};
+  const local = { get: async () => ({ ...data }), set: async (items: object) => void Object.assign(data, items) };
+  vi.stubGlobal('chrome', { runtime: { connectNative, getManifest: () => ({ version: '1' }) }, storage: { local } });
   return { disconnect, sent, client: new HelperClient() };
 }
 function sse(...items: unknown[]) {
@@ -87,6 +89,22 @@ it('gets the helper version from the same handshake as the status check', async 
   await expect(client.call('auth.status', {}, new AbortController().signal)).resolves.toEqual({ signedIn: false });
   expect(client.helperVersion).toBe('0.2.0');
   expect(sent).toHaveLength(1);
+});
+
+it('names this Chrome profile to agy, always the same, and not to a helper that does not know profiles', async () => {
+  const answer = () => [
+    { type: 'stream-chunk', channel: 'result', seq: 0, data: '{"installed":false}' },
+    { type: 'stream-end', count: 1 },
+  ];
+  const signal = new AbortController().signal;
+  const { client, sent } = native(answer, '0.1.1');
+  await Promise.all([client.call('antigravity.status', {}, signal), client.call('antigravity.install', {}, signal)]);
+  const [first, second] = sent.map(op => op.params as { profile?: string });
+  expect(first.profile).toMatch(/^[0-9a-f-]{36}$/);
+  expect(second).toEqual(first);
+  const old = native(answer, '0.1.0');
+  await old.client.call('antigravity.status', {}, signal);
+  expect(old.sent[0].params).toEqual({});
 });
 
 it('sends the SDK image, validates a namespaced tool call and replays its receipt without headers or item IDs', async () => {
@@ -206,7 +224,8 @@ it('carries a task on agy both ways, and stops the clock while a call is open', 
       disconnect,
       postMessage: (value: Record<string, unknown>) => void posted.push(value),
     });
-    vi.stubGlobal('chrome', { runtime: { connectNative, getManifest: () => ({ version: '1' }) } });
+    const local = { get: async () => ({}), set: async () => undefined };
+    vi.stubGlobal('chrome', { runtime: { connectNative, getManifest: () => ({ version: '1' }) }, storage: { local } });
     const events: unknown[] = [];
     const task = {
       model: 'gemini-helium-low',
@@ -218,6 +237,7 @@ it('carries a task on agy both ways, and stops the clock while a call is open', 
     port.ended.catch(error => (ended = error.code));
     // Sent before the helper has answered: kept, and in order.
     port.send({ type: 'prompt', parts: [{ text: 'go' }] });
+    await vi.waitFor(() => expect(posted).toHaveLength(1));
     const capabilities = ['antigravity.run'];
     receive({ type: 'hello-ack', requestId: 'hello', protocol: 1, helperVersion: '0.5.0', capabilities });
     expect(posted.map(p => p.type)).toEqual(['hello', 'request', 'agent-input']);

@@ -64,7 +64,7 @@ function failure(error: unknown): AntigravityReply {
 export function listenForAntigravity() {
   // Settings may request only the fixed test, never input of its own.
   const command = z.union([
-    z.strictObject({ op: z.enum(['status', 'install', 'signIn', 'models']) }),
+    z.strictObject({ op: z.enum(['status', 'install', 'signIn', 'signOut', 'models']) }),
     z.strictObject({ op: z.literal('probe'), model: z.string().regex(/^gemini-[a-z0-9.-]{1,48}$/) }),
   ]);
   // The welcome page has the same steps, for free start.

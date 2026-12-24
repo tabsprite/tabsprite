@@ -29,7 +29,8 @@ const gemini = args.find(a => a.startsWith('--gemini-dir=')).slice(13);
 const read = f => fs.readFileSync(path.join(gemini, f), 'utf8');
 const { tabsprite } = JSON.parse(read('config/mcp_config.json')).mcpServers;
 fs.writeFileSync(home + '/seen.json', JSON.stringify({ args, gemini, pid: process.pid, mode: fs.statSync(path.dirname(gemini)).mode & 0o777,
-  settings: JSON.parse(read('antigravity-cli/settings.json')), agent: read('config/agents/tabsprite.md'), server: tabsprite }));
+  token: fs.existsSync(path.join(gemini, 'antigravity-cli/antigravity-oauth-token')) && [fs.lstatSync(path.join(gemini, 'antigravity-cli/antigravity-oauth-token')).isSymbolicLink(), read('antigravity-cli/antigravity-oauth-token')],
+  storage: process.env.AGY_CLI_FORCE_FILE_TOKEN_STORAGE, settings: JSON.parse(read('antigravity-cli/settings.json')), agent: read('config/agents/tabsprite.md'), server: tabsprite }));
 const mcp = spawn(tabsprite.command, tabsprite.args, { stdio: ['pipe', 'pipe', 'inherit'] });
 const peer = (input, output, handle) => {
   let n = 0, buffer = ''; const waiting = new Map(), put = m => output.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\\n');
@@ -65,14 +66,20 @@ const client = peer(process.stdin, process.stdout, async (m, reply) => {
 process.stdin.on('end', () => process.exit());
 `;
 
-function fixture(t: TestContext) {
+const MINE = 'a3bb189e-8bf9-4f5b-9c1e-1d2f3a4b5c6d';
+
+function fixture(t: TestContext, profile?: string) {
   const dir = mkdtempDisposableSync(join(tmpdir(), 'TabSprite run 文-'));
   t.after(() => dir.remove());
   const home = dir.path;
   mkdirSync(join(home, '.local/bin'), { recursive: true });
   writeFileSync(join(home, '.local/bin/agy'), AGY);
   chmodSync(join(home, '.local/bin/agy'), 0o755);
-  writeFileSync(join(home, 'session'), '');
+  const own = join(home, profile ? `Library/Application Support/TabSprite/Antigravity/${profile}` : '');
+  mkdirSync(join(own, '.gemini/antigravity-cli'), { recursive: true });
+  writeFileSync(join(own, 'session'), '');
+  writeFileSync(join(own, '.gemini/antigravity-cli/antigravity-oauth-token'), 'kept');
+  writeFileSync(join(own, '.gemini/antigravity-cli/settings.json'), "not the task's");
   const agy = new Antigravity(home, {
     others: [],
     verify: async () => true,
@@ -101,6 +108,7 @@ function fixture(t: TestContext) {
     model: 'gemini-helium-low',
     instructions: 'Be careful.',
     tools: [{ name: 'click', description: 'Clicks.', parameters }],
+    ...(profile ? { profile } : {}),
   };
   input.write({ type: 'hello', requestId: 'h', protocol: 1, extensionVersion: '1', capabilities: ['antigravity.run'] });
   input.write({ type: 'request', requestId: 'r', method: 'antigravity.run', params });
@@ -114,7 +122,7 @@ function fixture(t: TestContext) {
       if (ended && !events.some(e => e.type === type)) assert.fail(JSON.stringify(ended));
     }
   }
-  const seen = () => JSON.parse(readFileSync(join(home, 'seen.json'), 'utf8'));
+  const seen = () => JSON.parse(readFileSync(join(own, 'seen.json'), 'utf8'));
   async function gone() {
     const { pid, gemini } = seen();
     const running = () => {
@@ -128,7 +136,7 @@ function fixture(t: TestContext) {
     assert.equal(running(), false);
     assert.equal(existsSync(join(gemini, '..')), false);
   }
-  return { agy, home, input, send, prompt, next, terminal: terminal.promise, seen, gone };
+  return { agy, home, own, input, send, prompt, next, terminal: terminal.promise, seen, gone };
 }
 
 test('runs a task with only its own tools, answers its calls from the extension and leaves nothing behind', async t => {
@@ -171,6 +179,21 @@ test('runs a task with only its own tools, answers its calls from the extension 
   f.input.write({ type: 'cancel', requestId: 'r' });
   assert.deepEqual(await f.terminal, { type: 'error', requestId: 'r', code: 'cancelled' });
   await f.gone();
+});
+
+test('leads agy to the sign-in of the Chrome profile, which outlives the task, or else to that of the user', async t => {
+  for (const profile of [MINE, undefined]) {
+    const f = fixture(t, profile);
+    f.prompt('wait');
+    await f.next('text');
+    const { token, storage, settings } = f.seen();
+    assert.deepEqual(token, profile ? [true, 'kept'] : false);
+    assert.equal(storage, profile && '1');
+    assert.equal(settings.toolPermission, 'strict');
+    f.input.end();
+    await f.gone();
+    assert.equal(readFileSync(join(f.own, '.gemini/antigravity-cli/antigravity-oauth-token'), 'utf8'), 'kept');
+  }
 });
 
 test('stops the task when agy uses anything that is not a tool of the task', async t => {

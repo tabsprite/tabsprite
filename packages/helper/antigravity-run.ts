@@ -9,7 +9,7 @@ import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { connect, createServer } from 'node:net';
 import type { Socket } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -44,6 +44,8 @@ export async function relay(path: string) {
 interface Options {
   binary: string;
   env: NodeJS.ProcessEnv;
+  /** Where a Chrome profile's own sign-in is kept; without it `agy` finds the user's in the keychain. */
+  signIn?: string;
   relay: string[];
   task: AgentTask;
   signal: AbortSignal;
@@ -65,6 +67,15 @@ async function sweep() {
         await rm(join(tmpdir(), name), { recursive: true, force: true }).catch(() => undefined);
     }
   }
+}
+
+/**
+ * During a task `agy` looks for its sign-in in the task's folder. Links lead it to the profile's: TabSprite neither
+ * reads nor copies it, and deleting the folder removes only the links.
+ */
+async function link(signIn: string, folder: string) {
+  for (const name of await readdir(signIn).catch(() => []))
+    if (/^antigravity-oauth-token(-[a-z]+)?$/.test(name)) await symlink(join(signIn, name), join(folder, name));
 }
 
 async function prepare(folder: string, socket: string, command: string[], task: AgentTask) {
@@ -219,7 +230,8 @@ function stop(child: ChildProcess) {
 }
 
 /** Runs until the client ends the task, by cancelling it or closing the port. Rejects when `agy` cannot go on. */
-export async function runTask({ binary, env, relay, task, signal, send, inputs, exhausted }: Options): Promise<void> {
+export async function runTask(options: Options): Promise<void> {
+  const { binary, env, signIn, relay, task, signal, send, inputs, exhausted } = options;
   const over = Promise.withResolvers<never>();
   over.promise.catch(() => undefined);
   const fail = (error: unknown) => over.reject(error);
@@ -280,6 +292,7 @@ export async function runTask({ binary, env, relay, task, signal, send, inputs, 
     server.listen(path);
     await Promise.race([once(server, 'listening'), over.promise]);
     const gemini = await prepare(folder, path, relay, task);
+    if (signIn) await link(signIn, join(gemini, 'antigravity-cli'));
     signal.throwIfAborted();
     child = spawn(binary, ['acp', '--gemini-dir=' + gemini, '--disable-telemetry', '--agent=tabsprite'], {
       cwd: join(folder, 'work'),

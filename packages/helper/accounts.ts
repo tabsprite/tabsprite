@@ -49,14 +49,15 @@ export class Accounts {
 
   status(ref: string | undefined, signal: AbortSignal) {
     return this.vault.locked(signal, async state => {
-      const account = state.accounts.find(a => a.accountRef === (ref ?? state.active));
-      if (!account?.session || account.accountRef !== state.active) return { signedIn: false };
+      // Without a reference this Chrome profile has not signed in, whatever other profiles did.
+      const account = state.accounts.find(a => a.accountRef === ref);
+      if (!account?.session) return { signedIn: false };
       return { signedIn: true, ...summary(state, account) };
     });
   }
 
   async signIn(ref: string | undefined, signal: AbortSignal, send: Send) {
-    const { host, client, subject, active } = await this.vault.locked(signal, async (state, save) => {
+    const { host, client, subject } = await this.vault.locked(signal, async (state, save) => {
       const account = state.accounts.find(a => a.accountRef === ref);
       if (ref && !account) throw new BridgeError('account_mismatch');
       const pending = ref ? undefined : state.pending;
@@ -69,7 +70,6 @@ export class Accounts {
         host: state.host,
         client: account?.client ?? pending,
         subject: account?.subject,
-        active: state.active,
       };
     });
     const auth = await authorize(host, client, signal, send);
@@ -105,7 +105,7 @@ export class Accounts {
     log('identity_verified');
     if (subject && sub !== subject) throw new BridgeError('account_mismatch');
     return this.vault.locked(signal, async (state, save) => {
-      if (state.host !== host || state.active !== active) throw new BridgeError('account_mismatch');
+      if (state.host !== host) throw new BridgeError('account_mismatch');
       let account = state.accounts.find(a => a.client === auth.client);
       if (account && (account.subject !== sub || (ref && ref !== account.accountRef)))
         throw new BridgeError('account_mismatch');
@@ -116,7 +116,6 @@ export class Accounts {
       }
       if (state.pending === auth.client) delete state.pending;
       account.session = session(issued);
-      state.active = account.accountRef;
       await save();
       log('signed_in', { canInfer: account.session.canInfer });
       return summary(state, account);
@@ -146,7 +145,6 @@ export class Accounts {
           }
         }
         delete account.session;
-        if (state.active === ref) delete state.active;
         await save();
       }
       return { revocationConfirmed };
@@ -155,10 +153,10 @@ export class Accounts {
 
   access(ref: string, signal: AbortSignal): Promise<string> {
     return this.vault.locked(signal, async (state, save) => {
-      if (state.active !== ref) throw new BridgeError('account_mismatch');
       const account = state.accounts.find(a => a.accountRef === ref);
-      const old = account?.session;
-      if (!account || !old) throw new BridgeError('auth_required');
+      if (!account) throw new BridgeError('account_mismatch');
+      const old = account.session;
+      if (!old) throw new BridgeError('auth_required');
       if (!old.canInfer) throw new BridgeError('grant_missing');
       if (old.expires > Date.now() + 60_000) return old.access;
       // Finish the rotation even if the caller disconnects. A lost response keeps the
@@ -182,7 +180,6 @@ export class Accounts {
         log('refresh_refused', { status: response.status, error: word(code) });
         if (terminal.has(code)) {
           delete account.session;
-          delete state.active;
           await save();
           throw new BridgeError('auth_required');
         }

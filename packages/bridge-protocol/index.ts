@@ -37,6 +37,7 @@ export const results = {
   'antigravity.status': cli,
   'antigravity.install': cli,
   'antigravity.signIn': cli,
+  'antigravity.signOut': cli,
   'antigravity.models': z.strictObject({ models: z.array(z.string().regex(/^[\w.-]{1,64}$/)) }),
   /** What is left of each limit all Gemini models share, from 0 to 1. */
   'antigravity.usage': z.strictObject({
@@ -147,6 +148,7 @@ export const capabilities = [
   'antigravity.status',
   'antigravity.install',
   'antigravity.signIn',
+  'antigravity.signOut',
   'antigravity.models',
   'antigravity.usage',
   'antigravity.run',
@@ -156,6 +158,8 @@ const methods = z
   .array(z.enum(capabilities))
   .max(capabilities.length)
   .refine(a => new Set(a).size === a.length);
+/** The Chrome profile whose own sign-in `agy` uses. Extensions before 0.3.1 send none, and share the Mac user's. */
+const owner = z.strictObject({ profile: z.uuid().optional() });
 const request = z.strictObject({ type: z.literal('request'), requestId: id });
 export const operation = z.discriminatedUnion('method', [
   request.extend({ method: z.literal('auth.status'), params: target.partial() }),
@@ -163,13 +167,14 @@ export const operation = z.discriminatedUnion('method', [
   request.extend({ method: z.literal('auth.signOut'), params: target }),
   request.extend({ method: z.literal('models.list'), params: target }),
   request.extend({ method: z.literal('responses.stream'), params: target.extend({ body: turn }) }),
-  // No parameters: neither a path, an address nor a command can come from Chrome.
-  request.extend({ method: z.literal('antigravity.status'), params: z.strictObject({}) }),
-  request.extend({ method: z.literal('antigravity.install'), params: z.strictObject({}) }),
-  request.extend({ method: z.literal('antigravity.signIn'), params: z.strictObject({}) }),
-  request.extend({ method: z.literal('antigravity.models'), params: z.strictObject({}) }),
-  request.extend({ method: z.literal('antigravity.usage'), params: z.strictObject({}) }),
-  request.extend({ method: z.literal('antigravity.run'), params: agentTask }),
+  // Only which profile's sign-in to use: neither a path, an address nor a command can come from Chrome.
+  request.extend({ method: z.literal('antigravity.status'), params: owner }),
+  request.extend({ method: z.literal('antigravity.install'), params: owner }),
+  request.extend({ method: z.literal('antigravity.signIn'), params: owner }),
+  request.extend({ method: z.literal('antigravity.signOut'), params: owner }),
+  request.extend({ method: z.literal('antigravity.models'), params: owner }),
+  request.extend({ method: z.literal('antigravity.usage'), params: owner }),
+  request.extend({ method: z.literal('antigravity.run'), params: agentTask.extend(owner.shape) }),
 ]);
 export type Operation = z.infer<typeof operation>;
 export type PlanOperation = Exclude<Operation, { method: `antigravity.${string}` }>;

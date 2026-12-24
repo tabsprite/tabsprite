@@ -63,7 +63,8 @@ The installer copies the executable and its caller restrictions to
 `~/Library/Application Support/TabSprite/Helper/`. It registers the absolute
 executable path with [Google Chrome](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging)
 at `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.tabsprite.chatgpt.json`.
-This registration applies across Chrome profiles for this macOS user. Only the
+This registration applies across Chrome profiles for this macOS user, while each
+profile signs in to its own ChatGPT and Google account. Only the
 extension IDs added this way are allowed. The project directory can move independently
 of the installed helper. Moving an unpacked extension can change its ID.
 
@@ -110,7 +111,14 @@ to the model menu and to `/model` on Telegram. **Test** checks a model the same 
 for ChatGPT, as one small task on `agy`, which uses a little of the quota. Gemini Helium at Medium effort is
 suggested for most tasks and Neon for complex ones. The task stops at a used-up quota,
 and TabSprite never changes to another model. Removing the helper leaves `agy` and its
-sign-in in place.
+sign-ins in place.
+
+Each Chrome profile has its own sign-in, apart from the one `agy` has in Terminal. The
+helper gives `agy` a home folder per profile, under
+`~/Library/Application Support/TabSprite/Antigravity/`, and sets
+`AGY_CLI_FORCE_FILE_TOKEN_STORAGE`, because macOS finds no keychain from there. `agy`
+does not document this variable: check it again on a new version. For a task the helper
+links the profile's sign-in into the task's folder, and never reads it.
 
 ## Removal
 
@@ -130,4 +138,6 @@ sign-in in place.
    verified subject and account reference. While signed in, `accounts.json`
    also holds access and refresh tokens in plaintext. The directory is
    owner-only (`0700`) and the account file is `0600`. The SQLite file
-   coordinates processes. Never share the directory or include it in reports.
+   coordinates processes. The `Antigravity/` folder beside it holds the Google
+   sign-ins of the profiles, also in plaintext: choose **Sign out** in the Google
+   account section of each profile first. Never share the directory or include it in reports.

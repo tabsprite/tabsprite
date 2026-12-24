@@ -1,7 +1,7 @@
 // Free start with a Google account: one click takes Google's `agy` from wherever it is on this Mac to ready for tasks.
 import type { AntigravityCommand, AntigravityReply } from '@src/ui/antigravity';
 
-export type GoogleOp = Exclude<AntigravityCommand['op'], 'probe'>;
+export type GoogleOp = Exclude<AntigravityCommand['op'], 'probe' | 'signOut'>;
 export type GoogleProblem = Extract<AntigravityReply, { type: 'error' }>['reason'] | 'noModels';
 
 /** Installs `agy` and signs in where that is still needed, then adds its models. Stops at the first problem. */

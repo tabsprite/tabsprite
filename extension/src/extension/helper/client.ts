@@ -22,6 +22,7 @@ import type {
   Result,
   Turn,
 } from '../../../../packages/bridge-protocol/index';
+import { antigravityProfile } from './antigravity-profile';
 
 type Params<K extends Capability> = Extract<Operation, { method: K }>['params'];
 /** How long a reply may stay silent: a model can reason for minutes before it says anything. */
@@ -35,6 +36,8 @@ const UNARY: Partial<Record<Capability, number>> = {
 // Without a known account the helper may still return to a registration an unfinished sign-in left.
 const authorization = (url: string, returning: boolean) =>
   checkAuthorization(url, true) || (!returning && checkAuthorization(url, false));
+/** Helper 0.1.0 has one Google sign-in for the Mac user, and refuses a request that names a profile. */
+const knowsProfiles = (version: string | undefined) => !!version && version !== '0.1.0';
 const bytes = (value: string) => new TextEncoder().encode(value).length;
 
 export interface AgentTaskPort {
@@ -53,7 +56,7 @@ export class HelperClient {
   helperVersion?: string;
 
   async call<K extends keyof Result>(method: K, params: Params<K>, signal: AbortSignal): Promise<Result[K]> {
-    const value = await this.#exchange(method, params, signal);
+    const value = await this.#exchange(method, await this.#own(method, params), signal);
     const result = results[method].safeParse(JSON.parse(value));
     if (!result.success) throw new BridgeError('invalid_request');
     return result.data as Result[K];
@@ -66,10 +69,18 @@ export class HelperClient {
   /** Starts a task on `agy`. `ended` rejects when it is over, `cancelled` once `signal` ends it, and never resolves. */
   agent(task: AgentTask, signal: AbortSignal, emit: (event: AgentEvent) => void): AgentTaskPort {
     const talk: Conversation = { emit, waiting: [] };
-    const ended = this.#exchange('antigravity.run', task, signal, undefined, talk).then(() => {
-      throw new BridgeError('internal_error');
-    });
+    const ended = this.#own('antigravity.run', task)
+      .then(own => this.#exchange('antigravity.run', own, signal, undefined, talk))
+      .then(() => {
+        throw new BridgeError('internal_error');
+      });
     return { ended, send: input => (talk.send ? talk.send(input) : void talk.waiting.push(input)) };
+  }
+
+  /** Names this Chrome profile, so that `agy` uses the Google account signed in to here. */
+  async #own<K extends Capability>(method: K, params: Params<K>): Promise<Params<K>> {
+    if (!method.startsWith('antigravity.')) return params;
+    return { ...params, profile: await antigravityProfile() } as Params<K>;
   }
 
   #exchange<K extends Capability>(
@@ -139,7 +150,9 @@ export class HelperClient {
             this.helperVersion = /^\d+\.\d+\.\d+$/.test(f.helperVersion) ? f.helperVersion : undefined;
             ready = true;
             arm(emit || conversation ? SILENCE : (UNARY[method] ?? 60_000));
-            port.postMessage(message.data);
+            const request = message.data;
+            if ('profile' in request.params && !knowsProfiles(this.helperVersion)) delete request.params.profile;
+            port.postMessage(request);
             if (conversation) {
               conversation.send = input => {
                 if (settled) return;

@@ -38,7 +38,7 @@ function open(name = ANTIGRAVITY_PORT, page = 'options.html#antigravity') {
   return { call, receive, close, disconnect, reply: reply.promise };
 }
 
-it.each(['status', 'install', 'signIn'])('passes %s to the helper without parameters', async op => {
+it.each(['status', 'install', 'signIn', 'signOut'])('passes %s to the helper without parameters', async op => {
   const { call, receive, reply } = open();
   receive({ op });
   expect(await reply).toEqual({ type: 'status', status: { installed: false } });

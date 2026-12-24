@@ -92,7 +92,7 @@
   "antigravity.install": "下载并安装 agy",
   "antigravity.installHint": "agy 从 Google 下载，约 110 MB。确认有 Google 的签名后，才会放入 ~/.local/bin。不会修改你的 shell 配置。",
   "antigravity.signIn": "使用 Google 账号登录",
-  "antigravity.signInHint": "agy 会在默认浏览器中打开 Google 登录页。请在三分钟内完成，并保持此页面打开。这次登录只用于当前的 Chrome 个人资料。",
+  "antigravity.signInHint": "Google 登录页会在新标签页中打开。请在三分钟内完成，不要关闭此页面，完成后再回到这里。这次登录只用于当前的 Chrome 个人资料。",
   "antigravity.installing": "正在下载并验证 agy，可能需要几分钟…",
   "antigravity.signingIn": "正在等待你在浏览器中完成登录…",
   "antigravity.signature": "没有安装 agy，因为下载的文件或已有的 ~/.local/bin/agy 没有 Google 的签名。原有文件保持不变。",

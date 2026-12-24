@@ -1,16 +1,17 @@
 // Sets up Google's Antigravity CLI, `agy`, for this user: finds or installs it, and lets it sign in. The program is
-// Google's own, unmodified; it opens the browser, receives the callback and keeps the credentials itself. TabSprite
-// never reads them, and gets only whether `agy` is signed in.
+// Google's own, unmodified; it names the address to sign in at, receives the callback and keeps the credentials
+// itself. TabSprite never reads them, and gets only whether `agy` is signed in.
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
-import { chmod, link, lstat, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { chmod, link, lstat, mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream } from 'node:stream/web';
 import { z } from 'zod';
-import { BridgeError } from '../bridge-protocol/index.ts';
+import { BridgeError, checkGoogleAuthorization } from '../bridge-protocol/index.ts';
 import type { AgentTask, PlanOperation, Result } from '../bridge-protocol/index.ts';
 import { runTask } from './antigravity-run.ts';
 import { log } from './log.ts';
@@ -53,13 +54,20 @@ interface Options {
 }
 
 /** The exit code and output of a program. Rejects when it cannot start or the operation is cancelled. */
-function run(file: string, args: string[], env: NodeJS.ProcessEnv, signal: AbortSignal) {
+function run(
+  file: string,
+  args: string[],
+  env: NodeJS.ProcessEnv,
+  signal: AbortSignal,
+  watch?: (output: string) => void,
+) {
   return new Promise<{ code: number; output: string }>((resolve, reject) => {
     const child = execFile(file, args, { env, signal, encoding: 'utf8' }, (error, output) => {
       if (!error) resolve({ code: 0, output });
       else if (typeof error.code === 'number') resolve({ code: error.code, output });
       else reject(error);
     });
+    if (watch) child.stdout?.on('data', watch);
     child.stdin?.end();
   });
 }
@@ -225,17 +233,52 @@ export class Antigravity {
     return hash.digest('hex');
   }
 
-  /** `agy login` needs no terminal: it opens the default browser and waits for the callback on a loopback port. */
-  async signIn(signal: AbortSignal, profile?: string): Promise<Status> {
+  /**
+   * `agy login` needs no terminal: it opens the default browser and waits for the callback on a loopback port. For a
+   * Chrome profile, that profile opens the page instead.
+   */
+  async signIn(signal: AbortSignal, profile?: string, send?: Send): Promise<Status> {
     const before = await this.status(signal, profile);
     if (!before.installed) throw new BridgeError('unavailable');
     if (before.signedIn) return before;
     const binary = await this.#find(signal);
     if (!binary) throw new BridgeError('unavailable');
-    // Its output has the sign-in address. It is dropped here, neither logged nor sent to Chrome.
-    const { code } = await this.#agy(binary, ['login'], signal, profile);
+    // Its output has the sign-in address, which is never logged.
+    const { code } =
+      profile && send
+        ? await this.#signInHere(binary, profile, signal, send)
+        : await this.#agy(binary, ['login'], signal, profile);
     if (code) throw new BridgeError('auth_denied');
     return this.status(signal, profile);
+  }
+
+  /**
+   * Sends Chrome the address `agy` prints. `agy` starts `open` for the default browser, and finds one that does
+   * nothing.
+   */
+  async #signInHere(binary: string, profile: string, signal: AbortSignal, send: Send) {
+    const folder = await mkdtemp(join(tmpdir(), 'tabsprite-open-'));
+    const refused = new AbortController();
+    let output = '';
+    let found = false;
+    const watch = (chunk: string) => {
+      output += chunk;
+      const address = /https:\/\/\S+(?=\s)/.exec(output)?.[0];
+      if (found || !address) return;
+      found = true;
+      if (!checkGoogleAuthorization(address)) return refused.abort();
+      send('authorize', address).catch(() => refused.abort());
+    };
+    try {
+      await symlink('/usr/bin/true', join(folder, 'open'));
+      const env = this.#env(profile);
+      env.PATH = `${folder}:${env.PATH}`;
+      return await run(binary, ['login'], env, AbortSignal.any([signal, refused.signal]), watch);
+    } catch (error) {
+      throw refused.signal.aborted ? new BridgeError('upstream_error') : error;
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
   }
 
   /** Only a profile's own sign-in: the user's belongs to `agy` in the Terminal and to the Antigravity app too. */
@@ -259,7 +302,7 @@ export function route(antigravity: Antigravity, plan: Handler<PlanOperation>): H
       case 'antigravity.install':
         return antigravity.install(signal, op.params.profile);
       case 'antigravity.signIn':
-        return antigravity.signIn(signal, op.params.profile);
+        return antigravity.signIn(signal, op.params.profile, send);
       case 'antigravity.signOut':
         return antigravity.signOut(signal, op.params.profile);
       case 'antigravity.models':

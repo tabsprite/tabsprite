@@ -107,6 +107,29 @@ it('names this Chrome profile to agy, always the same, and not to a helper that 
   expect(old.sent[0].params).toEqual({});
 });
 
+it('opens the sign-in page of agy in this Chrome profile, and no other address', async () => {
+  const page = (host: string) =>
+    `https://${host}/o/oauth2/auth?response_type=code&redirect_uri=http%3A%2F%2Flocalhost%3A5000%2Fauth%2Fcallback`;
+  const signal = new AbortController().signal;
+  const signIn = async (address: string) => {
+    const status = '{"installed":true,"version":"1.6.4","signedIn":true}';
+    const { client } = native(() => [
+      { type: 'stream-chunk', channel: 'authorize', seq: 0, data: address },
+      { type: 'stream-chunk', channel: 'result', seq: 1, data: status },
+      { type: 'stream-end', count: 2 },
+    ]);
+    const create = vi.fn(async () => undefined);
+    Object.assign(chrome, { tabs: { create } });
+    return { result: await client.call('antigravity.signIn', {}, signal).catch(error => error.code), create };
+  };
+  const good = await signIn(page('accounts.google.com'));
+  expect(good.result).toMatchObject({ signedIn: true });
+  expect(good.create).toHaveBeenCalledWith({ url: page('accounts.google.com') });
+  const bad = await signIn(page('accounts.google.com.example.test'));
+  expect(bad.result).toBe('invalid_request');
+  expect(bad.create).not.toHaveBeenCalled();
+});
+
 it('sends the SDK image, validates a namespaced tool call and replays its receipt without headers or item IDs', async () => {
   const { sent, client, disconnect } = native(op => {
     if (op.method !== 'responses.stream') throw new Error();

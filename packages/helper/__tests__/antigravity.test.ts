@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { clientFrame } from '../../bridge-protocol/index.ts';
+import { checkGoogleAuthorization, clientFrame } from '../../bridge-protocol/index.ts';
 import { Antigravity, route } from '../antigravity.ts';
 
 // Stands in for Google's program: signed in once `session` exists, and a sign-in creates it, fails or waits.
@@ -27,6 +27,10 @@ case "$*" in
   "login --status") [ -f "$HOME/session" ] || exit 1; echo "Signed in as someone@example.test" ;;
   login)
     echo x >> "$HOME/logins"
+    address="https://accounts.google.com/o/oauth2/auth?redirect_uri=http%3A%2F%2Flocalhost%3A5000%2Fauth%2Fcallback&response_type=code&state=s"
+    [ -f "$HOME/elsewhere" ] && address="https://accounts.google.com.example.test/o/oauth2/auth?response_type=code"
+    command -v open > "$HOME/open"
+    printf 'Opening your browser\\n\\n  %s\\n\\nWaiting\\n' "$address"
     [ -f "$HOME/refuse" ] && exit 1
     if [ -f "$HOME/wait" ]; then echo $$ > "$HOME/pid"; exec sleep 60; fi
     touch "$HOME/session" ;;
@@ -208,4 +212,40 @@ test('keeps the sign-in of each Chrome profile apart from the others and from th
   // The user's own is not TabSprite's to end.
   await assert.rejects(agy.signOut(signal()), { code: 'invalid_request' });
   assert.equal(await signedIn(), true);
+});
+
+test('signs a Chrome profile in with a page of its own, and opens only the page of Google', async t => {
+  const { agy, home, target, put } = fixture(t);
+  put(target, AGY);
+  const sent: string[][] = [];
+  const send = async (...frame: string[]) => void sent.push(frame);
+  assert.equal(((await agy.signIn(signal(), MINE, send)) as { signedIn: boolean }).signedIn, true);
+  const page =
+    'https://accounts.google.com/o/oauth2/auth?redirect_uri=http%3A%2F%2Flocalhost%3A5000%2Fauth%2Fcallback&response_type=code&state=s';
+  assert.deepEqual(sent, [['authorize', page]]);
+  const folder = (profile: string) => join(home, 'Library/Application Support/TabSprite/Antigravity', profile);
+  const opener = readFileSync(join(folder(MINE), 'open'), 'utf8').trim();
+  assert.match(opener, /tabsprite-open-/);
+  assert.equal(existsSync(opener), false);
+  mkdirSync(folder(THEIRS));
+  for (const file of ['elsewhere', 'wait']) writeFileSync(join(folder(THEIRS), file), '');
+  await assert.rejects(agy.signIn(signal(), THEIRS, send), {
+    code: 'upstream_error',
+  });
+  assert.equal(sent.length, 1);
+});
+
+test('accepts only an address of Google that answers to this computer', () => {
+  const ok = 'https://accounts.google.com/o/oauth2/auth?response_type=code&redirect_uri=';
+  const local = encodeURIComponent('http://localhost:5000/auth/callback');
+  assert.equal(checkGoogleAuthorization(ok + local), true);
+  for (const bad of [
+    ok + encodeURIComponent('https://example.test/auth/callback'),
+    ok + encodeURIComponent('http://localhost:5000@example.test/'),
+    ok + local + '&redirect_uri=' + encodeURIComponent('https://example.test/'),
+    (ok + local).replace('google.com', 'google.com.example.test'),
+    (ok + local).replace('https:', 'http:'),
+    (ok + local).replace('=code', '=token'),
+  ])
+    assert.equal(checkGoogleAuthorization(bad), false, bad);
 });

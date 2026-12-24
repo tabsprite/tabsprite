@@ -280,6 +280,18 @@ export function checkAuthorization(value: string, returning: boolean): boolean {
   );
 }
 
+/** The address `agy` signs in at: Google's own page, which answers to `agy` on this computer and to nobody else. */
+export function checkGoogleAuthorization(value: string): boolean {
+  if (!/^https:\/\/accounts\.google\.com\/o\/oauth2\/(v2\/)?auth\?[^#\s]+$/.test(value) || value.length > 4096) return false;
+  const params = new URL(value).searchParams;
+  const callback = params.getAll('redirect_uri');
+  return (
+    callback.length === 1 &&
+    /^http:\/\/(localhost|127\.0\.0\.1):[1-9]\d{0,4}\/[\w/-]*$/.test(callback[0]) &&
+    params.get('response_type') === 'code'
+  );
+}
+
 // The helper parses upstream bytes. The client independently checks that even a
 // syntactically clean port close cannot turn a partial model turn into success.
 export class Events {

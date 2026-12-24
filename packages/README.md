@@ -117,7 +117,9 @@ Each Chrome profile has its own sign-in, apart from the one `agy` has in Termina
 helper gives `agy` a home folder per profile, under
 `~/Library/Application Support/TabSprite/Antigravity/`, and sets
 `AGY_CLI_FORCE_FILE_TOKEN_STORAGE`, because macOS finds no keychain from there. `agy`
-does not document this variable: check it again on a new version. For a task the helper
+does not document this variable: check it again on a new version. The sign-in page opens
+in the profile's own Chrome: the helper passes on the address `agy login` prints, and
+puts an `open` that does nothing before the real one in `PATH`. For a task the helper
 links the profile's sign-in into the task's folder, and never reads it.
 
 ## Removal

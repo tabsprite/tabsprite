@@ -10,6 +10,7 @@ import {
   results,
   operation,
   checkAuthorization,
+  checkGoogleAuthorization,
   Events,
   agentEvent,
 } from '../../../../packages/bridge-protocol/index';
@@ -175,12 +176,11 @@ export class HelperClient {
           }
           if (f.type !== 'stream-chunk' || f.seq !== seq++) throw new BridgeError('invalid_request');
           if (f.channel === 'authorize') {
-            if (
-              method !== 'auth.signIn' ||
-              seq !== 1 ||
-              !authorization(f.data, 'accountRef' in params && !!params.accountRef)
-            )
-              throw new BridgeError('invalid_request');
+            const expected =
+              method === 'antigravity.signIn'
+                ? checkGoogleAuthorization(f.data)
+                : method === 'auth.signIn' && authorization(f.data, 'accountRef' in params && !!params.accountRef);
+            if (seq !== 1 || !expected) throw new BridgeError('invalid_request');
             authorized = true;
             void chrome.tabs.create({ url: f.data }).catch(() => close(new BridgeError('unavailable')));
           } else if (emit && f.channel === 'sse') {

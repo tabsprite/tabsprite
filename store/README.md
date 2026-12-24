@@ -40,8 +40,11 @@ YOU STAY IN CONTROL
 • You can block any site, and stop a task at any time
 Detection is best effort: an AI can make mistakes, so watch what it does.
 
+USE YOUR CHATGPT PLAN OR GOOGLE ACCOUNT (EXPERIMENTAL)
+On a Mac with Apple silicon, tasks can run on your ChatGPT plan, or on your Google account through Google's Antigravity CLI, with no API key. Both work from the side panel and from Telegram, within the limits of your plan or account. They need TabSprite Helper, a free program for your Mac: Settings has the download and the steps. Your sign-in stays on your Mac, outside Chrome.
+
 YOUR MODEL, YOUR DATA
-Use your own key for Anthropic, OpenAI, Google, OpenRouter or another compatible service, or a local model with Ollama or LM Studio. Your provider may charge you. Page content goes from your browser straight to the provider you choose. There is no TabSprite account, and no analytics.
+You can also use your own key for Anthropic, OpenAI, Google, OpenRouter or another compatible service, or a local model with Ollama or LM Studio. Your provider may charge you. Page content goes from your browser straight to the provider you choose, or through TabSprite Helper on your Mac for a ChatGPT plan or Google account. There is no TabSprite account, and no analytics.
 
 Telegram is optional. If you connect it, tasks and results pass through Telegram, whose bot chats are not end-to-end encrypted. Connecting with a QR code uses a small service of ours that hands over the bot's token; you can paste a token yourself instead.
 
@@ -73,8 +76,11 @@ TabSprite 是在你自己的 Chrome 里工作的 AI 智能体。在侧边栏里�
 • 可以屏蔽任何网站，也可以随时停止任务
 检测不能保证万无一失，AI 也会出错，请留意它的操作。
 
+使用 ChatGPT 订阅或 Google 账号（实验功能）
+在使用 Apple 芯片的 Mac 上，可以用你的 ChatGPT 订阅来运行任务，也可以通过 Google 的 Antigravity CLI 使用你的 Google 账号，不需要 API 密钥。侧边栏和 Telegram 都支持，用量受你的订阅或账号额度限制。这需要安装免费的 Mac 程序“TabSprite 助手”，设置里有下载链接和步骤。登录信息保存在你的 Mac 上，不会存进 Chrome。
+
 你的模型，你的数据
-使用你自己的 Anthropic、OpenAI、Google、OpenRouter 或其他兼容服务的密钥，也可以用 Ollama 或 LM Studio 运行本地模型。模型服务商可能会向你收费。网页内容从你的浏览器直接发送给你选择的服务商。不需要 TabSprite 账号，也没有使用统计。
+也可以使用你自己的 Anthropic、OpenAI、Google、OpenRouter 或其他兼容服务的密钥，或者用 Ollama 或 LM Studio 运行本地模型。模型服务商可能会向你收费。网页内容从你的浏览器直接发送给你选择的服务商；使用 ChatGPT 订阅或 Google 账号时，会经过你 Mac 上的 TabSprite 助手。不需要 TabSprite 账号，也没有使用统计。
 
 Telegram 是可选的。连接后，任务和结果会经过 Telegram，而 bot 聊天没有端到端加密。扫码连接会用到我们的一个小服务，由它转交 bot 的 token；你也可以自己粘贴 token。
 
@@ -106,8 +112,11 @@ TabSprite 是在你自己的 Chrome 裡工作的 AI 代理程式。在側邊面�
 • 可以封鎖任何網站，也可以隨時停止任務
 偵測無法保證萬無一失，AI 也會出錯，請留意它的操作。
 
+使用 ChatGPT 訂閱或 Google 帳號（實驗功能）
+在使用 Apple 晶片的 Mac 上，可以用你的 ChatGPT 訂閱來執行任務，也可以透過 Google 的 Antigravity CLI 使用你的 Google 帳號，不需要 API 金鑰。側邊面板和 Telegram 都支援，用量受你的訂閱或帳號額度限制。這需要安裝免費的 Mac 程式「TabSprite 助手」，設定裡有下載連結和步驟。登入資訊保存在你的 Mac 上，不會存進 Chrome。
+
 你的模型，你的資料
-使用你自己的 Anthropic、OpenAI、Google、OpenRouter 或其他相容服務的金鑰，也可以用 Ollama 或 LM Studio 執行本機模型。模型服務商可能會向你收費。網頁內容從你的瀏覽器直接傳送給你選擇的服務商。不需要 TabSprite 帳號，也沒有使用統計。
+也可以使用你自己的 Anthropic、OpenAI、Google、OpenRouter 或其他相容服務的金鑰，或者用 Ollama 或 LM Studio 執行本機模型。模型服務商可能會向你收費。網頁內容從你的瀏覽器直接傳送給你選擇的服務商；使用 ChatGPT 訂閱或 Google 帳號時，會經過你 Mac 上的 TabSprite 助手。不需要 TabSprite 帳號，也沒有使用統計。
 
 Telegram 是選用的。連接後，任務和結果會經過 Telegram，而 bot 聊天沒有端對端加密。掃碼連線會用到我們的一個小服務，由它轉交 bot 的 token；你也可以自己貼上 token。
 
@@ -191,7 +200,7 @@ The password field above is a Google Gemini API key.
 3. Open any web page and the side panel. Ask: "Summarize this page".
 4. On a page with a form, ask it to fill in and send it. It asks before it submits.
 
-Optional, needs a phone with Telegram: Settings > Telegram > Connect with a QR code.
+Optional: Settings > Telegram (needs a phone); Settings > ChatGPT plan or Google account (needs a Mac and an account).
 ```
 
 At most 500 characters. The username field says `Google Gemini API key`, and the key goes into the password field, never into this file. Use a key from a project of its own, without billing: Google's limits count per project. Delete the key after the review.

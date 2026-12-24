@@ -232,11 +232,18 @@ const WRITE_TITLES: Record<string, MessageKey> = {
 const isWrite = (prompt: OpenPrompt): boolean =>
   prompt.kind === 'write-card' && Object.hasOwn(WRITE_TITLES, String(prompt.data.category));
 
+/** An action that may be a payment, when neither the rules nor the model could tell. A certain payment has no card. */
+export const isUnsure = (prompt: OpenPrompt): boolean =>
+  prompt.kind === 'write-card' && prompt.data.category === 'pay' && typeof prompt.data.unsure === 'string';
+
 /** The answers the buttons stand for. "Allow on this site" is offered only when the card allows remembering the site. */
 const ANSWERS = {
   allow: { fits: isWrite, answer: 'approve' },
   always: { fits: (prompt: OpenPrompt) => isWrite(prompt) && !!prompt.data.canRemember, answer: 'approve-remember' },
   deny: { fits: isWrite, answer: 'decline' },
+  go: { fits: isUnsure, answer: 'approve' },
+  mine: { fits: isUnsure, answer: 'handover' },
+  stop: { fits: isUnsure, answer: 'decline' },
   skip: { fits: (prompt: OpenPrompt) => prompt.kind === 'ask-input', answer: { outcome: 'cancel' } },
 } as const;
 
@@ -288,6 +295,24 @@ export function cardMessage(prompt: OpenPrompt): CardMessage {
       ],
     };
   }
+  if (isUnsure(prompt)) {
+    const lines = [
+      t('card.unsure.title'),
+      '',
+      `${plain(d.action)} ${plain(d.target)}`,
+      t('card.onSite', { site }),
+      d.frameHost && t('card.frameHost', { host: plain(d.frameHost) }),
+      d.destinationHost && t('card.destinationHost', { host: plain(d.destinationHost) }),
+      d.intent && t('card.agentPurpose', { purpose: plain(d.intent) }),
+      d.unsure && t('card.unsure.why', { why: plain(d.unsure) }),
+      '',
+      t('card.unsure.hint'),
+    ];
+    return {
+      text: lines.filter(line => typeof line === 'string').join('\n'),
+      buttons: [button('go', 'card.unsure.go'), button('mine', 'card.unsure.mine'), button('stop', 'card.unsure.stop')],
+    };
+  }
   if (prompt.kind === 'ask-input') {
     return {
       text: [plain(d.message, 3000), t('telegram.card.answer'), t('card.input.noSecrets')].join('\n\n'),
@@ -309,6 +334,7 @@ const OUTCOMES: Record<string, MessageKey> = {
   approve: 'telegram.card.allowed',
   'approve-remember': 'telegram.card.allowed',
   decline: 'telegram.card.denied',
+  handover: 'telegram.card.yours',
   continue: 'telegram.card.answered',
   cancel: 'telegram.card.skipped',
 };

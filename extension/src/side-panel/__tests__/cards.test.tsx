@@ -56,6 +56,17 @@ describe('cards', () => {
     expect(html).toContain('on mail.example.com');
   });
 
+  it('a possible payment is asked about, and can be continued, taken over or left', () => {
+    const html = render(
+      card('write-card', { category: 'pay', target: 'button «Next»', site: 'shop.example', unsure: 'no price shown' }),
+    );
+    expect(html).toContain('Is this a payment?');
+    expect(html).toContain('no price shown');
+    for (const button of ['Continue', 'I&#x27;ll do it myself', 'Don&#x27;t do it'])
+      expect(html).toContain(`>${button}<`);
+    expect(html).not.toContain('>Allow<');
+  });
+
   it('a site set to Ask has no Allow on this site', () => {
     const html = render(card('write-card', { category: 'delete', site: 'bank.example', canRemember: false }));
     expect(html).not.toContain('Allow on this site');

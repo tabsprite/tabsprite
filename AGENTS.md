@@ -64,6 +64,7 @@ Telegram <-> src/telegram <-> RunManager.handle() / Journal <-> agent <-> browse
 | Commands in | `RunManager.handle()` in `src/extension/run-manager.ts` | `send`, `stop`, `subscribe`, `answer` |
 | Screenshots | `RunManager.capture()`, in `src/extension/capture.ts` (ours) | `/shot`. Panels use `screenshot-tab`, which is refused during a run |
 | Events out | `Journal.subscribe()` in `src/extension/journal.ts` | `run_status`, `message_end`, `tool_execution_end`, `prompt_open`, `prompt_closed`, `attached` |
+| Payment check | `confirmGate()` in `src/browser-control/core/interaction/gate.ts`, `judgePayment` of `SessionConfig`, `src/extension/payment-judge.ts` (ours) | Keywords only start the check: the run's model says whether a step pays, and the user decides what it cannot tell. Don't answer a false stop with one more list of words or sites. `agy` is never asked |
 | Protocol types | `src/ui/protocol.ts` | `PanelCommand`, `PanelEvent`, `OpenPrompt` |
 | Settings page | `SECTIONS` in `src/options/App.tsx` | The Telegram section |
 | Storage | `createStorage()` in `src/store/storage.ts` | The `na.telegram` key in `chrome.storage.local` |
@@ -107,11 +108,11 @@ Remote control hands every site the user is logged in to over to a chat window. 
 
 1. **Owner only.** Handle updates only from the paired owner's user ID, in a private chat. Drop everything else without a reply. Check `callback_query` senders the same way, and that the prompt is still open.
 2. **Remote conversations run in `ask` mode.** Telegram offers no way to switch to `auto`; "Allow on this site" is offered only on write cards that allow remembering the site.
-3. **Payments, access grants, passwords and other secrets stay at the computer.** For `handover` and `ask-takeover` prompts, Telegram only says to go to the computer. Never add a remote button for them.
+3. **Payments, access grants, passwords and other secrets stay at the computer.** For `handover` and `ask-takeover` prompts, Telegram only says to go to the computer. Never add a remote button for them. One exception: when a name only holds payment words and neither the rules nor the model can tell whether the step pays, the user is asked, and may press Continue in Telegram for that one step. A certain payment (`certain` in `classify.ts`) is never put to the model or to this question.
 4. **No bypasses.** Site rules, blocked sites and page-content boundaries apply to remote tasks as they do to local ones.
 5. **Tokens never leak.** Bot tokens appear in Bot API URLs, so strip them from every error and log. Never commit a token, and keep the Worker's secrets in `wrangler secret`.
 6. **Escape what goes out.** Model and page text is untrusted: escape HTML before sending it to Telegram.
-7. **Screenshots are sent only when the user asks** or has turned them on. Telegram bot chats are not end-to-end encrypted.
+7. **Screenshots are sent only when the user asks**, and with the question whether a step pays for something, unless the user turned that off in Settings → Telegram. Telegram bot chats are not end-to-end encrypted.
 8. **No analytics.** Builds of this fork ship without a PostHog key.
 
 A change to what data leaves the browser, or where it goes, updates `PRIVACY.md` in the same pull request.

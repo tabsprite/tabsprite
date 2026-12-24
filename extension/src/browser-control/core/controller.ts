@@ -9,7 +9,17 @@ import { resolveTarget } from './interaction/resolve';
 import { waitForActionable } from './interaction/actionability';
 import type { ActionReceipt, PageState, PendingModal, Result } from '../protocol/results';
 import { TabLocks } from './lock';
-import type { Attacher, EpochStore, TabAttachment, TabHost, UserPrompt, WriteDecision, WriteQuestion } from './ports';
+import type {
+  Attacher,
+  EpochStore,
+  PaymentQuestion,
+  PaymentVerdict,
+  TabAttachment,
+  TabHost,
+  UserPrompt,
+  WriteDecision,
+  WriteQuestion,
+} from './ports';
 import type { ConfirmPolicy } from './interaction/gate';
 import { KnownSet, RefRegistry, reserveEpoch } from './refs';
 import type { Epoch } from './refs';
@@ -64,6 +74,11 @@ export interface SessionConfig {
    * rule. Set by the extension from the conversation's mode and the site rules.
    */
   decideWrite?: (question: WriteQuestion) => WriteDecision | Promise<WriteDecision>;
+  /**
+   * The host's judge for an action that may be a payment, with `handover`. Without it, or for a certain payment, the
+   * action is the user's step.
+   */
+  judgePayment?: (question: PaymentQuestion, signal?: AbortSignal) => Promise<PaymentVerdict>;
   /**
    * Whether a tab the session switches to or opens becomes the visible tab of its window. The host decides: the
    * extension shows it only while the user is on one of the conversation's tabs. Null is a tab about to be opened.
@@ -464,11 +479,20 @@ export class Session {
   readonly config: Required<
     Omit<
       SessionConfig,
-      'capabilities' | 'urlPolicy' | 'confirm' | 'boundary' | 'handover' | 'decideWrite' | 'reveal' | 'onTabJoined'
+      | 'capabilities'
+      | 'urlPolicy'
+      | 'confirm'
+      | 'boundary'
+      | 'handover'
+      | 'decideWrite'
+      | 'judgePayment'
+      | 'reveal'
+      | 'onTabJoined'
     >
   >;
   readonly hooks: Pick<SessionConfig, 'reveal' | 'onTabJoined'>;
   readonly decideWrite: SessionConfig['decideWrite'];
+  readonly judgePayment: SessionConfig['judgePayment'];
   /** Fixed when the session is made: a session never gains or loses its hand-over policy. */
   readonly handover: boolean;
   #boundary: DefuseOptions;
@@ -486,6 +510,7 @@ export class Session {
   ) {
     this.handover = config.handover ?? false;
     this.decideWrite = config.decideWrite;
+    this.judgePayment = config.judgePayment;
     this.hooks = { reveal: config.reveal, onTabJoined: config.onTabJoined };
     this.capabilities = new Set(this.#allowed(config.capabilities ?? []));
     this.config = {

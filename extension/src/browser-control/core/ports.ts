@@ -142,6 +142,34 @@ export interface ConfirmRequest {
    * Ask; otherwise for submit only.
    */
   canRemember: boolean;
+  /** Set when it is not known whether the action pays, and the user is asked: why it is not known. */
+  unsure?: string;
+  /** With `unsure`: the page with the target outlined, as a base64 PNG. Secret fields are painted over. */
+  picture?: string;
+}
+
+/** An action whose name holds payment words, put to the host: does this one action pay? Page text is untrusted. */
+export interface PaymentQuestion {
+  tabId: number;
+  action: string;
+  role: string;
+  name: string;
+  /** The tab's address. */
+  url: string;
+  /** Where the action sends the page, when it is a link or submits a form. */
+  destination?: string;
+  /** Whether it submits a form, and how. */
+  submits?: string;
+  /** An amount next to it. */
+  money?: string;
+  /** The text around it. */
+  nearby: string;
+}
+
+/** `harmless` only when the action itself surely pays nothing. */
+export interface PaymentVerdict {
+  verdict: 'harmless' | 'pays' | 'unsure';
+  why: string;
 }
 
 /** A write the gate classified, put to the host's policy. */
@@ -161,7 +189,8 @@ export interface WriteDecision {
   canRemember: boolean;
 }
 
-export type ConfirmAnswer = 'approve' | 'approve-remember' | 'decline';
+/** `handover`: the user does the step themselves; only for an action that may be a payment. */
+export type ConfirmAnswer = 'approve' | 'approve-remember' | 'decline' | 'handover';
 
 /** A step handed to the user. */
 export interface AskRequest {

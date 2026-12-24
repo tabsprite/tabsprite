@@ -5,7 +5,7 @@ import { LayerError } from '../../protocol/errors';
 import type { SensitiveCategory, UserStepDetails } from '../../protocol/results';
 import type { FormFacts, ProbeState } from '../../probe';
 import type { ToolContext } from '../controller';
-import type { ConfirmAnswer, ConfirmRequest, FrameRecord } from '../ports';
+import type { ConfirmAnswer, ConfirmRequest, FrameRecord, PaymentVerdict } from '../ports';
 import { classify } from './classify';
 import type { Classification } from './classify';
 import { resolveRecord } from './resolve';
@@ -13,6 +13,7 @@ import type { ResolvedTarget } from './resolve';
 import { maskSecrets } from '../redact';
 import { isSecretField, MASK } from '../perception/masking';
 import { siteOf } from '../site';
+import { pictureOf } from '../tools/observe';
 import { quote } from '../text';
 
 export type ConfirmPolicy = 'sensitive' | 'always' | 'never';
@@ -40,18 +41,21 @@ export interface GateResult {
   category: SensitiveCategory | undefined;
   /** The user approved it (now, or earlier for this site). */
   confirmedByUser: boolean;
-  /** A prompt was shown and answered: the target must be revalidated before dispatch. */
+  /** A prompt was shown and answered, or a payment was judged, which takes time as well: the target must be revalidated before dispatch. */
   prompted: boolean;
   reason: string;
   /** What was judged (`Judgement.basis`), when the action was classified: a later check must find the same. */
   basis?: string;
   /** Under a host write policy: how the write was allowed. */
   allowedBy?: 'user' | 'site-rule' | 'auto';
+  /** The host judged that this (`basis`) is no payment, although its name holds payment words. */
+  cleared?: boolean;
 }
 
 /** A classification with what it rests on: the category, its reason (names, amount) and, for a submission, where. */
 export interface Judgement extends Classification {
   basis: string;
+  facts: FormFacts;
 }
 
 let nextPrompt = 1;
@@ -97,7 +101,7 @@ export async function classifyOn(
   const name = input.name.trim();
   const result =
     input.shown !== undefined && name ? { ...judged, reason: judged.reason.split(name).join(input.shown) } : judged;
-  return { ...result, basis: basisOf(result, input.mode, facts) };
+  return { ...result, basis: basisOf(result, input.mode, facts), facts };
 }
 
 /**
@@ -133,6 +137,7 @@ export async function assertJudged(
 ): Promise<void> {
   if (ctx.session.confirmPolicy === 'never') return;
   const now = await classifyOn(ctx, input);
+  if (gate.cleared && now.basis === gate.basis) return;
   if (now.category && now.category !== gate.category) {
     throw new LayerError(
       'TARGET_CHANGED',
@@ -160,12 +165,68 @@ export function afterInput(error: unknown, delivered: boolean, sent: string): un
   });
 }
 
+/** What an action that may pay rests on. Whoever judges it needs time, and the page may change meanwhile. */
+async function paymentState(ctx: ToolContext, input: GateInput & { mode: 'activate' | 'enter' }) {
+  const { basis, facts } = await classifyOn(ctx, input);
+  const destination = await ctx
+    .tab()
+    .probe!.call<{ url: string } | null>(input.frame, input.objectId, 'navigationTarget', input.mode)
+    .catch(() => null);
+  const url = (await ctx.controller.host.tabs.get(ctx.tab().tabId))?.url ?? '';
+  const nearby = await ctx.tab().probe!.call<string>(input.frame, input.objectId, 'nearby');
+  return { basis, facts, destination: destination?.url, url, nearby };
+}
+
+type PaymentState = Awaited<ReturnType<typeof paymentState>>;
+
+/** Refuses the action when the page is no longer what was judged. The text around it may change (a clock, a banner). */
+async function assertSamePayment(ctx: ToolContext, input: GateInput, judged: PaymentState): Promise<void> {
+  const same = (s: PaymentState) =>
+    JSON.stringify([s.basis, s.facts.money, s.facts.form?.action, s.facts.form?.method, s.destination, s.url]);
+  const now = await paymentState(ctx, input as GateInput & { mode: 'activate' }).catch(() => null);
+  if (!now || same(now) !== same(judged)) {
+    throw new LayerError(
+      'TARGET_CHANGED',
+      `${input.description} or its page changed while it was checked for a payment. Nothing was dispatched.`,
+    );
+  }
+}
+
+/** Asks the host whether the action pays. Whatever goes wrong leaves it unsure. */
+async function judgePayment(ctx: ToolContext, input: GateInput, state: PaymentState): Promise<PaymentVerdict> {
+  const { facts } = state;
+  const question = maskSecrets(
+    {
+      tabId: ctx.tab().tabId,
+      action: input.action,
+      role: input.role,
+      name: input.shown ?? input.name,
+      url: state.url,
+      destination: state.destination,
+      submits: facts.submitter && facts.form ? facts.form.method.toUpperCase() : undefined,
+      money: facts.money || undefined,
+      nearby: state.nearby,
+    },
+    ctx.tab().secrets,
+    MASK,
+  );
+  let verdict: PaymentVerdict;
+  try {
+    verdict = await ctx.session.judgePayment!(question, ctx.signal);
+  } catch {
+    verdict = { verdict: 'unsure', why: '' };
+  }
+  if (ctx.signal?.aborted) throw new LayerError('CANCELLED', 'The call was cancelled before anything was dispatched.');
+  return verdict;
+}
+
 export async function confirmGate(ctx: ToolContext, input: GateInput): Promise<GateResult> {
   const session = ctx.session;
   const policy = session.confirmPolicy;
   let category: SensitiveCategory | undefined;
   let reason = 'not classified';
   let basis: string | undefined;
+  let certain = true;
   if (input.category) {
     category = input.category;
     reason = 'an upload sends a file to the site';
@@ -174,6 +235,7 @@ export async function confirmGate(ctx: ToolContext, input: GateInput): Promise<G
     category = result.category ?? undefined;
     reason = result.reason;
     basis = result.basis;
+    certain = !!result.certain;
   }
   // Protected steps are the user's, decided before any policy is asked.
   if (session.handover && input.textInput && input.objectId) {
@@ -187,13 +249,33 @@ export async function confirmGate(ctx: ToolContext, input: GateInput): Promise<G
       );
     }
   }
-  if (session.handover && (category === 'pay' || category === 'grant')) {
+  const userStep = async (reasonCategory: 'pay' | 'grant') => {
     const payUrl = (await ctx.controller.host.tabs.get(ctx.tab().tabId))?.url ?? '';
-    throw new LayerError(
+    return new LayerError(
       'USER_STEP',
-      `${input.description} is ${category === 'pay' ? 'a payment' : 'an access grant'} (${reason}). It is the user's step: nothing was dispatched.`,
-      { details: { reason: category, target: input.description, site: siteOf(payUrl) } satisfies UserStepDetails },
+      `${input.description} is ${reasonCategory === 'pay' ? 'a payment' : 'an access grant'} (${reason}). It is the user's step: nothing was dispatched.`,
+      {
+        details: { reason: reasonCategory, target: input.description, site: siteOf(payUrl) } satisfies UserStepDetails,
+      },
     );
+  };
+  if (session.handover && category === 'grant') throw await userStep(category);
+  // A payment word alone does not make a payment: the host judges it, and what it cannot tell, the user decides.
+  let unsure: PaymentState | undefined;
+  let why = '';
+  let picture: string | undefined;
+  if (session.handover && category === 'pay') {
+    if (certain || !session.judgePayment) throw await userStep(category);
+    const state = await paymentState(ctx, input as GateInput & { mode: 'activate' });
+    const verdict = await judgePayment(ctx, input, state);
+    if (verdict.verdict === 'harmless') {
+      await assertSamePayment(ctx, input, state);
+      return { category: undefined, confirmedByUser: false, prompted: true, reason, basis, cleared: true };
+    }
+    if (verdict.verdict !== 'unsure' || !ctx.controller.host.prompt) throw await userStep(category);
+    unsure = state;
+    why = verdict.why;
+    picture = await pictureOf(ctx, input.frame, input.objectId).catch(() => undefined);
   }
   const tabUrl = (await ctx.controller.host.tabs.get(ctx.tab().tabId))?.url ?? '';
   const site = siteOf(tabUrl);
@@ -258,6 +340,7 @@ export async function confirmGate(ctx: ToolContext, input: GateInput): Promise<G
       intent: input.intent,
       reason,
       canRemember,
+      ...(unsure ? { unsure: why } : {}),
     },
     ctx.tab().secrets,
     MASK,
@@ -285,7 +368,8 @@ export async function confirmGate(ctx: ToolContext, input: GateInput): Promise<G
   let answer: ConfirmAnswer | 'timeout' | 'cancelled';
   try {
     answer = await Promise.race([
-      prompt.confirm(request, controller.signal),
+      // The picture goes to the user only, not to the audit.
+      prompt.confirm(picture ? { ...request, picture } : request, controller.signal),
       new Promise<'timeout'>(resolve => {
         if (Number.isFinite(timeoutMs)) timer = setTimeout(() => resolve('timeout'), timeoutMs);
       }),
@@ -315,6 +399,7 @@ export async function confirmGate(ctx: ToolContext, input: GateInput): Promise<G
   }
   if (answer === 'cancelled')
     throw new LayerError('CANCELLED', 'The call was cancelled while the user was being asked.');
+  if (answer === 'handover' && unsure) throw await userStep('pay');
   // Only an approval approves: any other answer, one the host should never give included, is a decline.
   if (answer !== 'approve' && answer !== 'approve-remember')
     throw new LayerError(
@@ -329,6 +414,7 @@ export async function confirmGate(ctx: ToolContext, input: GateInput): Promise<G
       `The tab left ${quote(site)} while the user decided (it is on ${quote(now)} now). Nothing was dispatched.`,
     );
   }
+  if (unsure) await assertSamePayment(ctx, input, unsure);
   // Under a host policy the host stores the site rule from the answer it gave; the session remembers nothing.
   if (!session.decideWrite && answer === 'approve-remember' && category === 'submit') {
     session.rememberedSubmitOrigins.add(origin);

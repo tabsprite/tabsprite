@@ -146,6 +146,54 @@ describe('sensitivity classifier', () => {
     expect(activate('256 GB Buy from $899', { tag: 'input', type: 'submit' })).toBe('pay');
   });
 
+  it('is certain of a payment only by the name of the act itself, or a form that pays', () => {
+    const certain = (name: string, facts: Partial<FormFacts> = {}) => {
+      const result = classify({ mode: 'activate', name, role: 'button', facts: { ...plain, ...facts } });
+      expect(result.category, name).toBe('pay');
+      return result.certain;
+    };
+    for (const name of [
+      'Pay now',
+      'Pay $49.00',
+      'Buy now',
+      'Buy with Apple Pay',
+      'Place order',
+      'Place your order',
+      'Complete purchase',
+      'Confirm and pay',
+      '立即支付',
+      '去付款',
+      '提交订单',
+      '确认支付 ¥6,799',
+      '立即購買',
+      '提交訂單',
+    ])
+      expect(certain(name), name).toBe(true);
+    for (const name of [
+      'How can I pay for my new Mac?',
+      'Edit Payment Options',
+      'Apple Pay',
+      'Proceed to checkout',
+      'Subscribe',
+      '分期付款',
+      '在 apple.com 购买不含 SIM 卡的 iPhone 有哪些好处？',
+      'Buy Mac Studio, M5 Ultra Chip - Apple',
+    ])
+      expect(certain(name), name).toBe(false);
+    expect(certain('Continue', { money: '$49.00' })).toBe(false);
+    expect(certain('Checkout', { submitter: true, form: form() })).toBe(true);
+    // A link to another page of the site opens it, whatever it is called.
+    const pageLink = { url: 'https://shop.test/x', heading: 'Buy now' };
+    expect(certain('Buy now', { tag: 'a', isLink: true, pageLink })).toBe(false);
+    const enter = classify({
+      mode: 'enter',
+      name: 'Card',
+      role: 'textbox',
+      facts: { ...plain, field: true, form: form({ defaultButton: { name: 'Checkout', disabled: false } }) },
+    });
+    expect(enter).toMatchObject({ category: 'pay', certain: true });
+  });
+
   it('knows the same words in Traditional Chinese', () => {
     for (const name of [
       '立即購買',

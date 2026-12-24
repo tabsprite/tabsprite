@@ -2,7 +2,10 @@
 // prompts, no page script), and blocked sites matched with siteOf in every check. The layer's own tests; the scenarios
 // with the scripted model are in set-g-loop.ts.
 import type {
+  ConfirmAnswer,
   ConfirmRequest,
+  PaymentQuestion,
+  PaymentVerdict,
   Result,
   Session,
   SessionConfig,
@@ -333,11 +336,7 @@ scenario(
 const WRITES = `${FIXTURE_ORIGIN}/g-writes.html`;
 
 /** Answers every confirmation with `answer` after `delayMs`, and records the requests. */
-function scriptedUser(
-  answer: 'approve' | 'approve-remember' | 'decline',
-  delayMs = 0,
-  before?: (r: ConfirmRequest) => Promise<void>,
-) {
+function scriptedUser(answer: ConfirmAnswer, delayMs = 0, before?: (r: ConfirmRequest) => Promise<void>) {
   const seen: ConfirmRequest[] = [];
   setResponder((prompt: OpenPrompt, reply) => {
     if (prompt.kind !== 'confirm') return;
@@ -360,6 +359,106 @@ function policy(decision: WriteDecision, asked: WriteQuestion[] = []) {
     },
   };
 }
+
+// A name with payment words that is no certain payment is put to the host's judge, and to the user when that is unsure.
+
+const FAQ = /button "How can I pay for my new Mac\?"/;
+
+function judge(verdict: PaymentVerdict['verdict'], during?: () => Promise<unknown>) {
+  const asked: PaymentQuestion[] = [];
+  return {
+    asked,
+    judgePayment: async (question: PaymentQuestion) => {
+      asked.push(question);
+      await during?.();
+      return { verdict, why: 'the page does not say' };
+    },
+  };
+}
+
+scenario(
+  'G-6.3-judged',
+  'Harmless runs without a card; pays is handed over; a certain payment is not put to the judge',
+  'SessionConfig.judgePayment',
+  async ctx => {
+    const seen = scriptedUser('approve');
+    const yes = judge('harmless');
+    const a = await agentSession(ctx, PAGE, yes);
+    const snap = await a.call('snapshot');
+    const faq = await a.call('click', { target: { ref: refOf(snap, FAQ) } });
+    const pay = await a.call('click', { target: { role: 'button', name: 'Pay now' } });
+    const ran = await hits(a.tabId);
+    const b = await agentSession(ctx, PAGE, judge('pays'));
+    const no = await b.call('click', { target: { ref: refOf(await b.call('snapshot'), FAQ) } });
+    const q = yes.asked[0];
+    return outcome(
+      'the question is clicked with no card; USER_STEP for Pay now, not judged; USER_STEP when judged to pay',
+      `${faq.error?.code ?? 'ok'} ${faq.receipt?.sensitive}; ${pay.error?.code}; ${no.error?.code}; asked ${yes.asked.length} ${q?.role} ${q?.name}; cards ${seen.length}; hits ${JSON.stringify(ran)}`,
+      faq.ok &&
+        !faq.receipt?.sensitive &&
+        pay.error?.code === 'USER_STEP' &&
+        no.error?.code === 'USER_STEP' &&
+        yes.asked.length === 1 &&
+        q.role === 'button' &&
+        q.nearby.includes('How can I pay') &&
+        seen.length === 0 &&
+        JSON.stringify(ran) === '["faq"]' &&
+        (await hits(b.tabId)).length === 0,
+    );
+  },
+);
+
+scenario(
+  'G-6.3-unsure',
+  'Unsure asks the user with a picture: Continue runs it, the others do not',
+  'ConfirmRequest.unsure and picture',
+  async ctx => {
+    const results: string[] = [];
+    let pictures = 0;
+    for (const answer of ['approve', 'handover', 'decline'] as const) {
+      const seen = scriptedUser(answer);
+      const a = await agentSession(ctx, PAGE, judge('unsure'));
+      const r = await a.call('click', { target: { ref: refOf(await a.call('snapshot'), FAQ) } });
+      if (seen.length === 1 && seen[0].unsure && seen[0].picture?.startsWith('iVBOR') && !seen[0].canRemember)
+        pictures++;
+      results.push(`${answer} ${r.error?.code ?? 'ok'} ${(await hits(a.tabId)).length}`);
+    }
+    return outcome(
+      'approve ok 1, handover USER_STEP 0, decline USER_DECLINED 0; a picture each time',
+      `${results.join(', ')}; pictures ${pictures}`,
+      results.join() === 'approve ok 1,handover USER_STEP 0,decline USER_DECLINED 0' && pictures === 3,
+    );
+  },
+);
+
+scenario(
+  'G-6.3-changed',
+  'A target that changes while it is judged or asked about is not clicked',
+  'the page is checked again after the verdict and after the answer',
+  async ctx => {
+    const change = (tabId: number, code: string) => evaluate(tabId, undefined, `${code}; 0`);
+    const renamed = `document.getElementById('faq').textContent = 'Pay now'`;
+    const priced = `document.getElementById('faq').append(' $99.00')`;
+    let tab = 0;
+    const a = await agentSession(
+      ctx,
+      PAGE,
+      judge('harmless', () => change(tab, renamed)),
+    );
+    tab = a.tabId;
+    const judged = await a.call('click', { target: { ref: refOf(await a.call('snapshot'), FAQ) } });
+    scriptedUser('approve', 0, async () => void (await change(tab, priced)));
+    const b = await agentSession(ctx, PAGE, judge('unsure'));
+    tab = b.tabId;
+    const asked = await b.call('click', { target: { ref: refOf(await b.call('snapshot'), FAQ) } });
+    const n = (await hits(a.tabId)).length + (await hits(b.tabId)).length;
+    return outcome(
+      'TARGET_CHANGED twice, nothing clicked',
+      `${judged.error?.code}; ${asked.error?.code}; hits ${n}`,
+      judged.error?.code === 'TARGET_CHANGED' && asked.error?.code === 'TARGET_CHANGED' && n === 0,
+    );
+  },
+);
 
 scenario(
   'G-6.4-auto-runs',

@@ -290,6 +290,18 @@ export async function screenshot(ctx: ToolContext, args: ScreenshotArgs): Promis
   };
 }
 
+/** The visible page with one element outlined, for the user to decide about it. Masked like every screenshot. */
+export async function pictureOf(ctx: ToolContext, frame: FrameRecord, objectId: string): Promise<string | undefined> {
+  const shot = (await screenshot(ctx, {} as ScreenshotArgs)).data;
+  if (!shot) return undefined;
+  const { cdp, topology } = await ctx.attach();
+  const { node } = await cdp.send<{ node: { backendNodeId: number } }>(frame.sessionId, 'DOM.describeNode', {
+    objectId,
+  });
+  const target = { frameId: frame.frameId, backendNodeId: node.backendNodeId, ref: '?' };
+  return drawLabels(shot.base64, await boxesOf(ctx, [target], await topology.frames(), shot.origin), shot.scale);
+}
+
 /** Nodes a screenshot paints over: masked values and options, and frames whose content was not captured or placed. */
 function hiddenNodes(roots: ONode[]): Array<{ frameId: string; backendNodeId: number }> {
   const out: Array<{ frameId: string; backendNodeId: number }> = [];

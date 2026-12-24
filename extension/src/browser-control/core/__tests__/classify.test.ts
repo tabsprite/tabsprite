@@ -128,6 +128,24 @@ describe('sensitivity classifier', () => {
     expect(activate('Buy, Phone X', { tag: 'a', isLink: true })).toBe('pay');
   });
 
+  it('lets a radio button choose an option whose label holds a price or a way to pay', () => {
+    const radio = { tag: 'input', type: 'radio' };
+    for (const name of [
+      'M5 Ultra chip Our most powerful chip. 2 options with 32-core Neural Engine Buy from $5499 or $458.25 per month',
+      '256 GB Buy from $899 or $37.45 per month for 24 months',
+      'Buy From $899.00 Pay with Apple Pay or other payment methods.',
+      'Pay now',
+      '分期付款',
+    ])
+      expect(activate(name, { ...radio, money: '$899' }), name).toBeNull();
+    expect(activate('Yes', { ...radio, money: '$899' })).toBeNull();
+    // Other sensitive words still count, and so does anything that is not the browser's own radio button.
+    expect(activate('Delete my account', radio)).toBe('delete');
+    expect(activate('256 GB Buy from $899', { tag: 'div' })).toBe('pay');
+    expect(activate('256 GB Buy from $899', { tag: 'input', type: 'checkbox' })).toBe('pay');
+    expect(activate('256 GB Buy from $899', { tag: 'input', type: 'submit' })).toBe('pay');
+  });
+
   it('knows the same words in Traditional Chinese', () => {
     for (const name of [
       '立即購買',

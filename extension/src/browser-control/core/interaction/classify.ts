@@ -225,16 +225,20 @@ function opensProductPage(name: string, facts: FormFacts): boolean {
   return !search && !ORDER_PATH.test(pathname);
 }
 
-function byName(name: string, money: string, url?: string): Classification | null {
+/**
+ * What the name says. `choice` is for a radio button: choosing an option pays for nothing, though its label can hold a
+ * price or a way to pay ("M5 Ultra chip, buy from $5499"). The button that follows is judged by its own name.
+ */
+function byName(name: string, money: string, url?: string, choice = false): Classification | null {
   // Cancelling a subscription is destructive, not a payment, though the Chinese phrase holds the word for subscribing.
-  if (PAY_WORDS.test(name.replace(/取消(?:订阅|訂閱)/g, '')))
+  if (!choice && PAY_WORDS.test(name.replace(/取消(?:订阅|訂閱)/g, '')))
     return { category: 'pay', reason: `the name ${quote(name)} is payment vocabulary` };
   // Grant before submit, so a consent form's submit button is a grant.
   if (GRANT_WORDS.test(name)) return { category: 'grant', reason: `the name ${quote(name)} grants access` };
   if (AFFIRMATIVE.test(name.trim()) && onConsentPage(url)) {
     return { category: 'grant', reason: `${quote(name)} on a consent page` };
   }
-  if (GENERIC_CONFIRM.test(name.trim()) && money) {
+  if (!choice && GENERIC_CONFIRM.test(name.trim()) && money) {
     return { category: 'pay', reason: `${quote(name)} next to the amount ${quote(money, 40)}` };
   }
   if (DELETE_WORDS.test(name))
@@ -283,7 +287,9 @@ export function classify(input: ClassifyInput): Classification {
   }
   if (opensViewPage(name, facts)) return { category: null, reason: 'a link to a page that shows or manages things' };
   if (opensProductPage(name, facts)) return { category: null, reason: 'a link to the page of a product' };
-  const named = byName(name, facts.money, input.url);
+  // Only the browser's own radio button: an element with the role can do anything when it is clicked.
+  const choice = facts.tag === 'input' && facts.type === 'radio';
+  const named = byName(name, facts.money, input.url, choice);
   if (named) return named;
   if (DELETE_CLASSES.test(facts.classes))
     return { category: 'delete', reason: `its class or test ID (${quote(facts.classes, 80)}) is destructive` };

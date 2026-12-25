@@ -75,7 +75,7 @@ async function sweep() {
  */
 async function link(signIn: string, folder: string) {
   for (const name of await readdir(signIn).catch(() => []))
-    if (/^antigravity-oauth-token(-[a-z]+)?$/.test(name)) await symlink(join(signIn, name), join(folder, name));
+    if (/^antigravity-oauth-token(-[a-z]+)*$/.test(name)) await symlink(join(signIn, name), join(folder, name));
 }
 
 async function prepare(folder: string, socket: string, command: string[], task: AgentTask) {
@@ -121,13 +121,15 @@ ${task.instructions}
   return gemini;
 }
 
+/** The protocol's error for a session that needs a sign-in first. */
+const SIGNED_OUT = -32000;
 type Id = string | number;
 interface Message {
   id?: Id;
   method?: string;
   params?: Record<string, unknown>;
   result?: unknown;
-  error?: unknown;
+  error?: { code?: unknown };
 }
 
 /** JSON-RPC, one message a line, in both directions. */
@@ -158,7 +160,7 @@ class Rpc {
         }
         const waiting = this.#waiting.get(m.id!);
         this.#waiting.delete(m.id!);
-        if (m.error) waiting?.reject(new BridgeError('upstream_error'));
+        if (m.error) waiting?.reject(new BridgeError(m.error.code === SIGNED_OUT ? 'auth_required' : 'upstream_error'));
         else waiting?.resolve(m.result);
       } catch (error) {
         fail(error);

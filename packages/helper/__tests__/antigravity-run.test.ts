@@ -29,7 +29,7 @@ const gemini = args.find(a => a.startsWith('--gemini-dir=')).slice(13);
 const read = f => fs.readFileSync(path.join(gemini, f), 'utf8');
 const { tabsprite } = JSON.parse(read('config/mcp_config.json')).mcpServers;
 fs.writeFileSync(home + '/seen.json', JSON.stringify({ args, gemini, pid: process.pid, mode: fs.statSync(path.dirname(gemini)).mode & 0o777,
-  token: fs.existsSync(path.join(gemini, 'antigravity-cli/antigravity-oauth-token')) && [fs.lstatSync(path.join(gemini, 'antigravity-cli/antigravity-oauth-token')).isSymbolicLink(), read('antigravity-cli/antigravity-oauth-token')],
+  token: fs.existsSync(path.join(gemini, 'antigravity-cli/antigravity-oauth-token-unified')) && [fs.lstatSync(path.join(gemini, 'antigravity-cli/antigravity-oauth-token-unified')).isSymbolicLink(), read('antigravity-cli/antigravity-oauth-token-unified')],
   storage: process.env.AGY_CLI_FORCE_FILE_TOKEN_STORAGE, settings: JSON.parse(read('antigravity-cli/settings.json')), agent: read('config/agents/tabsprite.md'), server: tabsprite }));
 const mcp = spawn(tabsprite.command, tabsprite.args, { stdio: ['pipe', 'pipe', 'inherit'] });
 const peer = (input, output, handle) => {
@@ -45,6 +45,9 @@ const client = peer(process.stdin, process.stdout, async (m, reply) => {
   const say = text => update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } });
   const usage = { inputTokens: 10, outputTokens: 2, cachedReadTokens: 3, thoughtTokens: 1, totalTokens: 12 };
   if (m.method === 'initialize') { await tools.call('initialize', { protocolVersion: '2025-06-18' }); return reply({ protocolVersion: 1 }); }
+  // It needs both files of a profile's sign-in.
+  if (m.method === 'session/new' && process.env.AGY_CLI_FORCE_FILE_TOKEN_STORAGE && !['', '-session'].every(s => fs.existsSync(path.join(gemini, 'antigravity-cli/antigravity-oauth-token-unified' + s))))
+    return process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, error: { code: -32000, message: 'Authentication required' } }) + '\\n');
   if (m.method === 'session/new') return reply({ sessionId: 's' });
   if (m.method === 'session/set_model') return reply({});
   if (m.method === 'session/cancel') return cancel?.();
@@ -68,7 +71,9 @@ process.stdin.on('end', () => process.exit());
 
 const MINE = 'a3bb189e-8bf9-4f5b-9c1e-1d2f3a4b5c6d';
 
-function fixture(t: TestContext, profile?: string) {
+const TOKEN = '.gemini/antigravity-cli/antigravity-oauth-token-unified';
+
+function fixture(t: TestContext, profile?: string, files = [TOKEN, TOKEN + '-session']) {
   const dir = mkdtempDisposableSync(join(tmpdir(), 'TabSprite run 文-'));
   t.after(() => dir.remove());
   const home = dir.path;
@@ -78,7 +83,7 @@ function fixture(t: TestContext, profile?: string) {
   const own = join(home, profile ? `Library/Application Support/TabSprite/Antigravity/${profile}` : '');
   mkdirSync(join(own, '.gemini/antigravity-cli'), { recursive: true });
   writeFileSync(join(own, 'session'), '');
-  writeFileSync(join(own, '.gemini/antigravity-cli/antigravity-oauth-token'), 'kept');
+  for (const file of files) writeFileSync(join(own, file), 'kept');
   writeFileSync(join(own, '.gemini/antigravity-cli/settings.json'), "not the task's");
   const agy = new Antigravity(home, {
     others: [],
@@ -192,8 +197,15 @@ test('leads agy to the sign-in of the Chrome profile, which outlives the task, o
     assert.equal(settings.toolPermission, 'strict');
     f.input.end();
     await f.gone();
-    assert.equal(readFileSync(join(f.own, '.gemini/antigravity-cli/antigravity-oauth-token'), 'utf8'), 'kept');
+    for (const file of [TOKEN, TOKEN + '-session']) assert.equal(readFileSync(join(f.own, file), 'utf8'), 'kept');
   }
+});
+
+test('says that the sign-in is missing when agy does', async t => {
+  const f = fixture(t, MINE, [TOKEN]);
+  f.prompt('go');
+  assert.equal(((await f.terminal) as { code: string }).code, 'auth_required');
+  await f.gone();
 });
 
 test('stops the task when agy uses anything that is not a tool of the task', async t => {

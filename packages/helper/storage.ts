@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
-import { BridgeError, id, issuedClient } from '../bridge-protocol/index.ts';
+import { BridgeError, email, id, issuedClient } from '../bridge-protocol/index.ts';
 
 const secret = z.string().min(1);
 const session = z.strictObject({
@@ -17,6 +17,8 @@ const registration = z.strictObject({
   accountRef: id,
   client: issuedClient,
   subject: secret,
+  // Kept while signed in, to name the account in Settings.
+  email: email.optional(),
   session: session.optional(),
 });
 const stateSchema = z.strictObject({

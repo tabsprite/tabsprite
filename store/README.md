@@ -170,7 +170,7 @@ Tick these. The store counts data that leaves the browser, also when it goes to 
 
 | Type | Why |
 | --- | --- |
-| Personally identifiable information | The Telegram name, username and ID, when connecting with a QR code. The OpenAI account identity and local registration identifiers, when signing in to a ChatGPT plan through the helper. Pages can contain names and addresses. |
+| Personally identifiable information | The Telegram name, username and ID, when connecting with a QR code. The OpenAI account identity, its email address and local registration identifiers, when signing in to a ChatGPT plan through the helper. The email address of a Google account signed in to through the helper. Settings shows both addresses; they stay on the computer. Pages can contain names and addresses. |
 | Authentication information | The user's own API keys, and the bot's token. The ChatGPT session credentials, which TabSprite Helper keeps on the Mac, outside Chrome, and sends only to OpenAI. |
 | Personal communications | If a task is about email or messages, their text goes to the model provider. Telegram messages to the bot. |
 | Web history | The addresses and titles of a task's tabs go to the model provider. |

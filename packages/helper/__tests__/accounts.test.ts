@@ -35,10 +35,13 @@ test('validates signature, issuer, client, nonce and expiry', async () => {
 });
 test('accepts a single audience as an array and a clock slightly behind, but no other audience', async () => {
   const soon = Date.now() / 1000 + 5;
-  assert.equal(
+  assert.deepEqual(
     await validateIdentity(keys, jwt({ aud: [claims.aud], nbf: soon }), claims.aud, 'test', signal()),
-    'subject',
+    { sub: 'subject', email: undefined },
   );
+  // One that is no address is left out, and does not stop the sign-in.
+  for (const [email, kept] of [['me@example.test', 'me@example.test'], ['<b>me</b>', undefined], [7, undefined]])
+    assert.equal((await validateIdentity(keys, jwt({ email }), claims.aud, 'test', signal())).email, kept);
   for (const invalid of [{ aud: ['wrong'] }, { aud: [claims.aud, 'other'] }, { aud: [] }, { nbf: soon + 600 }]) {
     await assert.rejects(validateIdentity(keys, jwt(invalid), claims.aud, 'test', signal()));
   }
@@ -66,7 +69,7 @@ test('real loopback and stubbed OpenAI complete registration, check grant, reaut
       refresh_token: 'private-refresh',
       expires_in: 3600,
       token_type: 'Bearer',
-      id_token: jwt({ nonce: url.searchParams.get('nonce') }),
+      id_token: jwt({ nonce: url.searchParams.get('nonce'), ...(returning ? { email: 'me@example.test' } : {}) }),
       scope: returning ? DIRECT : 'openid',
     });
   });
@@ -90,14 +93,16 @@ test('real loopback and stubbed OpenAI complete registration, check grant, reaut
   assert.deepEqual(account, { accountRef: ref, accountLabel: 'ChatGPT 1', canInfer: false });
   await assert.rejects(accounts.access(ref, signal()), { code: 'grant_missing' });
   returning = true;
-  assert.deepEqual(await accounts.signIn(ref, signal(), send), { ...account, canInfer: true });
+  const named = { ...account, accountLabel: 'me@example.test', canInfer: true };
+  assert.deepEqual(await accounts.signIn(ref, signal(), send), named);
+  assert.deepEqual(await accounts.status(ref, signal()), { signedIn: true, ...named });
   assert.equal(await accounts.access(ref, signal()), 'private-access');
   await assert.rejects(accounts.access('different', signal()), { code: 'account_mismatch' });
   assert.deepEqual(await accounts.signOut(ref, signal()), { revocationConfirmed: false });
   assert.deepEqual(await accounts.status(undefined, signal()), { signedIn: false });
   const file = join(store.directory, 'accounts.json');
   assert.equal((await stat(file)).mode & 0o777, 0o600);
-  assert.doesNotMatch(await readFile(file, 'utf8'), /private-access|private-refresh/);
+  assert.doesNotMatch(await readFile(file, 'utf8'), /private-access|private-refresh|me@example/);
 });
 
 test('a sign-in that fails after consent keeps its registration for one retry', async () => {

@@ -12,10 +12,13 @@ export const SCOPES = 'openid profile email offline_access resource.invoke ' + D
 export const id = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/);
 export const issuedClient = z.string().regex(/^oaiapp_[a-zA-Z0-9_-]{1,200}$/);
 const label = z.string().trim().min(1).max(128);
+/** The address the settings page names an account by. */
+export const email = z.email().max(128);
 const account = z.strictObject({ accountRef: id, accountLabel: label, canInfer: z.boolean() });
 const cli = z.union([
   z.strictObject({ installed: z.literal(false) }),
-  z.strictObject({ installed: z.literal(true), version: label, signedIn: z.boolean() }),
+  // `account` goes only to a request that names a profile: extension 0.3.0 names none and refuses the field.
+  z.strictObject({ installed: z.literal(true), version: label, signedIn: z.boolean(), account: email.optional() }),
 ]);
 export const results = {
   'auth.status': z.union([

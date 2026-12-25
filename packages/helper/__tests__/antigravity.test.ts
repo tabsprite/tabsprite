@@ -24,7 +24,7 @@ const AGY = `#!/bin/sh
 [ -n "$GEMINI_API_KEY" ] && exit 9
 case "$*" in
   --version) echo 1.2.3 ;;
-  "login --status") [ -f "$HOME/session" ] || exit 1; echo "Signed in as someone@example.test" ;;
+  "login --status") [ -f "$HOME/session" ] || exit 1; echo "Signed in as someone@example.test (Google OAuth)." ;;
   login)
     echo x >> "$HOME/logins"
     address="https://accounts.google.com/o/oauth2/auth?redirect_uri=http%3A%2F%2Flocalhost%3A5000%2Fauth%2Fcallback&response_type=code&state=s"
@@ -78,7 +78,7 @@ function fixture(t: TestContext, { program = AGY, corrupt = false } = {}) {
 // Installing clears macOS's quarantine mark with a tool that only macOS has.
 const macOnly = { skip: process.platform !== 'darwin' };
 
-test('installs a verified agy once, then signs in without returning the account', macOnly, async t => {
+test('installs a verified agy once, then signs in without returning the account to an older extension', macOnly, async t => {
   const { agy, home, bin, requests } = fixture(t);
   assert.deepEqual(await agy.status(signal()), { installed: false });
   assert.deepEqual(await agy.install(signal()), { installed: true, version: '1.2.3', signedIn: false });
@@ -198,7 +198,8 @@ test('keeps the sign-in of each Chrome profile apart from the others and from th
     const status = await agy.status(signal(), profile);
     return status.installed && status.signedIn;
   };
-  await agy.signIn(signal(), MINE);
+  const mine = { installed: true, version: '1.2.3', signedIn: true, account: 'someone@example.test' };
+  assert.deepEqual(await agy.signIn(signal(), MINE), mine);
   assert.deepEqual([await signedIn(MINE), await signedIn(THEIRS), await signedIn()], [true, false, false]);
   const folder = join(home, 'Library/Application Support/TabSprite/Antigravity', MINE);
   assert.equal(statSync(folder).mode & 0o777, 0o700);

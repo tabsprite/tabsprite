@@ -91,7 +91,9 @@ export function AntigravitySection() {
         agy?.installed ? (
           <>
             <p className="text-sm">
-              {agy.signedIn ? t('plans.signedIn', { account: `agy ${agy.version}` }) : t('plans.signedOut')}
+              {agy.signedIn
+                ? t('plans.signedIn', { account: `${agy.account ? `${agy.account} · ` : ''}agy ${agy.version}` })
+                : t('plans.signedOut')}
             </p>
             {agy.signedIn && (
               <Button className="self-start" disabled={!!busy} onClick={() => send({ op: 'signOut' })}>

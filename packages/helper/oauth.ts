@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { z } from 'zod';
 import { log } from './log.ts';
 import { messages } from './messages.ts';
-import { AUTHORIZE, BridgeError, RESOURCE, SCOPES, issuedClient } from '../bridge-protocol/index.ts';
+import { AUTHORIZE, BridgeError, RESOURCE, SCOPES, email, issuedClient } from '../bridge-protocol/index.ts';
 import type { Send } from './port.ts';
 
 const ISSUER = 'https://auth.openai.com';
@@ -110,6 +110,8 @@ const claims = z.object({
   // One audience may arrive as a string or as an array. More than one is refused.
   aud: z.union([z.string(), z.tuple([z.string()]).transform(([only]) => only)]),
   sub: z.string().min(1),
+  // Only shown to the user. An account without a usable one still signs in.
+  email: email.optional().catch(undefined),
   exp: z.number(),
   nonce: z.string(),
   nbf: z.number().optional(),
@@ -159,5 +161,5 @@ export async function validateIdentity(
   const now = Date.now() / 1000;
   if (payload.aud !== client || payload.nonce !== nonce || payload.exp <= now || (payload.nbf ?? 0) > now + 60)
     throw new BridgeError('auth_denied');
-  return payload.sub;
+  return { sub: payload.sub, email: payload.email };
 }

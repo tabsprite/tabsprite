@@ -138,7 +138,7 @@ links the profile's sign-in into the task's folder, and never reads it.
    `~/Library/Application Support/TabSprite/ChatGPT/` directory after all
    profiles have stopped using it. It stores the host ID, issued client ID,
    verified subject and account reference. While signed in, `accounts.json`
-   also holds access and refresh tokens in plaintext. The directory is
+   also holds the account's email address, and access and refresh tokens in plaintext. The directory is
    owner-only (`0700`) and the account file is `0600`. The SQLite file
    coordinates processes. The `Antigravity/` folder beside it holds the Google
    sign-ins of the profiles, also in plaintext: choose **Sign out** in the Google

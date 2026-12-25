@@ -1,6 +1,6 @@
 // Sets up Google's Antigravity CLI, `agy`, for this user: finds or installs it, and lets it sign in. The program is
 // Google's own, unmodified; it names the address to sign in at, receives the callback and keeps the credentials
-// itself. TabSprite never reads them, and gets only whether `agy` is signed in.
+// itself. TabSprite never reads them, and gets only whether `agy` is signed in and to which account.
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
@@ -11,7 +11,7 @@ import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream } from 'node:stream/web';
 import { z } from 'zod';
-import { BridgeError, checkGoogleAuthorization, checkGoogleVerification } from '../bridge-protocol/index.ts';
+import { BridgeError, checkGoogleAuthorization, checkGoogleVerification, email } from '../bridge-protocol/index.ts';
 import type { AgentTask, PlanOperation, Result } from '../bridge-protocol/index.ts';
 import { runTask } from './antigravity-run.ts';
 import { log } from './log.ts';
@@ -43,6 +43,8 @@ const quota = z.object({
   command: z.object({ data: z.object({ groups: z.array(z.object({ buckets: z.array(bucket) })) }) }),
 });
 
+// `agy login --status` says who is signed in.
+const ACCOUNT = /^Signed in as (\S+)/m;
 // `agy login` names the page to verify an account on in its error. The callback page says "complete" even then.
 const VERIFY = /^Error: .*\bverif.*\((https:\/\/[^\s()]+)\)/im;
 
@@ -181,8 +183,9 @@ export class Antigravity {
     if (!binary) return { installed: false };
     const version = await this.#agy(binary, ['--version'], signal, profile);
     if (version.code) throw new BridgeError('unavailable');
-    const { code } = await this.#agy(binary, ['login', '--status'], signal, profile);
-    return { installed: true, version: version.output.trim(), signedIn: code === 0 };
+    const { code, output } = await this.#agy(binary, ['login', '--status'], signal, profile);
+    const account = profile && !code ? email.safeParse(ACCOUNT.exec(output)?.[1]).data : undefined;
+    return { installed: true, version: version.output.trim(), signedIn: code === 0, ...(account ? { account } : {}) };
   }
 
   async install(signal: AbortSignal, profile?: string): Promise<Status> {

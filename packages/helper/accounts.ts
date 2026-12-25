@@ -34,7 +34,7 @@ function session(t: z.infer<typeof tokens>, previous?: Session): Session {
 function summary(state: State, account: Registration) {
   return {
     accountRef: account.accountRef,
-    accountLabel: 'ChatGPT ' + (state.accounts.indexOf(account) + 1),
+    accountLabel: account.email ?? 'ChatGPT ' + (state.accounts.indexOf(account) + 1),
     canInfer: !!account.session?.canInfer,
   };
 }
@@ -101,7 +101,7 @@ export class Accounts {
     const issued = tokens.parse(await response.json());
     log('token_received', { idToken: !!issued.id_token });
     if (!issued.id_token) throw new BridgeError('auth_denied');
-    const sub = await validateIdentity(this.request, issued.id_token, auth.client, auth.nonce, signal);
+    const { sub, email } = await validateIdentity(this.request, issued.id_token, auth.client, auth.nonce, signal);
     log('identity_verified');
     if (subject && sub !== subject) throw new BridgeError('account_mismatch');
     return this.vault.locked(signal, async (state, save) => {
@@ -116,6 +116,7 @@ export class Accounts {
       }
       if (state.pending === auth.client) delete state.pending;
       account.session = session(issued);
+      account.email = email;
       await save();
       log('signed_in', { canInfer: account.session.canInfer });
       return summary(state, account);
@@ -145,6 +146,7 @@ export class Accounts {
           }
         }
         delete account.session;
+        delete account.email;
         await save();
       }
       return { revocationConfirmed };

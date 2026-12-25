@@ -131,22 +131,31 @@ it('opens the sign-in page of agy in this Chrome profile, and no other address',
 });
 
 it.each([
-  ['accounts.google.com', 'verification_required', 2],
-  ['accounts.google.com.example.test', 'invalid_request', 1],
-])('opens a second page of Google only to verify the account: %s', async (host, code, opened) => {
-  const callback = encodeURIComponent('http://localhost:5000/auth/callback');
-  const first = `https://accounts.google.com/o/oauth2/auth?response_type=code&redirect_uri=${callback}`;
-  const second = `https://${host}/v3/signin/continue?plt=x`;
-  const { client } = native(() => [
-    { type: 'stream-chunk', channel: 'authorize', seq: 0, data: first },
-    { type: 'stream-chunk', channel: 'authorize', seq: 1, data: second },
-    { type: 'error', code: 'verification_required' },
-  ]);
-  const create = vi.fn(async () => undefined);
-  Object.assign(chrome, { tabs: { create } });
-  await expect(client.call('antigravity.signIn', {}, new AbortController().signal)).rejects.toMatchObject({ code });
-  expect(create).toHaveBeenCalledTimes(opened);
-});
+  ['accounts.google.com', 'verification_required', 'open', 1, 1],
+  ['accounts.google.com', 'verification_required', 'closed', 2, 1],
+  ['accounts.google.com.example.test', 'invalid_request', 'open', 1, 0],
+])(
+  'shows a second page of Google only to verify the account: %s, %s, tab %s',
+  async (host, code, tab, opened, moved) => {
+    const callback = encodeURIComponent('http://localhost:5000/auth/callback');
+    const first = `https://accounts.google.com/o/oauth2/auth?response_type=code&redirect_uri=${callback}`;
+    const second = `https://${host}/v3/signin/continue?plt=x`;
+    const { client } = native(() => [
+      { type: 'stream-chunk', channel: 'authorize', seq: 0, data: first },
+      { type: 'stream-chunk', channel: 'authorize', seq: 1, data: second },
+      { type: 'error', code: 'verification_required' },
+    ]);
+    const create = vi.fn(async () => ({ id: 7 }));
+    const update = vi.fn(async () => {
+      if (tab === 'closed') throw new Error('No tab with id: 7.');
+    });
+    Object.assign(chrome, { tabs: { create, update } });
+    await expect(client.call('antigravity.signIn', {}, new AbortController().signal)).rejects.toMatchObject({ code });
+    await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(opened));
+    expect(update).toHaveBeenCalledTimes(moved);
+    if (moved) expect(update).toHaveBeenCalledWith(7, { url: second, active: true });
+  },
+);
 
 it('sends the SDK image, validates a namespaced tool call and replays its receipt without headers or item IDs', async () => {
   const { sent, client, disconnect } = native(op => {

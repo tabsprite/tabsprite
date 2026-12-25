@@ -97,7 +97,7 @@
   "antigravity.signingIn": "正在等待你在浏览器中完成登录…",
   "antigravity.signature": "没有安装 agy，因为下载的文件或已有的 ~/.local/bin/agy 没有 Google 的签名。原有文件保持不变。",
   "antigravity.signInFailed": "登录未完成，请重试。",
-  "antigravity.verify": "Google 要求先验证此账号，才能用于 Antigravity（即使登录页显示已完成）。请在刚打开的 Google 标签页中完成验证，然后回到这里重新登录。也可以换用其他 Google 账号。",
+  "antigravity.verify": "Google 要求先验证此账号，才能用于 Antigravity（即使登录页显示已完成）。请在刚打开的 Google 页面中完成验证，然后回到这里重新登录。也可以换用其他 Google 账号。",
   "antigravity.timeout": "等待时间过长，操作已停止。请重试。",
   "antigravity.signedOut": "agy 尚未登录。请刷新状态，然后重新登录。",
   "antigravity.limit": "测试已停止，因为你的 Google 账号额度已用完。请等待额度重置。",

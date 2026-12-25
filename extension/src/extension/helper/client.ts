@@ -103,6 +103,7 @@ export class HelperClient {
       let ready = false;
       let settled = false;
       let authorized = false;
+      let page: Promise<chrome.tabs.Tab | undefined> | undefined;
       let seq = 0;
       let total = 0;
       const chunks: string[] = [];
@@ -185,7 +186,11 @@ export class HelperClient {
                 : method === 'auth.signIn' && authorization(f.data, 'accountRef' in params && !!params.accountRef);
             if ((seq !== 1 && !second) || !expected) throw new BridgeError('invalid_request');
             authorized = true;
-            void chrome.tabs.create({ url: f.data }).catch(() => close(new BridgeError('unavailable')));
+            const url = f.data;
+            const open = () => chrome.tabs.create({ url });
+            // In place of the page that says the sign-in is complete, unless the user has closed it.
+            page = page ? page.then(tab => chrome.tabs.update(tab!.id!, { url, active: true })).catch(open) : open();
+            page.catch(() => close(new BridgeError('unavailable')));
           } else if (emit && f.channel === 'sse') {
             arm(SILENCE);
             for (const block of events.push(f.data)) emit(block);

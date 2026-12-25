@@ -11,7 +11,7 @@ import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream } from 'node:stream/web';
 import { z } from 'zod';
-import { BridgeError, checkGoogleAuthorization } from '../bridge-protocol/index.ts';
+import { BridgeError, checkGoogleAuthorization, checkGoogleVerification } from '../bridge-protocol/index.ts';
 import type { AgentTask, PlanOperation, Result } from '../bridge-protocol/index.ts';
 import { runTask } from './antigravity-run.ts';
 import { log } from './log.ts';
@@ -43,6 +43,9 @@ const quota = z.object({
   command: z.object({ data: z.object({ groups: z.array(z.object({ buckets: z.array(bucket) })) }) }),
 });
 
+// `agy login` names the page to verify an account on in its error. The callback page says "complete" even then.
+const VERIFY = /^Error: .*\bverif.*\((https:\/\/[^\s()]+)\)/im;
+
 type Status = Result['antigravity.status'];
 interface Options {
   request?: typeof fetch;
@@ -61,10 +64,10 @@ function run(
   signal: AbortSignal,
   watch?: (output: string) => void,
 ) {
-  return new Promise<{ code: number; output: string }>((resolve, reject) => {
-    const child = execFile(file, args, { env, signal, encoding: 'utf8' }, (error, output) => {
-      if (!error) resolve({ code: 0, output });
-      else if (typeof error.code === 'number') resolve({ code: error.code, output });
+  return new Promise<{ code: number; output: string; errors: string }>((resolve, reject) => {
+    const child = execFile(file, args, { env, signal, encoding: 'utf8' }, (error, output, errors) => {
+      if (!error) resolve({ code: 0, output, errors });
+      else if (typeof error.code === 'number') resolve({ code: error.code, output, errors });
       else reject(error);
     });
     if (watch) child.stdout?.on('data', watch);
@@ -254,7 +257,7 @@ export class Antigravity {
 
   /**
    * Sends Chrome the address `agy` prints. `agy` starts `open` for the default browser, and finds one that does
-   * nothing.
+   * nothing. When Google wants the account verified first, Chrome gets the address of that page too.
    */
   async #signInHere(binary: string, profile: string, signal: AbortSignal, send: Send) {
     const folder = await mkdtemp(join(tmpdir(), 'tabsprite-open-'));
@@ -273,7 +276,11 @@ export class Antigravity {
       await symlink('/usr/bin/true', join(folder, 'open'));
       const env = this.#env(profile);
       env.PATH = `${folder}:${env.PATH}`;
-      return await run(binary, ['login'], env, AbortSignal.any([signal, refused.signal]), watch);
+      const ended = await run(binary, ['login'], env, AbortSignal.any([signal, refused.signal]), watch);
+      const verify = ended.code ? VERIFY.exec(`${ended.errors}\n${ended.output}`)?.[1] : undefined;
+      if (!found || !verify || !checkGoogleVerification(verify)) return ended;
+      await send('authorize', verify);
+      throw new BridgeError('verification_required');
     } catch (error) {
       throw refused.signal.aborted ? new BridgeError('upstream_error') : error;
     } finally {

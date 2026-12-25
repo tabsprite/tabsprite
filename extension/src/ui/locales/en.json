@@ -97,6 +97,7 @@
   "antigravity.signingIn": "Waiting for you to sign in in the browser…",
   "antigravity.signature": "agy was not installed: the download, or a file already at ~/.local/bin/agy, is not signed by Google. Nothing was replaced.",
   "antigravity.signInFailed": "The sign-in did not finish. Try again.",
+  "antigravity.verify": "Google wants you to verify this account before Antigravity can use it, even if the sign-in page said it was complete. Finish in the Google tab that just opened, then come back and sign in again. You can also use another Google account.",
   "antigravity.timeout": "That took too long and was stopped. Try again.",
   "antigravity.signedOut": "agy is not signed in. Refresh the status, then sign in again.",
   "antigravity.limit": "The test stopped: your Google account's quota is used up. Wait for it to reset.",

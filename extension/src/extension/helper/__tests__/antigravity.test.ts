@@ -122,6 +122,7 @@ it.each([
   ['unavailable', 'helper'],
   ['forbidden', 'signature'],
   ['auth_denied', 'signInFailed'],
+  ['verification_required', 'verify'],
   ['auth_required', 'signedOut'],
   ['timeout', 'timeout'],
   ['upstream_error', 'failed'],

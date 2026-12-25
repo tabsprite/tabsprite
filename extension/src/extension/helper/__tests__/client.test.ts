@@ -130,6 +130,24 @@ it('opens the sign-in page of agy in this Chrome profile, and no other address',
   expect(bad.create).not.toHaveBeenCalled();
 });
 
+it.each([
+  ['accounts.google.com', 'verification_required', 2],
+  ['accounts.google.com.example.test', 'invalid_request', 1],
+])('opens a second page of Google only to verify the account: %s', async (host, code, opened) => {
+  const callback = encodeURIComponent('http://localhost:5000/auth/callback');
+  const first = `https://accounts.google.com/o/oauth2/auth?response_type=code&redirect_uri=${callback}`;
+  const second = `https://${host}/v3/signin/continue?plt=x`;
+  const { client } = native(() => [
+    { type: 'stream-chunk', channel: 'authorize', seq: 0, data: first },
+    { type: 'stream-chunk', channel: 'authorize', seq: 1, data: second },
+    { type: 'error', code: 'verification_required' },
+  ]);
+  const create = vi.fn(async () => undefined);
+  Object.assign(chrome, { tabs: { create } });
+  await expect(client.call('antigravity.signIn', {}, new AbortController().signal)).rejects.toMatchObject({ code });
+  expect(create).toHaveBeenCalledTimes(opened);
+});
+
 it('sends the SDK image, validates a namespaced tool call and replays its receipt without headers or item IDs', async () => {
   const { sent, client, disconnect } = native(op => {
     if (op.method !== 'responses.stream') throw new Error();

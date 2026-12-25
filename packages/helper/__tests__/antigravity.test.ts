@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { checkGoogleAuthorization, clientFrame } from '../../bridge-protocol/index.ts';
+import { checkGoogleAuthorization, checkGoogleVerification, clientFrame } from '../../bridge-protocol/index.ts';
 import { Antigravity, route } from '../antigravity.ts';
 
 // Stands in for Google's program: signed in once `session` exists, and a sign-in creates it, fails or waits.
@@ -31,6 +31,7 @@ case "$*" in
     [ -f "$HOME/elsewhere" ] && address="https://accounts.google.com.example.test/o/oauth2/auth?response_type=code"
     command -v open > "$HOME/open"
     printf 'Opening your browser\\n\\n  %s\\n\\nWaiting\\n' "$address"
+    if [ -f "$HOME/verify" ]; then echo "Error: Verify your account to continue.Or try another. ($(cat "$HOME/verify"))" >&2; exit 1; fi
     [ -f "$HOME/refuse" ] && exit 1
     if [ -f "$HOME/wait" ]; then echo $$ > "$HOME/pid"; exec sleep 60; fi
     touch "$HOME/session" ;;
@@ -233,6 +234,26 @@ test('signs a Chrome profile in with a page of its own, and opens only the page 
     code: 'upstream_error',
   });
   assert.equal(sent.length, 1);
+});
+
+test('opens the page on which Google wants the account verified, and no other', async t => {
+  const { agy, home, target, put } = fixture(t);
+  put(target, AGY);
+  const sent: string[] = [];
+  const send = async (_: string, address: string) => void sent.push(address);
+  const folder = join(home, 'Library/Application Support/TabSprite/Antigravity', MINE);
+  mkdirSync(folder, { recursive: true });
+  const page = 'https://accounts.google.com/v3/signin/continue?plt=x-_1&continue=https://developers.google.com/a&authuser';
+  writeFileSync(join(folder, 'verify'), page);
+  await assert.rejects(agy.signIn(signal(), MINE, send), { code: 'verification_required' });
+  assert.equal(sent.length, 2);
+  assert.equal(sent[1], page);
+  const other = page.replace('google.com', 'google.com.example.test');
+  writeFileSync(join(folder, 'verify'), other);
+  await assert.rejects(agy.signIn(signal(), MINE, send), { code: 'auth_denied' });
+  assert.equal(sent.length, 3);
+  for (const bad of [other, page.replace('https:', 'http:'), page.replace('/v3/signin/continue', '/Logout')])
+    assert.equal(checkGoogleVerification(bad), false, bad);
 });
 
 test('accepts only an address of Google that answers to this computer', () => {

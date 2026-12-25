@@ -201,6 +201,7 @@ const failure = z.enum([
   'timeout',
   'auth_required',
   'auth_denied',
+  'verification_required',
   'account_mismatch',
   'grant_missing',
   'forbidden',
@@ -290,6 +291,11 @@ export function checkGoogleAuthorization(value: string): boolean {
     /^http:\/\/(localhost|127\.0\.0\.1):[1-9]\d{0,4}\/[\w/-]*$/.test(callback[0]) &&
     params.get('response_type') === 'code'
   );
+}
+
+/** The page on which Google has the user verify an account before `agy` may use it. */
+export function checkGoogleVerification(value: string): boolean {
+  return value.length <= 4096 && /^https:\/\/accounts\.google\.com\/(v3\/)?signin\/[\w/-]+\?[^#\s]+$/.test(value);
 }
 
 // The helper parses upstream bytes. The client independently checks that even a

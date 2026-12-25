@@ -11,7 +11,16 @@ export type AntigravityReply =
   | {
       type: 'error';
       reason:
-        'helper' | 'reload' | 'signature' | 'signInFailed' | 'signedOut' | 'limit' | 'tools' | 'timeout' | 'failed';
+        | 'helper'
+        | 'reload'
+        | 'signature'
+        | 'signInFailed'
+        | 'verify'
+        | 'signedOut'
+        | 'limit'
+        | 'tools'
+        | 'timeout'
+        | 'failed';
     };
 
 /** What is left of the Gemini quota of the signed-in account: one empty message, one reply. */

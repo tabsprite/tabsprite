@@ -11,6 +11,7 @@ import {
   operation,
   checkAuthorization,
   checkGoogleAuthorization,
+  checkGoogleVerification,
   Events,
   agentEvent,
 } from '../../../../packages/bridge-protocol/index';
@@ -176,11 +177,13 @@ export class HelperClient {
           }
           if (f.type !== 'stream-chunk' || f.seq !== seq++) throw new BridgeError('invalid_request');
           if (f.channel === 'authorize') {
+            // Google may want the account verified after the sign-in: a second page, and only then.
+            const second = method === 'antigravity.signIn' && authorized && seq === 2;
             const expected =
               method === 'antigravity.signIn'
-                ? checkGoogleAuthorization(f.data)
+                ? (second ? checkGoogleVerification : checkGoogleAuthorization)(f.data)
                 : method === 'auth.signIn' && authorization(f.data, 'accountRef' in params && !!params.accountRef);
-            if (seq !== 1 || !expected) throw new BridgeError('invalid_request');
+            if ((seq !== 1 && !second) || !expected) throw new BridgeError('invalid_request');
             authorized = true;
             void chrome.tabs.create({ url: f.data }).catch(() => close(new BridgeError('unavailable')));
           } else if (emit && f.channel === 'sse') {

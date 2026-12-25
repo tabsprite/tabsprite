@@ -50,6 +50,8 @@ function failure(error: unknown): AntigravityReply {
       return { type: 'error', reason: 'signature' };
     case 'auth_denied':
       return { type: 'error', reason: 'signInFailed' };
+    case 'verification_required':
+      return { type: 'error', reason: 'verify' };
     case 'auth_required':
       return { type: 'error', reason: 'signedOut' };
     case 'http_429':

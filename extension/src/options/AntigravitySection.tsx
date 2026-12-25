@@ -6,6 +6,7 @@ import type { AntigravityCommand, AntigravityReply } from '@src/ui/antigravity';
 import { Button } from '@src/ui/components';
 import { t } from '@src/ui/i18n';
 import type { MessageKey } from '@src/ui/i18n';
+import { useVerified } from './google-verified';
 import { PlanPage, usePlanPort } from './PlanPage';
 import type { TestResults } from './PlanPage';
 
@@ -54,6 +55,7 @@ export function AntigravitySection() {
   }
 
   const { busy } = port;
+  useVerified(problem === 'antigravity.verify' && !busy, () => send({ op: 'signIn' }));
   const agy = status?.status;
   const signedIn = !!agy?.installed && agy.signedIn;
   return (

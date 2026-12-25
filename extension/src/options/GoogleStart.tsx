@@ -11,6 +11,7 @@ import type { MessageKey } from '@src/ui/i18n';
 import { STORE_ID } from '../../../packages/bridge-protocol/store';
 import { startWithGoogle } from './google-start';
 import type { GoogleOp, GoogleProblem } from './google-start';
+import { useVerified } from './google-verified';
 import { SettingsCard } from './SettingsCard';
 
 const DOING: Record<GoogleOp, MessageKey> = {
@@ -95,6 +96,7 @@ export function GoogleStartCard({ then, onKey }: { then: MessageKey; onKey: () =
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `check` only sets state
   }, [connected]);
   useEffect(() => close, []);
+  useVerified(problem === 'verify' && !doing, () => void start());
   const cancel = () => {
     close();
     setDoing(undefined);

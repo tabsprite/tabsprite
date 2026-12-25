@@ -24,6 +24,7 @@ import type {
   Result,
   Turn,
 } from '../../../../packages/bridge-protocol/index';
+import { knowsProfiles } from '@src/ui/chatgpt';
 import { antigravityProfile } from './antigravity-profile';
 
 type Params<K extends Capability> = Extract<Operation, { method: K }>['params'];
@@ -38,8 +39,6 @@ const UNARY: Partial<Record<Capability, number>> = {
 // Without a known account the helper may still return to a registration an unfinished sign-in left.
 const authorization = (url: string, returning: boolean) =>
   checkAuthorization(url, true) || (!returning && checkAuthorization(url, false));
-/** Helper 0.1.0 has one Google sign-in for the Mac user, and refuses a request that names a profile. */
-const knowsProfiles = (version: string | undefined) => !!version && version !== '0.1.0';
 const bytes = (value: string) => new TextEncoder().encode(value).length;
 
 export interface AgentTaskPort {

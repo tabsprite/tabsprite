@@ -9,6 +9,7 @@
   "chatgpt.download": "下載 Mac 安裝套件",
   "chatgpt.unpacked": "你使用的 TabSprite 不是從 Chrome 線上應用程式商店安裝的。裝好 TabSprite 助手後，請在終端機執行一次下面的指令，允許它連接：",
   "chatgpt.connected": "已連接 TabSprite 助手 · 版本 {version}",
+  "chatgpt.old": "TabSprite 助手有新版本。更新後，每個 Chrome 設定檔可以登入各自的 Google 帳號，還會顯示登入的是哪個帳號。請在下方下載安裝，然後點「重新整理狀態」，並重新登入 Google 帳號。",
   "chatgpt.update": "TabSprite 助手與 TabSprite 擴充功能的版本不相容。請把兩者都更新到最新版本，再重新連接。",
   "chatgpt.setup.installed": "已安裝 TabSprite 助手。請回到 TabSprite 設定，選擇「連接 TabSprite 助手」。",
   "chatgpt.setup.updated": "已更新 TabSprite 助手。請在 TabSprite 設定中重新整理連線。",

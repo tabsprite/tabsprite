@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { planRoles } from '@src/llm/plan';
 import { providersStorage } from '@src/store/settings';
 import type { ProviderConfig } from '@src/store/settings';
-import { HELPER_PACKAGE } from '@src/ui/chatgpt';
+import { HELPER_PACKAGE, knowsProfiles } from '@src/ui/chatgpt';
 import { Button, Notice } from '@src/ui/components';
 import { useStorage } from '@src/ui/hooks';
 import { t } from '@src/ui/i18n';
@@ -149,6 +149,8 @@ export function PlanPage({
   const models = useStorage(providersStorage, NONE).find(p => p.id === id)?.models ?? [];
   const roles = planRoles(models.map(m => m.name));
   const busy = !!waiting || !!testing;
+  // The store updates the extension by itself, and the helper only when the user installs it.
+  const old = !!helper && !knowsProfiles(helper.version);
   // Under the step it is about: the first one that is not done.
   const status = (
     <div role="status" className="flex flex-col items-start gap-2 text-sm empty:hidden">
@@ -182,7 +184,8 @@ export function PlanPage({
           {t(helper ? 'chatgpt.refresh' : 'chatgpt.connect')}
         </Button>
         {!helper && status}
-        <HelperInstall open={!helper && !busy} />
+        {old && <Notice tone="warn">{t('chatgpt.old')}</Notice>}
+        <HelperInstall open={old || (!helper && !busy)} />
       </Step>
       {helper && (
         <Step title={t('plans.account')} done={signedIn}>

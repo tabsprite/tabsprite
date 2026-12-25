@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { AGY } from '@src/llm/antigravity';
 import { ANTIGRAVITY_PORT } from '@src/ui/antigravity';
 import type { AntigravityCommand, AntigravityReply } from '@src/ui/antigravity';
+import { knowsProfiles } from '@src/ui/chatgpt';
 import { Button } from '@src/ui/components';
 import { t } from '@src/ui/i18n';
 import type { MessageKey } from '@src/ui/i18n';
@@ -95,7 +96,7 @@ export function AntigravitySection() {
                 ? t('plans.signedIn', { account: `${agy.account ? `${agy.account} · ` : ''}agy ${agy.version}` })
                 : t('plans.signedOut')}
             </p>
-            {agy.signedIn && (
+            {agy.signedIn && knowsProfiles(status?.helperVersion) && (
               <Button className="self-start" disabled={!!busy} onClick={() => send({ op: 'signOut' })}>
                 {t('chatgpt.signOut')}
               </Button>

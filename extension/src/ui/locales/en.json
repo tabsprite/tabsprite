@@ -9,6 +9,7 @@
   "chatgpt.download": "Download for Mac",
   "chatgpt.unpacked": "This copy of TabSprite is not from the Chrome Web Store. After installing TabSprite Helper, run this command in Terminal once so that it accepts the connection:",
   "chatgpt.connected": "TabSprite Helper connected · Version {version}",
+  "chatgpt.old": "A new version of TabSprite Helper is available. It gives each Chrome profile its own Google sign-in and shows which account is signed in. Install it below, then choose Refresh status and sign in to your Google account again.",
   "chatgpt.update": "TabSprite Helper and the TabSprite extension have versions that do not work together. Update both, then connect again.",
   "chatgpt.setup.installed": "TabSprite Helper installed. Go back to the settings of TabSprite and choose Connect TabSprite Helper.",
   "chatgpt.setup.updated": "TabSprite Helper updated. Refresh the connection in TabSprite settings.",

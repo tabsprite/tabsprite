@@ -4,6 +4,8 @@ export const CHATGPT_PORT = 'tabsprite.chatgpt.poc';
 /** The package of the latest release; `release.yml` gives it this name. */
 export const HELPER_PACKAGE =
   'https://github.com/tabsprite/tabsprite/releases/latest/download/TabSprite-Helper-macOS.pkg';
+/** Helper 0.1.0 has one Google sign-in for the Mac user, refuses a request that names a profile and cannot sign out. */
+export const knowsProfiles = (version: string | undefined) => !!version && version !== '0.1.0';
 export type PlanCommand =
   | { op: 'status' | 'signIn' | 'signInOther' }
   | { op: 'signOut' | 'models'; accountRef: string }

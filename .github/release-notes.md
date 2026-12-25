@@ -1,4 +1,4 @@
-**[Install TabSprite from the Chrome Web Store](https://chrome.tabsprite.com)**: choose **Add to Chrome**, then follow the welcome page. Chrome keeps it up to date. A new version can take a few days to reach the store.
+**[Install TabSprite from the Chrome Web Store](https://chrome.tabsprite.com)**: choose **Add to Chrome**, then follow the welcome page. Chrome keeps it up to date.
 
 **Or install it by hand:** download `tabsprite-{{version}}.zip` below. The "Source code" files cannot be installed as they are.
 
